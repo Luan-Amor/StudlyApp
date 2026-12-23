@@ -62,9 +62,13 @@ Desfazer início:
 
 - **E03-REQ-16 — Desfazer:** QUANDO o usuário acionar "Desfazer início", o app deve devolver o bloco a pendente e apagar a hora, sem pedir confirmação.
 - **E03-REQ-16 — Mesma sequência:** SE o cadastro e o dia não mudaram desde o Começar, ENTÃO o app deve deixar os pendentes iguais aos de antes.
-- **E03-REQ-16 — Dia ou limite mudou:** SE o dia ou o limite mudou, ENTÃO o bloco deve voltar como primeiro da sua faixa, com dia e duração recalculados.
+- **E03-REQ-16 — Dia ou cadastro mudou:** SE o dia, o limite, o peso, a lista de matérias ou a data da prova mudou, ENTÃO o bloco deve voltar como primeiro da sua faixa, com dia e duração recalculados.
 - **E03-REQ-16 — Edital mudou:** SE o assunto saiu do edital ou a matéria trocou de faixa, ENTÃO o app deve refazer os pendentes como numa edição.
+- **E03-REQ-16 — Faixa não cabe:** SE nenhum dia da semana comportar a faixa do bloco, ENTÃO o app deve refazer os pendentes como numa edição, sem aviso novo.
+- **E03-REQ-16 — Prova antes do dia:** SE o bloco não couber até a data da prova, ENTÃO ele deve voltar como primeiro da sua faixa, sem dia.
 - **E03-REQ-16 — Outro em andamento:** SE o bloco em andamento não for o que a tela mostrava, ENTÃO o app não deve desfazer nada e deve mostrar o aviso.
+
+Ao desfazer, "Edital mudou" e "Faixa não cabe" prevalecem sobre "Dia ou cadastro mudou" e "Prova antes do dia". "Faixa não cabe" se mede pela semana-tipo, pelos limites e pelos pesos, não pela data da prova nem pelo tempo já usado hoje.
 
 Falhas e dados:
 
@@ -142,6 +146,9 @@ Edital de teste: Língua Portuguesa (peso 20, base, assunto Sintaxe) e Direito A
 | E03-REQ-16 | Começar e desfazer, sem outra mudança | Todos os pendentes iguais aos de antes; hora apagada | Teste automático |
 | E03-REQ-16 | Desfazer no dia seguinte; desfazer depois de reduzir o limite | O bloco volta primeiro na faixa, com dia de hoje em diante e duração do limite novo | Teste automático |
 | E03-REQ-16 | Desfazer depois de excluir o assunto; depois de trocar a faixa da matéria | Nenhum pendente sem assunto nem na faixa errada | Teste automático |
+| E03-REQ-16 | Com o bloco em andamento, mudar um peso, incluir matéria ou mudar a data da prova; desfazer em cada caso | O bloco volta primeiro na faixa e com dia | Teste automático |
+| E03-REQ-16 | Base 30 e específica 40, 20 min por dia; específica em andamento; o peso dela cai para 10; desfazer | Nenhum pendente da específica nem sem dia; feitos os blocos da base, o ciclo seguinte é gerado | Teste automático |
+| E03-REQ-16 | Antecipar a prova para antes do único dia em que a faixa cabe; desfazer; depois adiar a prova | O bloco fica pendente e sem dia; ao adiar, ganha dia e continua primeiro na faixa | Teste automático |
 | E03-REQ-16 | Aba antiga desfaz quando outro bloco está em andamento | Nada desfeito; aviso | Teste negativo |
 | E03-REQ-17 | Rede falha ao abrir, ao começar e ao desfazer; depois volta | Mensagem de cada caso; a segunda tentativa funciona | Teste e2e |
 | E03-REQ-18 | Banco do esquema 3 com blocos nos três estados e registros | Todos os dados iguais; bloco em andamento sem hora | Teste automático |
@@ -151,7 +158,8 @@ Verify: O usuário abre o app, começa o bloco com um clique, fecha e reabre o a
 ## References
 
 - parent — _bmad-output/initiative-app-estudos-concursos/tickets/epic-proximo-bloco/epic-proximo-bloco.md, sections Requirements e Notes
-- decisions — _bmad-output/initiative-app-estudos-concursos/tickets/epic-proximo-bloco/decisoes-autonomas.md (D1 a D20)
+- decisions — _bmad-output/initiative-app-estudos-concursos/tickets/epic-proximo-bloco/decisoes-autonomas.md (D1 a D22)
+- research — _bmad-output/initiative-app-estudos-concursos/tickets/epic-proximo-bloco/research-comecar-o-proximo-bloco/research-comecar-o-proximo-bloco.md
 - companion — _bmad-output/initiative-app-estudos-concursos/glossary.md
 - architecture — _bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md, sections Modelo de dados e Termos do glossário no modelo
 - design — _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/DESIGN.md
@@ -179,6 +187,8 @@ Verify: O usuário abre o app, começa o bloco com um clique, fecha e reabre o a
 - Decision: 2026-12-23 (agente, D18) — a tela inicial se atualiza sozinha quando o dia vira.
 - Decision: 2026-12-23 (agente, D19) — a barra "% do edital fechado" não aparece neste épico; INV-11 fica pendente do épico 5.
 - Decision: 2026-12-23 (agente, D20) — uma história só, com a tela, Começar, Desfazer e a mudança no banco; ela espera a história 2.2, e não o aceite do épico 2 inteiro.
+- Decision: 2026-12-23 (agente, D21) — se a faixa do bloco não cabe mais em nenhum dia da semana, desfazer refaz os pendentes como numa edição: o bloco sai e o ciclo segue com a outra faixa, sem aviso novo.
+- Decision: 2026-12-23 (agente, D22) — peso, matéria nova ou data da prova mudados seguem a regra de dia ou limite (D9): o bloco volta primeiro na faixa, recalculado; se não couber até a prova, volta sem dia e ganha um quando ela for adiada.
 - A tela não tem design próprio: segue os componentes de DESIGN.md e o tom de EXPERIENCE.md. EXPERIENCE.md ainda descreve a tela inicial provisória; para esta tela, vale esta história. Ele é do épico 1 e não muda aqui.
 - O registro de decisão de tecnologia e o esquema mudam juntos nesta história (esquema 4). O início em bloco pendente é sempre nulo.
 - Se o banco tiver mais de um bloco em andamento, por gravação direta, a tela mostra o de menor ordem (D10).

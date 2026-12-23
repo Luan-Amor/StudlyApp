@@ -61,7 +61,8 @@ Começar e desfazer:
 - **E03-REQ-13 — Um por vez:** SE já houver bloco em andamento, ENTÃO o app não deve começar outro.
 - **E03-REQ-14 — Bloco mudou:** SE o próximo bloco não for mais o que a tela mostrava, ENTÃO o app não deve começá-lo e deve mostrar o atual.
 - **E03-REQ-15 — Início mantido:** O app deve manter o bloco em andamento e o seu início depois de fechar o app ou virar o dia.
-- **E03-REQ-16 — Desfazer início:** QUANDO o usuário desfizer o início, o app deve devolver o bloco à sequência como pendente e apagar a hora gravada.
+- **E03-REQ-16 — Desfazer início:** QUANDO o usuário desfizer o início, o app deve apagar a hora gravada e devolver o bloco à sequência como pendente.
+- **E03-REQ-16 — Bloco sem lugar:** SE o assunto saiu do edital, a matéria trocou de faixa ou a faixa não cabe mais, ENTÃO desfazer deve refazer os pendentes como numa edição.
 - **E03-REQ-17 — Falha:** SE o app não conseguir abrir, começar ou desfazer, ENTÃO o app deve dizer o que falhou e permitir tentar de novo.
 - **E03-REQ-18 — Dados existentes:** QUANDO um banco da versão anterior for aberto, o app deve manter o cadastro, o ciclo e os registros iguais.
 
@@ -123,4 +124,6 @@ INV-11 não tem história aqui: é do épico 5 (ver Notes).
 - Decision: 2026-12-23 (agente, D18) — a tela inicial se atualiza sozinha quando o dia vira.
 - Decision: 2026-12-23 (agente, D19) — a barra "% do edital fechado" não aparece neste épico; INV-11 fica pendente do épico 5.
 - Decision: 2026-12-23 (agente, D20) — uma história só, com a tela, Começar, Desfazer e a mudança no banco; ela espera a história 2.2, e não o aceite do épico 2 inteiro.
+- Decision: 2026-12-23 (agente, D21) — se a faixa do bloco não cabe mais em nenhum dia da semana, desfazer refaz os pendentes como numa edição: o bloco sai e o ciclo segue com a outra faixa, sem aviso novo.
+- Decision: 2026-12-23 (agente, D22) — peso, matéria nova ou data da prova mudados seguem a regra de dia ou limite (D9): o bloco volta primeiro na faixa, recalculado; se não couber até a prova, volta sem dia e ganha um quando ela for adiada.
 - Parked: INV-11 — cobrar no épico 5 a barra também nesta tela.
