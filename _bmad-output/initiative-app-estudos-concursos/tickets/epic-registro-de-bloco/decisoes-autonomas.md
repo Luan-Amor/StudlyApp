@@ -443,3 +443,60 @@ Termos usados abaixo:
 - Descartadas: A, só o estado atual — deixa a mensagem falsa valer; C, formulário à vista — contraria E04-REQ-01 e 14 e pede um clique sem efeito; repetir o pedido comum, sem `soConferir` — gravaria sem clique se outra aba reabrisse o bloco em "Corrigir registro" (D17).
 - Fontes: E04-REQ-01, 11, 13, 14, 15 e 20; D15, D16, D17, D26, D29; app/server/proximo.ts:17-45 (só `em_andamento` traz o bloco à tela); app/web/src/Inicio.tsx:43-83 (`pedir`, `useRelogio`); "Open Questions" do plano da história 4.2 (caso conferido com banco em memória pelo construtor). Decisão tirada do código e das decisões, sem pesquisa externa.
 - Para trocar: tirar o pedido guardado e o `soConferir`; a tela passa à leitura A. Nenhum dado gravado muda. Limite aceito: guarda-se só o último envio; se a conferência continuar falhando e outro bloco for enviado, o anterior não é mais conferido.
+
+## D31 — Voltar o ciclo já gerado ao corrigir
+- Data: 2026-12-23 · Marcação: revisar (formato de dado gravado) · Ticket: story-corrigir-o-registro-recem-salvo
+- Pergunta: Corrigir refaz os pendentes (D17), o que perde blocos quando sobrou base, ou devolve os blocos exatos com uma coluna nova?
+- Decisão: Devolve os blocos exatos. Esquema 6: `ciclo.bloco_ate INTEGER NOT NULL DEFAULT 0 CHECK (bloco_ate >= 0)`. Troca, na D17, o "refeitos como numa edição", e, na D24, a "única mudança de esquema do épico".
+  - `bloco_ate` é o maior `bloco_planejado.id` no momento em que o ciclo é gerado, lido antes de criar os blocos dele. 0 = não se sabe.
+  - **Corrigir, se algum ciclo viu a sessão** (`registro_ate` maior ou igual ao menor id dela), na mesma transação: apaga os pendentes de id maior que `bloco_ate`; devolve os outros ao ciclo anterior; retira o ciclo; redistribui os pendentes sem gerar; apaga o que essa redistribuição criou, isto é, os pendentes de id maior que o mesmo `bloco_ate`. Se mais de um ciclo viu a sessão, saem todos, e vale o menor `bloco_ate`.
+  - **Resultado:** no mesmo dia e sem edição no meio, todos os blocos ficam iguais aos de antes de salvar, com os mesmos ids, e nenhum registro de outra sessão muda.
+  - **Edição que refaz os pendentes** zera `bloco_ate` do ciclo atual. Com 0, corrigir refaz os pendentes como na D17, sem gerar se o ciclo for só da base. Os blocos seguem o cadastro novo, e não os de antes.
+  - **Banco do esquema 5:** abre com `bloco_ate` 0 nos ciclos que já existem e todo o resto igual.
+- Motivo: Refazer apaga blocos da base que estavam na sequência, contra o INV-9, e solta registros de outras sessões, contra o limite da história. A migração só acrescenta uma coluna, como o usuário aprovou. "Única mudança de esquema" era previsão do agente, não decisão do usuário.
+- Descartadas: refazer e afrouxar a Verification — perde blocos em silêncio; levar o limite na aba ou deduzi-lo dos blocos — a resposta pode se perder, e a base gerada não se distingue da que sobrou; guardar cópia dos blocos — mais dado para o mesmo resultado.
+- Fontes: INV-9; story-corrigir-o-registro-recem-salvo.md (Must not change; Verification); app/server/ciclo.ts (`planejar`, `gerarCiclo`, `refazerCiclo`); app/server/db/open.ts (`MIGRACOES`); research-corrigir-o-registro-recem-salvo.md. Conferido de novo pelo decisor em 2026-12-23, com o protótipo da pesquisa, banco em memória e outros sorteios (200 cadastros, 40 registros cada, com parciais e virada de dia):
+  - refazer: 72 de 1158 casos com blocos diferentes e 35 com registro de outra sessão alterado;
+  - `bloco_ate` como na pesquisa: 4 de 1155 com um bloco da base a mais, todos com registro no dia seguinte ao do início;
+  - `bloco_ate` com a limpeza final: 0 e 0 em 1155, e 0 e 0 em 1018 de um segundo sorteio. Os 122 testes de registro, ciclo, próximo, cadastro e exclusão passam.
+  - Os "6 de 6" da D17 não tinham esse caso.
+- Para trocar: ignorar a coluna e refazer sempre os pendentes. A coluna pode ficar no banco sem uso. Depois de aberto no esquema 6, o arquivo é recusado por versão anterior do app.
+
+## D32 — Base a mais depois de corrigir um parcial
+- Data: 2026-12-23 · Marcação: segura · Ticket: story-corrigir-o-registro-recem-salvo
+- Pergunta: O registro parcial pode acrescentar blocos da base no fim da sequência, e corrigir não os tira. Aceitar?
+- Decisão: Sim. Ao corrigir um parcial:
+  - o bloco volta a em andamento com duração, leitura, dia e início de antes;
+  - nenhum outro bloco some, nem muda de duração, leitura, dia ou posição em relação aos demais;
+  - a única diferença aceita são blocos pendentes da base a mais, depois de todos os outros da base. O número gravado em `ordem` pode mudar.
+- Motivo: Quem cria esses blocos é o parcial, com ou sem correção (D8): as específicas passam a ocupar mais dias, e cada dia tem a sua dose de base. Eles não aumentam o tempo de dia algum nem seguram o fim do ciclo, que depende só das específicas; o que sobra abre a base do ciclo seguinte. No ciclo só da base, redistribuir não cria blocos.
+- Descartadas: guardar o limite de blocos também no parcial — mais um dado gravado, ou um número vindo da aba que decide o que apagar, para um efeito que não atrapalha; apagar a base do fim — pode tirar bloco que já estava lá.
+- Fontes: app/shared/ciclo.ts (`montarCiclo`, `geraBase`); app/server/ciclo.ts (`terminou`, `planejar`); D8. Medido como na D31: blocos a mais em 250 de 5232 parciais, quase sempre 1 ou 2, no máximo 13; em nenhum outro bloco sumiu, mudou ou trocou de posição.
+- Para trocar: gravar o maior id de bloco antes do parcial e apagar os pendentes da base acima dele ao corrigir.
+
+## D33 — De onde vêm os dados de "Corrigir registro"
+- Data: 2026-12-23 · Marcação: segura · Ticket: story-corrigir-o-registro-recem-salvo
+- Pergunta: Depois de resposta perdida, pedido repetido ou recarga (D30), de onde saem o plano de antes e os valores do formulário?
+- Decisão: O plano vem da aba, e os valores vêm do servidor. Confirma a pesquisa.
+  - **Plano:** o estado do bloco em andamento passa a trazer também o `dia`. Antes de cada envio, a aba guarda duração, leitura e dia junto do pedido enviado, em `sessionStorage`. Quando o resumo chega, o plano segue com ele na memória da tela; o pedido guardado sai como na D30.
+  - **Uso do plano:** o servidor confere a forma (inteiros, duração maior que 0, leitura de 0 à duração, dia válido ou nulo) e só o usa se o bloco está pendente. No concluído, vale o que está no banco. Forma errada: 400, nada gravado.
+  - **Valores:** o resumo traz um campo opcional com id, início, tempo total, "Como você começou?" e tópico; feitas, certas, chute e consulta já estão nele. São os gravados, não os que a aba enviou.
+  - **Sem botão:** o campo não vem se o bloco não tinha hora de início ou se a sessão perdeu o vínculo com o bloco. No parcial, também não há botão se a aba não tem o plano, por exemplo em pedido guardado por versão anterior.
+  - **Rascunho:** os valores vão para o rascunho, já aberto, antes do envio de "Corrigir registro". A resposta traz os valores lidos antes de apagar, e eles prevalecem: outra aba pode ter corrigido e salvo no meio. Correção recusada apaga esse rascunho.
+- Motivo: O parcial sobrescreve o plano no banco, mas ele não muda enquanto o bloco está em andamento, e só recebe resumo a aba que o mostrava. Já os valores da aba podem não ser os gravados: "Vale o primeiro registro".
+- Descartadas: plano na resposta do registro — some com a resposta perdida; plano em colunas do banco — dado permanente para algo que vale enquanto o resumo está na tela; valores da aba — errados no pedido repetido com diferença.
+- Fontes: D15, D17, D29, D30; app/server/registro.ts (`resumoDe`, `Sessao`, `leitura_min = 0`); app/server/ciclo.ts (`planejar` só altera pendentes); app/shared/registro.ts (`Resumo`); app/web/src/Registro.tsx (`Enviado`); app/web/src/Inicio.tsx (`conferirEnviado`, `salvarRegistro`)
+- Para trocar: gravar o plano no banco; o botão e a rota não mudam.
+
+## D34 — Quando a correção é recusada
+- Data: 2026-12-23 · Marcação: segura · Ticket: story-corrigir-o-registro-recem-salvo
+- Pergunta: Recusar a correção de um parcial depois de qualquer edição que o ciclo leia, ou com outro bloco em andamento, é o desejado?
+- Decisão: Sim, no servidor, com "O ciclo mudou enquanto esta tela estava aberta. O registro ficou como estava." e nada alterado. Na tela, o botão não aparece quando a recusa é certa.
+  - **Parcial e edição:** mudar matérias, pesos, faixa base, assuntos ou o tempo de estudo de algum dia recria os pendentes, e o bloco do registro deixa de existir. Recusa. Renomear, mudar tópicos ou virar o dia não recria: a correção vale.
+  - **Concluído e edição:** a correção vale, porque o bloco feito continua lá. Só é recusada se a matéria foi excluída, pois o bloco sai junto (D18).
+  - **Outro bloco em andamento nesta tela** (resumo acima do bloco novo, D30): sem "Corrigir registro". Se o usuário acionar "Desfazer início" nesse bloco, o botão volta com o resumo.
+  - **Outro bloco começado em outra aba:** a tela não sabe; o botão aparece, e o servidor recusa com o aviso.
+- Motivo: Só há um bloco em andamento por vez, e recriar um bloco apagado seria inventar plano. A edição pede outra aba, porque sair da tela inicial já tira o resumo (D10): é raro. Botão que sempre responde com recusa só confunde.
+- Descartadas: recriar o bloco com o plano da aba — duplica o que a edição já refez; trocar o bloco em andamento pelo corrigido — perde o início do outro; manter o botão visível nesse caso — o aviso diria que o ciclo mudou quando a tela já mostrava isso.
+- Fontes: D10, D17, D18, D30; E04-REQ-26; app/server/ciclo.ts (`lidoPeloCiclo`, `refazerCiclo`); app/server/db/schema.sql (`registro_bloco.bloco_id`, `ON DELETE SET NULL`); app/web/src/Inicio.tsx (`pedir`). Conferido com o protótipo: mudar o peso recusou 1208 de 1208 parciais e nenhum dos 2392 concluídos.
+- Para trocar: mostrar o botão sempre; o servidor já recusa.
