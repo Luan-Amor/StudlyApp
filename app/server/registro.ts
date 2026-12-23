@@ -1,8 +1,8 @@
-// Registro do fim do bloco (história 4.2): grava a sessão e a mudança no ciclo, ou nada, e conta os
-// dias estudados. "Sessão" são os registros gravados de uma vez, um ou dois, com o mesmo início.
+// Registro do fim do bloco (histórias 4.2 e 4.3): grava ou corrige a sessão com a mudança no ciclo, ou
+// nada, e conta os dias estudados. "Sessão" são os registros gravados de uma vez, um ou dois, com o mesmo início.
 import type { DatabaseSync } from 'node:sqlite';
 import { agoraLocal, dataValida, hojeLocal, type Cadastro } from '../shared/cadastro.ts';
-import type { AvisoProximo, Proximo } from '../shared/proximo.ts';
+import type { AvisoProximo, PedidoCorrigir, PlanoBloco, Proximo } from '../shared/proximo.ts';
 import {
   conferir,
   dividirMinutos,
@@ -15,7 +15,7 @@ import {
   type Resumo,
 } from '../shared/registro.ts';
 import { lerCadastro } from './cadastro.ts';
-import { atualizarCiclo, devolverBloco } from './ciclo.ts';
+import { atualizarCiclo, devolverBloco, voltarCiclo } from './ciclo.ts';
 import { transacao } from './db/open.ts';
 import { emAndamento, lerEstado, objeto, textoOuNulo } from './proximo.ts';
 
@@ -34,7 +34,29 @@ function ehRegistro(v: unknown): v is PedidoRegistro {
   );
 }
 
+function ehPlano(v: unknown): v is PlanoBloco {
+  const p = objeto(v);
+  const [duracao, leitura] = [p.duracao as number, p.leitura as number];
+  return (
+    Number.isInteger(duracao) &&
+    duracao > 0 &&
+    Number.isInteger(leitura) &&
+    leitura >= 0 &&
+    leitura <= duracao &&
+    (p.dia === null || (typeof p.dia === 'string' && dataValida(p.dia)))
+  );
+}
+function ehCorrigir(v: unknown): v is PedidoCorrigir {
+  const p = objeto(v);
+  return Number.isInteger(p.id) && typeof p.iniciadoEm === 'string' && (p.plano === null || ehPlano(p.plano));
+}
+
 interface Sessao {
+  /** Nulo se o bloco foi apagado. */
+  blocoId: number | null;
+  /** O menor e o maior id dos registros dela. */
+  de: number;
+  ate: number;
   iniciadoEm: string;
   assuntoId: number;
   topicoId: number | null;
@@ -45,6 +67,21 @@ interface Sessao {
   consultadas: number;
   minutos: number;
 }
+
+/** A sessão com esse início entre os registros do bloco; com `soltos`, também entre os que perderam o bloco. */
+const lerSessao = (db: DatabaseSync, blocoId: number, inicio: string, soltos: boolean) =>
+  db
+    .prepare(
+      `SELECT MAX(bloco_id) AS blocoId, MIN(id) AS de, MAX(id) AS ate,
+              iniciado_em AS iniciadoEm, assunto_id AS assuntoId, topico_id AS topicoId,
+              CASE WHEN SUM(atividade = 'leitura') THEN 'leitura' WHEN SUM(atividade = 'resumo') THEN 'resumo' ELSE 'direto' END AS comeco,
+              SUM(novas) AS novas, SUM(novas_certas) AS certas, SUM(novas_chutes) AS chutes,
+              SUM(novas_consultadas) AS consultadas, SUM(minutos) AS minutos
+         FROM registro_bloco
+        WHERE iniciado_em = ? AND (bloco_id = ? ${soltos ? 'OR bloco_id IS NULL' : ''})
+        GROUP BY iniciado_em`,
+    )
+    .get(inicio, blocoId) as Sessao | undefined;
 
 /**
  * A sessão já gravada para o bloco do pedido. Com hora, vale também se o bloco foi apagado depois, mas
@@ -58,19 +95,19 @@ function buscarSessao(db: DatabaseSync, blocoId: number, iniciadoEm: string | nu
         | { em: string }
         | undefined
     )?.em;
-  if (inicio === undefined) return undefined;
-  return db
-    .prepare(
-      `SELECT iniciado_em AS iniciadoEm, assunto_id AS assuntoId, topico_id AS topicoId,
-              CASE WHEN SUM(atividade = 'leitura') THEN 'leitura' WHEN SUM(atividade = 'resumo') THEN 'resumo' ELSE 'direto' END AS comeco,
-              SUM(novas) AS novas, SUM(novas_certas) AS certas, SUM(novas_chutes) AS chutes,
-              SUM(novas_consultadas) AS consultadas, SUM(minutos) AS minutos
-         FROM registro_bloco
-        WHERE iniciado_em = ? AND (bloco_id = ? OR bloco_id IS NULL)
-        GROUP BY iniciado_em`,
-    )
-    .get(inicio, blocoId) as Sessao | undefined;
+  return inicio === undefined ? undefined : lerSessao(db, blocoId, inicio, true);
 }
+
+/**
+ * O estado do bloco se ele aceita voltar a em andamento: feito, ou pendente com assunto. O parcial de
+ * assunto retirado fica sem assunto quando o cadastro está incompleto, em vez de sair do ciclo.
+ */
+const corrigivel = (db: DatabaseSync, blocoId: number) =>
+  (
+    db
+      .prepare("SELECT estado FROM bloco_planejado WHERE id = ? AND (estado = 'feito' OR (estado = 'pendente' AND assunto_id IS NOT NULL))")
+      .get(blocoId) as { estado: 'feito' | 'pendente' } | undefined
+  )?.estado;
 
 const topicosDe = (c: Cadastro, assuntoId: number) =>
   c.edital.flatMap((m) => m.assuntos).find((a) => a.id === assuntoId)?.topicos ?? [];
@@ -96,7 +133,8 @@ function igual(c: Cadastro, s: Sessao, p: PedidoRegistro, n: Numeros): boolean {
   );
 }
 
-function resumoDe(db: DatabaseSync, s: Sessao): Resumo {
+/** O resumo da sessão, para quem a pediu com o bloco e o início dados. */
+function resumoDe(db: DatabaseSync, s: Sessao, p: Pick<PedidoRegistro, 'id' | 'iniciadoEm'>): Resumo {
   const dia = s.iniciadoEm.slice(0, 10);
   const nomes = db
     .prepare(
@@ -104,6 +142,10 @@ function resumoDe(db: DatabaseSync, s: Sessao): Resumo {
          FROM assunto a JOIN materia m ON m.id = a.materia_id WHERE a.id = ?`,
     )
     .get(s.assuntoId) as Pick<Resumo, 'materia' | 'assunto'>;
+  const corrigir =
+    p.iniciadoEm !== null && s.blocoId === p.id && corrigivel(db, p.id)
+      ? { corrigir: { id: p.id, iniciadoEm: p.iniciadoEm, tempo: s.minutos, comeco: s.comeco, topico: s.topicoId } }
+      : {};
   return {
     materia: nomes.materia,
     assunto: nomes.assunto,
@@ -113,6 +155,7 @@ function resumoDe(db: DatabaseSync, s: Sessao): Resumo {
     chutes: s.chutes,
     consultadas: s.consultadas,
     diaConta: diasEstudados(db, dia, dia)!.total > 0,
+    ...corrigir,
   };
 }
 
@@ -138,7 +181,7 @@ export function registrar(db: DatabaseSync, pedido: unknown, agora: Date): Proxi
       const estado = lerEstado(db, c, hoje);
       if (!s) return { estado, aviso: 'registroMudou' };
       const aviso: { aviso?: AvisoProximo } = igual(c, s, pedido, n) ? {} : { aviso: 'jaRegistrado' };
-      return { estado, registro: resumoDe(db, s), ...aviso };
+      return { estado, registro: resumoDe(db, s, pedido), ...aviso };
     };
     if (!atual || !mesmo) return semGravar(buscarSessao(db, pedido.id, pedido.iniciadoEm));
     const { bloco } = atual.estado;
@@ -170,7 +213,52 @@ export function registrar(db: DatabaseSync, pedido: unknown, agora: Date): Proxi
       if (partes[0].atividade !== 'questoes') db.prepare('UPDATE bloco_planejado SET leitura_min = 0 WHERE id = ?').run(bloco.id);
       devolverBloco(db, bloco.id, c, hoje);
     }
-    return { estado: lerEstado(db, c, hoje), registro: resumoDe(db, buscarSessao(db, bloco.id, inicio)!) };
+    return { estado: lerEstado(db, c, hoje), registro: resumoDe(db, buscarSessao(db, bloco.id, inicio)!, pedido) };
+  });
+}
+
+/**
+ * Apaga a sessão recém-gravada, põe o bloco em andamento com o mesmo início e desfaz o que ela mudou no
+ * ciclo. Só vale para a última sessão, com o bloco ainda no ciclo e nenhum outro em andamento. Repetir o
+ * pedido devolve o estado. Nulo se o corpo não tem a forma esperada.
+ */
+export function corrigir(db: DatabaseSync, pedido: unknown, agora: Date): Proximo | null {
+  if (!ehCorrigir(pedido)) return null;
+  const { id, iniciadoEm, plano } = pedido;
+  return transacao(db, () => {
+    const c = lerCadastro(db);
+    const hoje = hojeLocal(agora);
+    const atual = emAndamento(db, c)?.estado;
+    if (atual?.bloco.id === id && atual.iniciadoEm === iniciadoEm) return { estado: atual };
+
+    const s = lerSessao(db, id, iniciadoEm, false);
+    const { ultimo } = db.prepare('SELECT MAX(id) AS ultimo FROM registro_bloco').get() as { ultimo: number | null };
+    const estado = corrigivel(db, id);
+    const parcial = estado === 'pendente';
+    if (atual || !s || s.ate !== ultimo || !estado || (parcial && !plano)) {
+      atualizarCiclo(db, c, hoje);
+      return { estado: lerEstado(db, c, hoje), aviso: 'cicloMudou' };
+    }
+
+    db.prepare('DELETE FROM registro_bloco WHERE bloco_id = ? AND iniciado_em = ?').run(id, iniciadoEm);
+    db.prepare("UPDATE bloco_planejado SET estado = 'em_andamento', iniciado_em = ? WHERE id = ?").run(iniciadoEm, id);
+    // O bloco feito mantém o plano; o parcial voltou ao ciclo com outro.
+    if (parcial) {
+      db.prepare('UPDATE bloco_planejado SET duracao_min = ?, leitura_min = ?, dia = ? WHERE id = ?').run(plano!.duracao, plano!.leitura, plano!.dia, id);
+    }
+    voltarCiclo(db, s.de, c, hoje, parcial);
+    return {
+      estado: lerEstado(db, c, hoje),
+      corrigido: {
+        feitas: s.novas,
+        certas: s.certas,
+        chute: s.chutes,
+        consulta: s.consultadas,
+        tempo: s.minutos,
+        comeco: s.comeco,
+        topico: s.topicoId,
+      },
+    };
   });
 }
 

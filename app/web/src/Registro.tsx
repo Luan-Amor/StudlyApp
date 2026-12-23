@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react';
-import type { BlocoProximo, TopicoBloco } from '../../shared/proximo.ts';
+import type { BlocoProximo, PlanoBloco, TopicoBloco } from '../../shared/proximo.ts';
 import {
   CAMPOS,
   conferir,
@@ -10,6 +10,7 @@ import {
   type Comeco,
   type ErrosRegistro,
   type PedidoRegistro,
+  type ValoresGravados,
 } from '../../shared/registro.ts';
 
 // O que sobrevive à recarga --------------------------------------------------
@@ -31,6 +32,8 @@ export interface Rascunho extends DoBloco, Record<CampoTexto, string> {
 /** O último registro enviado, até o app saber se foi gravado (D30). */
 export interface Enviado {
   pedido: PedidoRegistro;
+  /** O plano do bloco antes do registro, para corrigir um parcial. Falta no que uma versão anterior guardou. */
+  plano?: PlanoBloco;
   /** O usuário acionou "Desfazer início" depois do envio. */
   desfeito?: boolean;
 }
@@ -74,6 +77,19 @@ export const rascunhoVazio = (id: number, iniciadoEm: string | null): Rascunho =
   tempo: null,
   comeco: 'leitura',
   topico: null,
+});
+/** O formulário aberto com o que estava gravado. O tempo volta em minutos, sem seguir o relógio. */
+export const rascunhoGravado = ({ id, iniciadoEm }: DoBloco, v: ValoresGravados): Rascunho => ({
+  id,
+  iniciadoEm,
+  aberto: true,
+  feitas: String(v.feitas),
+  certas: String(v.certas),
+  chute: String(v.chute),
+  consulta: String(v.consulta),
+  tempo: String(v.tempo),
+  comeco: v.comeco,
+  topico: v.topico,
 });
 export const lerRascunho = () =>
   ler<Rascunho>(RASCUNHO, (v) => [v.feitas, v.certas, v.chute, v.consulta].every((x) => typeof x === 'string'));

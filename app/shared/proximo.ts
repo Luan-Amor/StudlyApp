@@ -2,7 +2,7 @@
 // bloco e da hora. Tudo puro: quem chama informa "agora".
 import { agoraLocal, diaMes, diaPorExtenso, diasAte, hojeLocal } from './cadastro.ts';
 import type { BlocoCiclo } from './ciclo.ts';
-import type { Resumo } from './registro.ts';
+import type { Resumo, ValoresGravados } from './registro.ts';
 
 export type BlocoProximo = Pick<BlocoCiclo, 'id' | 'materia' | 'assunto' | 'duracao' | 'questoes' | 'leitura'>;
 
@@ -15,9 +15,16 @@ export type EstadoProximo =
   /**
    * `iniciadoEm` nulo = em andamento sem hora gravada. `topicos` são os do assunto, na ordem do edital;
    * nenhum se o assunto foi retirado. `semAssunto` = o bloco não tem assunto nem no banco, e por isso
-   * não pode ser registrado.
+   * não pode ser registrado. `dia` = o planejado; nulo se não cabia até a prova.
    */
-  | { t: 'andamento'; bloco: BlocoProximo; iniciadoEm: string | null; topicos: TopicoBloco[]; semAssunto: boolean }
+  | {
+      t: 'andamento';
+      bloco: BlocoProximo;
+      dia: string | null;
+      iniciadoEm: string | null;
+      topicos: TopicoBloco[];
+      semAssunto: boolean;
+    }
   | { t: 'faltamLimites' }
   | { t: 'provaPassada' }
   | { t: 'bloco'; bloco: BlocoProximo; dia: string }
@@ -25,8 +32,14 @@ export type EstadoProximo =
   | { t: 'nadaAteProva' }
   | { t: 'nenhum' };
 
-/** Por que Começar, Desfazer ou Registrar não gravou nada. */
-export type AvisoProximo = 'proximoMudou' | 'outroEmAndamento' | 'andamentoMudou' | 'jaRegistrado' | 'registroMudou';
+/** Por que Começar, Desfazer, Registrar ou Corrigir não gravou nada. */
+export type AvisoProximo =
+  | 'proximoMudou'
+  | 'outroEmAndamento'
+  | 'andamentoMudou'
+  | 'jaRegistrado'
+  | 'registroMudou'
+  | 'cicloMudou';
 
 /** Resposta das rotas /api/proximo*. */
 export interface Proximo {
@@ -34,6 +47,8 @@ export interface Proximo {
   aviso?: AvisoProximo;
   /** A sessão registrada por este pedido, ou a que já estava gravada. */
   registro?: Resumo;
+  /** O que estava na sessão apagada por "Corrigir registro", para o formulário. */
+  corrigido?: ValoresGravados;
 }
 
 /** O que a tela mostrava ao acionar Começar. */
@@ -42,6 +57,18 @@ export type PedidoComecar = Pick<BlocoProximo, 'materia' | 'assunto' | 'duracao'
 export interface PedidoDesfazer {
   id: number;
   iniciadoEm: string | null;
+}
+/** O plano do bloco enquanto estava em andamento: um registro parcial o muda no banco. */
+export interface PlanoBloco {
+  duracao: number;
+  leitura: number;
+  dia: string | null;
+}
+/** A sessão do resumo ao acionar "Corrigir registro". `plano` nulo = a aba não o tem; só faz falta no parcial. */
+export interface PedidoCorrigir {
+  id: number;
+  iniciadoEm: string;
+  plano: PlanoBloco | null;
 }
 
 /** O que é ativo e o que é passivo no bloco (INV-10). O ciclo só grava blocos de questões. */

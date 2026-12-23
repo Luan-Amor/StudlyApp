@@ -164,7 +164,10 @@ function terminou(db: DatabaseSync, c: Cadastro, ciclo: CicloAtual): boolean {
 
 /** Gera um ciclo com a prioridade de agora. A base que sobrou do anterior vem primeiro. */
 function gerarCiclo(db: DatabaseSync, c: Cadastro, hoje: string): void {
-  db.exec('INSERT INTO ciclo (registro_ate) SELECT COALESCE(MAX(id), 0) FROM registro_bloco');
+  db.exec(
+    `INSERT INTO ciclo (registro_ate, bloco_ate)
+     VALUES ((SELECT COALESCE(MAX(id), 0) FROM registro_bloco), (SELECT COALESCE(MAX(id), 0) FROM bloco_planejado))`,
+  );
   planejar(db, c, hoje, cicloAtual(db)!, true);
 }
 
@@ -203,11 +206,13 @@ export function antesDeSalvar(db: DatabaseSync, c: Cadastro, hoje: string): Ante
 
 /**
  * O cadastro foi salvo: se mudou algo que o ciclo lê, refaz os pendentes; feitos e em andamento
- * ficam e contam na rotação. Ciclo que já tinha terminado não se estica: vem o seguinte.
+ * ficam e contam na rotação. Ciclo que já tinha terminado não se estica: vem o seguinte. Se mudou,
+ * os blocos de antes não valem mais, e `bloco_ate` do ciclo atual volta a 0.
  */
 export function refazerCiclo(db: DatabaseSync, antes: AntesDeSalvar, c: Cadastro, hoje: string): void {
   if (!pronto(c, hoje)) return;
   const ciclo = cicloAtual(db);
+  const mudou = antes.lido !== lidoPeloCiclo(c);
   if (ciclo && antes.terminou) {
     // A base que sobrou passa para o ciclo seguinte, menos o que a edição tirou dela.
     db.exec(
@@ -215,13 +220,38 @@ export function refazerCiclo(db: DatabaseSync, antes: AntesDeSalvar, c: Cadastro
           AND (assunto_id IS NULL OR materia_id IN (SELECT id FROM materia WHERE faixa_base = 0))`,
     );
     if (!provaPassada(c, hoje)) gerarCiclo(db, c, hoje);
-    return;
+  } else {
+    if (ciclo && mudou) {
+      db.exec("DELETE FROM bloco_planejado WHERE estado = 'pendente'");
+      planejar(db, c, hoje, ciclo, true);
+    }
+    atualizarCiclo(db, c, hoje);
   }
-  if (ciclo && antes.lido !== lidoPeloCiclo(c)) {
-    db.exec("DELETE FROM bloco_planejado WHERE estado = 'pendente'");
-    planejar(db, c, hoje, ciclo, true);
-  }
-  atualizarCiclo(db, c, hoje);
+  if (mudou) db.exec('UPDATE ciclo SET bloco_ate = 0 WHERE id = (SELECT MAX(id) FROM ciclo)');
+}
+
+/**
+ * Os registros de id `desde` em diante foram apagados, e o bloco deles já está em andamento de novo.
+ * Os ciclos que os viram são retirados: os pendentes que já existiam voltam ao ciclo anterior, iguais,
+ * e saem os criados depois. Se uma edição refez os pendentes no meio, eles são gerados de novo pelo
+ * cadastro atual, menos no ciclo só da base: ele conta sete dias, e gerar criaria dias que não existiam.
+ * Se nenhum ciclo viu os registros, só põe o atual em dia, ou o replaneja se `replanejar`.
+ */
+export function voltarCiclo(db: DatabaseSync, desde: number, c: Cadastro, hoje: string, replanejar: boolean): void {
+  const { teto } = db.prepare('SELECT MIN(bloco_ate) AS teto FROM ciclo WHERE registro_ate >= ?').get(desde) as { teto: number | null };
+  if (teto === null) return atualizarCiclo(db, c, hoje, replanejar);
+  const apagarNovos = () => db.prepare("DELETE FROM bloco_planejado WHERE estado = 'pendente' AND id > ?").run(teto);
+  apagarNovos();
+  // Os blocos saem do ciclo antes de ele ser apagado: a chave recusaria.
+  db.prepare(
+    `UPDATE bloco_planejado SET ciclo_id = (SELECT MAX(id) FROM ciclo WHERE registro_ate < ?)
+      WHERE ciclo_id IN (SELECT id FROM ciclo WHERE registro_ate >= ?)`,
+  ).run(desde, desde);
+  db.prepare('DELETE FROM ciclo WHERE registro_ate >= ?').run(desde);
+  const ciclo = cicloAtual(db);
+  if (ciclo && pronto(c, hoje)) planejar(db, c, hoje, ciclo, teto === 0 && !soBase(c));
+  // Num dia seguinte ao do início, replanejar completa a base de hoje, que antes não existia.
+  if (teto > 0) apagarNovos();
 }
 
 /**

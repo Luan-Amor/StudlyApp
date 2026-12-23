@@ -22,20 +22,20 @@ export function emAndamento(db: DatabaseSync, c: Cadastro): EmAndamento | undefi
   const r = db
     .prepare(
       `SELECT b.id, m.nome AS materia, a.nome AS assunto, b.duracao_min AS duracao, b.leitura_min AS leitura, b.iniciado_em AS iniciadoEm,
-              b.assunto_id AS assuntoId
+              b.assunto_id AS assuntoId, b.dia
          FROM bloco_planejado b
          JOIN materia m ON m.id = b.materia_id
          LEFT JOIN assunto a ON a.id = b.assunto_id AND a.retirado_em IS NULL
         WHERE b.estado = 'em_andamento'
         ORDER BY b.ordem, b.id LIMIT 1`,
     )
-    .get() as (PedidoComecar & PedidoDesfazer & { assuntoId: number | null }) | undefined;
+    .get() as (PedidoComecar & PedidoDesfazer & { assuntoId: number | null; dia: string | null }) | undefined;
   if (!r) return undefined;
-  const { iniciadoEm, assuntoId, ...b } = r;
+  const { iniciadoEm, assuntoId, dia, ...b } = r;
   const assunto = c.edital.flatMap((m) => m.assuntos).find((a) => a.id === assuntoId);
   const topicos = (assunto?.topicos ?? []).map((t) => ({ id: t.id!, nome: t.nome }));
   return {
-    estado: { t: 'andamento', bloco: { ...b, questoes: questoes(b.duracao) }, iniciadoEm, topicos, semAssunto: assuntoId === null },
+    estado: { t: 'andamento', bloco: { ...b, questoes: questoes(b.duracao) }, dia, iniciadoEm, topicos, semAssunto: assuntoId === null },
     assuntoId,
   };
 }

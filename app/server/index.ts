@@ -7,7 +7,7 @@ import { openDb, resolveDbPath, schemaVersion, transacao } from './db/open.ts';
 import { concluir, lerCadastro, salvarEdital, salvarProva, salvarSemana, type Resultado } from './cadastro.ts';
 import { atualizarCiclo, lerCiclo } from './ciclo.ts';
 import { comecar, desfazer, proximoEmDia } from './proximo.ts';
-import { diasEstudados, registrar } from './registro.ts';
+import { corrigir, diasEstudados, registrar } from './registro.ts';
 
 export const DEFAULT_PORT = 5317;
 const HOST = '127.0.0.1';
@@ -144,6 +144,7 @@ const ACOES = {
   '/api/proximo/comecar': comecar,
   '/api/proximo/desfazer': desfazer,
   '/api/proximo/registrar': registrar,
+  '/api/proximo/corrigir': corrigir,
 } as const;
 
 /** Rotas /api/proximo*, que devolvem o estado da tela inicial ou, em Registrar, o motivo de cada campo recusado; false se a rota for outra. */

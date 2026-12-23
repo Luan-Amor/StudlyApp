@@ -4,7 +4,7 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 
 /** Versão do esquema gravada em PRAGMA user_version. */
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 
 /**
  * O que schema.sql não alcança num banco que já existe (colunas novas), por versão de chegada.
@@ -22,7 +22,10 @@ const MIGRACOES: Record<number, string> = {
   5: `ALTER TABLE materia ADD COLUMN retirado_em TEXT;
       ALTER TABLE assunto ADD COLUMN retirado_em TEXT;
       ALTER TABLE topico ADD COLUMN retirado_em TEXT;`,
+  6: 'ALTER TABLE ciclo ADD COLUMN bloco_ate INTEGER NOT NULL DEFAULT 0 CHECK (bloco_ate >= 0);',
 };
+/** Migração → versão em que nasceu a tabela que ela altera. Em banco mais antigo, schema.sql acabou de criá-la completa. */
+const TABELA_DESDE: Record<number, number> = { 6: 3 };
 
 const SCHEMA_PATH = join(import.meta.dirname, 'schema.sql');
 
@@ -59,7 +62,11 @@ export function openDb(path: string = resolveDbPath()): DatabaseSync {
   try {
     db.exec(readFileSync(SCHEMA_PATH, 'utf8'));
     // Versão 0 = arquivo novo: o esquema acima já o criou completo.
-    if (current > 0) for (let v = current + 1; v <= SCHEMA_VERSION; v++) if (MIGRACOES[v]) db.exec(MIGRACOES[v]);
+    if (current > 0) {
+      for (let v = current + 1; v <= SCHEMA_VERSION; v++) {
+        if (MIGRACOES[v] && current >= (TABELA_DESDE[v] ?? 0)) db.exec(MIGRACOES[v]);
+      }
+    }
     db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
     db.exec('COMMIT');
   } catch (err) {

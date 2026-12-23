@@ -1,4 +1,4 @@
-// E2E da história 4.2 (registrar o fim do bloco), com o servidor de verdade e banco temporário.
+// E2E das histórias 4.2 e 4.3 (registrar o fim do bloco e corrigir o registro), com o servidor de verdade e banco temporário.
 import { expect, type Page, type Route } from '@playwright/test';
 import { DatabaseSync } from 'node:sqlite';
 import { consultar, dia, noBanco, test, type App } from './app.ts';
@@ -16,6 +16,9 @@ const FALHA =
 const MUDOU = 'O bloco em andamento mudou enquanto esta tela estava aberta. O registro não foi salvo.';
 const JA = 'Este bloco já estava registrado. Vale o primeiro registro.';
 const REGISTRAR = '**/api/proximo/registrar';
+const CORRIGIR = '**/api/proximo/corrigir';
+const FALHA_CORRIGIR = 'Não consegui abrir o registro para corrigir. Confira se o app ainda está rodando e tente de novo.';
+const CICLO_MUDOU = 'O ciclo mudou enquanto esta tela estava aberta. O registro ficou como estava.';
 
 const registros = (app: App) => consultar(app, 'SELECT * FROM registro_bloco ORDER BY id');
 const sessoes = (app: App) =>
@@ -677,4 +680,274 @@ test('sem sessionStorage, o registro funciona', async ({ page, app }) => {
   await preencher(page, '14', '10', '2');
   await page.keyboard.press('Enter');
   await expect(resumo(page)).toContainText('57%');
+});
+
+// Corrigir o registro recém-salvo (história 4.3) -----------------------------
+
+const blocosDe = (app: App) => consultar(app, 'SELECT * FROM bloco_planejado ORDER BY ordem, id');
+const conferirValores = async (p: Page, valores: string[]) => {
+  for (const [i, c] of ['Questões feitas', 'Certas', 'Certas no chute', 'Certas com consulta', 'Tempo de estudo'].entries())
+    await expect(campo(p, c)).toHaveValue(valores[i]);
+};
+/** Começa o próximo bloco e salva o registro, com o resumo na tela. */
+async function registrarBloco(p: Page, feitas = '14', certas = '10', chute = '2') {
+  await botao(p, 'Começar').press('Enter');
+  await abrir(p);
+  await preencher(p, feitas, certas, chute);
+  await botao(p, 'Salvar registro').press('Enter');
+  await expect(resumo(p)).toBeVisible();
+}
+
+test('E04-REQ-24/25: 20 feitas e 15 certas, corrigir para 5 e salvar: uma sessão só, com 25%', async ({ page, app }) => {
+  await app.semear({ concluir: true });
+  await page.goto(app.url);
+  await registrarBloco(page, '20', '15', '0');
+  await expect(resumo(page)).toContainText('75%');
+  // Secundário, no painel do resumo e fora da região anunciada.
+  await expect(page.locator('.btn')).toHaveText(['Corrigir registro', 'Começar']);
+  await expect(page.locator('.btn.pri')).toHaveText(['Começar']);
+  await expect(resumo(page).getByRole('button')).toHaveText(['Corrigir registro']);
+  await expect(page.getByRole('status')).toContainText('Bloco registrado');
+  await expect(page.getByRole('status').getByRole('button')).toHaveCount(0);
+  await botao(page, 'Corrigir registro').press('Enter');
+  await expect(campo(page, 'Questões feitas')).toBeFocused();
+  await expect(titulo(page)).toHaveText('Bloco em andamento');
+  await expect(resumo(page)).toHaveCount(0);
+  await expect(aviso(page)).toHaveCount(0);
+  await conferirValores(page, ['20', '15', '0', '0', '1']);
+  expect(registros(app)).toEqual([]);
+  await campo(page, 'Certas').fill('5');
+  await page.keyboard.press('Enter');
+  await expect(resumo(page)).toContainText('Acerto limpo: 25% (5 de 20).');
+  await expect(botao(page, 'Corrigir registro')).toBeVisible();
+  expect(sessoes(app)).toHaveLength(1);
+  expect(consultar(app, 'SELECT SUM(novas_certas) AS certas FROM registro_bloco')).toEqual([{ certas: 5 }]);
+  // O resumo, com o botão, sai ao começar outro bloco.
+  await botao(page, 'Começar').press('Enter');
+  await expect(titulo(page)).toHaveText('Bloco em andamento');
+  await expect(botao(page, 'Corrigir registro')).toHaveCount(0);
+});
+
+test('E04-REQ-24/25: leitura, tópico e consulta voltam; "Voltar" e recarregar mantêm; "Desfazer início" devolve o bloco', async ({ page, app }) => {
+  await app.semear({ concluir: true });
+  await emCurso(app);
+  await page.goto(app.url);
+  await abrir(page);
+  const antes = blocosDe(app);
+  await preencher(page, '14', '10', '2');
+  await campo(page, 'Certas com consulta').fill('1');
+  await campo(page, 'Tempo de estudo').fill('1h10');
+  await page.getByLabel('Resumo de memória (ativo)').check();
+  await campo(page, 'Tópico').selectOption('Regência');
+  await botao(page, 'Salvar registro').press('Enter');
+  await botao(page, 'Corrigir registro').click();
+  const conferir = async () => {
+    await conferirValores(page, ['14', '10', '2', '1', '70']);
+    await expect(page.getByLabel('Resumo de memória (ativo)')).toBeChecked();
+    await expect(page.locator('#registro-topico option:checked')).toHaveText('Regência');
+  };
+  await conferir();
+  expect(blocosDe(app)).toEqual(antes);
+  await page.reload();
+  await conferir();
+  await botao(page, 'Voltar').click();
+  await page.reload();
+  await expect(titulo(page)).toHaveText('Bloco em andamento');
+  await abrir(page);
+  await conferir();
+  await botao(page, 'Voltar').click();
+  await botao(page, 'Desfazer início').press('Enter');
+  await expect(titulo(page)).toHaveText('Próximo bloco');
+  await expect(resumo(page)).toHaveCount(0);
+  expect(registros(app)).toEqual([]);
+  expect(blocosDe(app)[0]).toMatchObject({ id: antes[0].id, estado: 'pendente', iniciado_em: null });
+});
+
+test('E04-REQ-26: servidor parado ao corrigir: resumo, mensagem e foco no botão; a segunda tentativa funciona', async ({ page, app }) => {
+  await app.semear({ concluir: true });
+  await page.goto(app.url);
+  await registrarBloco(page);
+  await page.route(CORRIGIR, (r) => r.abort());
+  await botao(page, 'Corrigir registro').press('Enter');
+  await expect(aviso(page)).toHaveText(FALHA_CORRIGIR);
+  await expect(resumo(page)).toContainText('57%');
+  await expect(botao(page, 'Corrigir registro')).toBeFocused();
+  await expect(titulo(page)).toHaveText('Próximo bloco');
+  expect(sessoes(app)).toHaveLength(1);
+  await page.unroute(CORRIGIR);
+  await page.keyboard.press('Enter');
+  await expect(campo(page, 'Questões feitas')).toBeFocused();
+  await conferirValores(page, ['14', '10', '2', '0', '1']);
+  await expect(aviso(page)).toHaveCount(0);
+  expect(registros(app)).toEqual([]);
+});
+
+test('E04-REQ-26: corrigido sem resposta: tentar de novo, ou recarregar, abre o formulário com os valores', async ({ page, app }) => {
+  await app.semear({ concluir: true });
+  for (const recarregar of [false, true]) {
+    await page.goto(app.url);
+    await registrarBloco(page, '5', '4', '1');
+    await page.route(CORRIGIR, async (r) => {
+      await r.fetch();
+      await r.abort();
+    });
+    await botao(page, 'Corrigir registro').press('Enter');
+    await expect(aviso(page)).toHaveText(FALHA_CORRIGIR);
+    expect(registros(app)).toEqual([]);
+    await page.unroute(CORRIGIR);
+    if (recarregar) await page.reload();
+    else await botao(page, 'Corrigir registro').press('Enter');
+    await conferirValores(page, ['5', '4', '1', '0', '1']);
+    await expect(resumo(page)).toHaveCount(0);
+    await expect(aviso(page)).toHaveCount(0);
+    await botao(page, 'Voltar').click();
+    await botao(page, 'Desfazer início').press('Enter');
+    await expect(titulo(page)).toHaveText('Próximo bloco');
+  }
+});
+
+test('E04-REQ-26: clique duplo em "Corrigir registro": um pedido, formulário aberto, sem aviso', async ({ page, app }) => {
+  await app.semear({ concluir: true });
+  await page.goto(app.url);
+  await registrarBloco(page);
+  let envios = 0;
+  await page.route(CORRIGIR, (r) => {
+    envios++;
+    return r.continue();
+  });
+  await botao(page, 'Corrigir registro').dblclick();
+  await expect(formulario(page)).toBeVisible();
+  await page.waitForTimeout(200);
+  await conferirValores(page, ['14', '10', '2', '0', '1']);
+  await expect(aviso(page)).toHaveCount(0);
+  expect(envios).toBe(1);
+  expect(registros(app)).toEqual([]);
+});
+
+test('E04-REQ-24/25: resposta do registro perdida, com 14 e com 5 feitas; recarregar e corrigir', async ({ page, app }) => {
+  await app.semear({ concluir: true });
+  for (const feitas of ['14', '5']) {
+    await noBanco(app, "DELETE FROM registro_bloco; UPDATE bloco_planejado SET estado = 'pendente', iniciado_em = NULL");
+    await emCurso(app);
+    await page.goto(app.url);
+    const [antes] = blocosDe(app);
+    await abrir(page);
+    await preencher(page, feitas, '4', '1');
+    await campo(page, 'Tempo de estudo').fill('30');
+    await perderResposta(page);
+    await botao(page, 'Salvar registro').press('Enter');
+    await expect(aviso(page)).toHaveText(FALHA);
+    await page.reload();
+    await botao(page, 'Corrigir registro').press('Enter');
+    await conferirValores(page, [feitas, '4', '1', '0', '30']);
+    const [{ ordem: _, ...depois }] = consultar(app, "SELECT * FROM bloco_planejado WHERE estado = 'em_andamento'");
+    const { ordem: __, ...esperado } = antes;
+    expect(depois).toEqual(esperado);
+    expect([depois.duracao_min, depois.leitura_min]).toEqual([42, 14]);
+    expect(registros(app)).toEqual([]);
+    await page.unroute(REGISTRAR);
+  }
+});
+
+test('E04-REQ-24: parcial sem plano guardado: resumo sem botão; "Vale o primeiro registro": valores gravados', async ({ page, app, context }) => {
+  await app.semear({ concluir: true });
+  const outra = await context.newPage();
+  // Pedido guardado por uma versão anterior: sem o plano.
+  await page.goto(app.url);
+  await botao(page, 'Começar').press('Enter');
+  await abrir(page);
+  await preencher(page, '5', '4', '1');
+  await perderResposta(page);
+  await botao(page, 'Salvar registro').press('Enter');
+  await expect(aviso(page)).toHaveText(FALHA);
+  await page.evaluate(() => {
+    const { plano: _, ...e } = JSON.parse(sessionStorage.getItem('studly.registro.enviado')!);
+    sessionStorage.setItem('studly.registro.enviado', JSON.stringify(e));
+  });
+  await page.reload();
+  await expect(resumo(page)).toContainText('Ele volta para o ciclo.');
+  await expect(botao(page, 'Corrigir registro')).toHaveCount(0);
+  await page.unroute(REGISTRAR);
+
+  await botao(page, 'Começar').press('Enter');
+  await abrir(page);
+  await preencher(page, '14', '10', '2');
+  await outra.goto(app.url);
+  await abrir(outra);
+  await preencher(outra, '6', '5', '0');
+  await botao(outra, 'Salvar registro').press('Enter');
+  await expect(resumo(outra)).toBeVisible();
+  await botao(page, 'Salvar registro').press('Enter');
+  await expect(aviso(page)).toHaveText(JA);
+  await botao(page, 'Corrigir registro').press('Enter');
+  await conferirValores(page, ['6', '5', '0', '0', '1']);
+  await expect(aviso(page)).toHaveCount(0);
+});
+
+test('E04-REQ-26: outra aba começa outro bloco: nada muda, aviso, resumo na tela e rascunho descartado', async ({ page, app, context }) => {
+  await app.semear({ concluir: true });
+  await page.goto(app.url);
+  await registrarBloco(page);
+  const outra = await context.newPage();
+  await outra.goto(app.url);
+  await botao(outra, 'Começar').press('Enter');
+  await expect(titulo(outra)).toHaveText('Bloco em andamento');
+  const antes = [registros(app), blocosDe(app)];
+  await botao(page, 'Corrigir registro').press('Enter');
+  await expect(aviso(page)).toHaveText(CICLO_MUDOU);
+  await expect(resumo(page)).toContainText('57%');
+  // Agora a tela sabe do outro bloco: o botão sai, e volta se o início for desfeito.
+  await expect(titulo(page)).toHaveText('Bloco em andamento');
+  await expect(titulo(page)).toBeFocused();
+  await expect(botao(page, 'Corrigir registro')).toHaveCount(0);
+  await expect(formulario(page)).toHaveCount(0);
+  expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
+  expect([registros(app), blocosDe(app)]).toEqual(antes);
+  await botao(page, 'Desfazer início').press('Enter');
+  await expect(titulo(page)).toHaveText('Próximo bloco');
+  await botao(page, 'Corrigir registro').press('Enter');
+  await conferirValores(page, ['14', '10', '2', '0', '1']);
+});
+
+test('E04-REQ-26: outra aba muda um peso depois de um parcial: nada muda, aviso e resumo na tela', async ({ page, app }) => {
+  await app.semear({ concluir: true });
+  await page.goto(app.url);
+  await registrarBloco(page, '5', '4', '1');
+  const { edital } = await app.ler();
+  edital[1].peso = 60;
+  await app.put('edital', { modo: 'aba', edital });
+  const antes = [registros(app), blocosDe(app)];
+  await botao(page, 'Corrigir registro').press('Enter');
+  await expect(aviso(page)).toHaveText(CICLO_MUDOU);
+  await expect(resumo(page)).toContainText('Ele volta para o ciclo.');
+  await expect(titulo(page)).toHaveText('Próximo bloco');
+  expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
+  expect([registros(app), blocosDe(app)]).toEqual(antes);
+});
+
+test('E04-REQ-24/25: outra aba corrige e salva outros números: a correção traz os que estão gravados', async ({ page, app, context }) => {
+  await app.semear({ concluir: true });
+  const outra = await context.newPage();
+  await page.goto(app.url);
+  await botao(page, 'Começar').press('Enter');
+  await abrir(page);
+  await outra.goto(app.url);
+  await abrir(outra);
+  for (const p of [page, outra]) {
+    await preencher(p, '14', '10', '2');
+    await campo(p, 'Tempo de estudo').fill('30');
+    await botao(p, 'Salvar registro').press('Enter');
+    await expect(resumo(p)).toContainText('57%');
+  }
+  await botao(outra, 'Corrigir registro').press('Enter');
+  await campo(outra, 'Certas').fill('8');
+  await botao(outra, 'Salvar registro').press('Enter');
+  await expect(resumo(outra)).toContainText('42%');
+  await botao(page, 'Corrigir registro').press('Enter');
+  await conferirValores(page, ['14', '8', '2', '0', '30']);
+  // A mesma sessão, aberta para corrigir nesta aba, sai do resumo da outra sem erro.
+  await botao(outra, 'Corrigir registro').press('Enter');
+  await conferirValores(outra, ['14', '8', '2', '0', '30']);
+  await expect(resumo(outra)).toHaveCount(0);
+  await expect(aviso(outra)).toHaveCount(0);
 });

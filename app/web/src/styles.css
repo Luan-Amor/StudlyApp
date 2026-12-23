@@ -649,6 +649,9 @@ select[aria-invalid='true'] {
 .resumo p {
   margin: 4px 0 0;
 }
+.resumo .btn {
+  margin-top: 12px;
+}
 dialog {
   border: 1px solid var(--line-strong);
   border-radius: var(--r);

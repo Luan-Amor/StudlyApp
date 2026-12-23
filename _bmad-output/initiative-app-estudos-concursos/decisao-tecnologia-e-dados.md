@@ -5,7 +5,7 @@ created: 2026-12-23
 ticket: _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/tickets/story-decidir-tecnologia-e-modelo-de-dados-do-app.md
 covers: [E01-REQ-01]
 invariants: [INV-12]
-schema_version: 5
+schema_version: 6
 ---
 
 # Decisão: tecnologia e modelo de dados do app
@@ -55,7 +55,7 @@ O app abre em **http://localhost:5317**, sem login nem conta. Outra porta: `PORT
 - `STUDLY_DB=/caminho/arquivo.db` usa outro arquivo.
 - Se o arquivo não existir, o app o cria vazio com o esquema completo. Reabrir o app reabre o mesmo arquivo; nada é apagado.
 - Backup: com o app fechado, copie `studly.db` junto com `studly.db-wal` e `studly.db-shm`, se existirem (o banco usa WAL; copiar só o `.db` pode perder dados após uma queda).
-- Versão do esquema em `PRAGMA user_version` (hoje `5`). Um arquivo de versão anterior é migrado na abertura, numa transação que só acrescenta tabelas e colunas. Um arquivo de versão mais nova que o app é recusado com mensagem.
+- Versão do esquema em `PRAGMA user_version` (hoje `6`). Um arquivo de versão anterior é migrado na abertura, numa transação que só acrescenta tabelas e colunas. Um arquivo de versão mais nova que o app é recusado com mensagem.
 
 ## Modelo de dados
 
@@ -131,6 +131,8 @@ Dia sem linha = limite ainda não informado. Tempo de estudo do dia = o menor en
 
 `ciclo` (esquema 3) tem uma linha por ciclo; a de maior `id` é o atual. `registro_ate` guarda o maior `registro_bloco.id` no momento em que o ciclo foi gerado (0 = nenhum): registro posterior só muda a prioridade no ciclo seguinte.
 
+`bloco_ate` (esquema 6; agente, D31) guarda o maior `bloco_planejado.id` de antes de criar os blocos do ciclo. Serve para corrigir um registro que gerou ciclo: os pendentes de id maior nasceram com ele, e os outros já existiam. 0 = não se sabe: ciclo de banco migrado, ou edição que mudou algo que o ciclo lê. Mudar só a data da prova não o zera.
+
 | Campo | Tipo | Regra |
 | --- | --- | --- |
 | faixa | texto | `base` ou `especifica` |
@@ -189,6 +191,13 @@ Registrar o fim do bloco (história 4.2, `app/server/registro.ts`; decisões do 
 - **Parcial (D8):** com menos de 10 novas, os registros ficam, e o bloco volta a `pendente` como o primeiro da sua faixa; se houve leitura ou resumo, volta com `leitura_min = 0`. Os minutos reais saem do tempo da faixa no dia em que ele começou. Parciais não se somam, mas entram no acerto limpo da prioridade. Bloco de assunto retirado do edital não volta.
 - **Ordem (D21):** os registros entram antes de o ciclo ser posto em dia, então o ciclo seguinte já os vê na prioridade.
 - **Pedido repetido (D15, D26, D29):** a sessão gravada é achada por `iniciado_em`, com `bloco_id` igual ou nulo; em bloco sem hora, pelo último registro com esse `bloco_id`. O app devolve o resumo dela e não grava outra. Com `soConferir`, o pedido só procura a sessão e nunca grava (D30).
+
+Corrigir o registro recém-salvo (história 4.3; D17, D31 a D34). "Corrigir registro", no resumo, apaga a sessão e devolve o bloco a `em_andamento` com o mesmo `iniciado_em`, tudo ou nada; o formulário reabre com os valores que estavam gravados. Até salvar de novo, o registro não existe e o dia pode deixar de contar.
+
+- **Quando vale (D34):** só para a última sessão gravada, com o bloco ainda no ciclo e nenhum outro em andamento. Senão, nada muda e a tela avisa. Bloco sem hora de início não se corrige. Repetir o pedido devolve o bloco já em andamento.
+- **Concluído:** o bloco mantém o plano; só o estado muda.
+- **Parcial (D32, D33):** duração, leitura e dia de antes vêm da aba que registrou, porque o banco não os guarda. Os outros blocos não mudam; podem sobrar blocos da base a mais no fim da base. Se uma edição refez os pendentes, o bloco não existe mais e a correção é recusada.
+- **Ciclo gerado pelo registro (D31):** todo ciclo com `registro_ate` maior ou igual ao menor id da sessão é retirado. Os pendentes de id até `bloco_ate` voltam ao ciclo anterior, com os mesmos ids, e os de id maior são apagados. Com `bloco_ate` 0, os pendentes são refeitos conforme o cadastro atual, menos no ciclo só da base, em que gerar criaria dias que não existiam.
 
 ### Caderno de erros: `caderno_erro` (épico 6)
 

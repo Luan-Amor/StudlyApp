@@ -182,6 +182,12 @@ export function textoConta(bloco: { duracao: number; leitura: number }, comeco: 
 
 // Resumo ------------------------------------------------------------------
 
+/** Os valores de uma sessão gravada, como voltam ao formulário. */
+export interface ValoresGravados extends Numeros {
+  comeco: Comeco;
+  topico: number | null;
+}
+
 /** A sessão gravada, para o resumo. */
 export interface Resumo {
   /** Nulo = matéria retirada do edital. */
@@ -196,6 +202,11 @@ export interface Resumo {
   consultadas: number;
   /** Há bloco concluído nesse dia, este ou outro. */
   diaConta: boolean;
+  /**
+   * O que falta para "Corrigir registro": o bloco e os outros valores gravados. Ausente = não dá para
+   * corrigir: o bloco não tinha hora de início, ou não está mais no ciclo.
+   */
+  corrigir?: { id: number; iniciadoEm: string } & Pick<ValoresGravados, 'tempo' | 'comeco' | 'topico'>;
 }
 
 /** Matéria e assunto do resumo; o nome do que saiu do edital não aparece. */

@@ -12,7 +12,7 @@ import {
   type Modo,
 } from '../../shared/cadastro.ts';
 import type { Ciclo } from '../../shared/ciclo.ts';
-import type { PedidoComecar, PedidoDesfazer, Proximo } from '../../shared/proximo.ts';
+import type { PedidoComecar, PedidoCorrigir, PedidoDesfazer, Proximo } from '../../shared/proximo.ts';
 import type { ErrosRegistro, PedidoRegistro } from '../../shared/registro.ts';
 
 // Modelo da tela ----------------------------------------------------------
@@ -277,6 +277,7 @@ export const api = {
   comecar: ({ materia, assunto, duracao, leitura }: PedidoComecar) =>
     pedirProximo('POST', '/api/proximo/comecar', { materia, assunto, duracao, leitura }),
   desfazer: (p: PedidoDesfazer) => pedirProximo('POST', '/api/proximo/desfazer', p),
+  corrigir: (p: PedidoCorrigir) => pedirProximo('POST', '/api/proximo/corrigir', p),
   /** O estado novo com o resumo, ou o motivo de cada campo recusado. */
   registrar: async (p: PedidoRegistro): Promise<Proximo | { erros: ErrosRegistro }> => {
     const r = await pedir('POST', '/api/proximo/registrar', p);

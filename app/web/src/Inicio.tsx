@@ -9,9 +9,10 @@ import {
   type AvisoProximo,
   type BlocoProximo,
   type EstadoProximo,
+  type PlanoBloco,
   type Proximo,
 } from '../../shared/proximo.ts';
-import { linhaResumo, textoResumo, type ErrosRegistro, type PedidoRegistro, type Resumo } from '../../shared/registro.ts';
+import { linhaResumo, NOVAS_MIN, textoResumo, type ErrosRegistro, type PedidoRegistro, type Resumo } from '../../shared/registro.ts';
 import { api } from './api.ts';
 import {
   apagarEnviado,
@@ -22,6 +23,7 @@ import {
   lerEnviado,
   lerRascunho,
   marcarDesfeito,
+  rascunhoGravado,
   rascunhoVazio,
   Registro,
   type DoBloco,
@@ -29,6 +31,8 @@ import {
 } from './Registro.tsx';
 import { useRelogio } from './relogio.ts';
 
+/** A resposta com o plano que o bloco registrado tinha, se esta aba o guardou. */
+type Resposta = Proximo & { plano?: PlanoBloco };
 type Tela = { t: 'abrindo' } | { t: 'falha' } | EstadoProximo;
 
 const AVISOS: Record<AvisoProximo, string> = {
@@ -37,11 +41,13 @@ const AVISOS: Record<AvisoProximo, string> = {
   andamentoMudou: 'O bloco em andamento mudou enquanto esta tela estava aberta. Nada foi desfeito.',
   jaRegistrado: 'Este bloco já estava registrado. Vale o primeiro registro.',
   registroMudou: 'O bloco em andamento mudou enquanto esta tela estava aberta. O registro não foi salvo.',
+  cicloMudou: 'O ciclo mudou enquanto esta tela estava aberta. O registro ficou como estava.',
 };
 const FALHA_COMECAR = 'Não consegui começar o bloco. Confira se o app ainda está rodando e tente de novo.';
 const FALHA_REGISTRAR =
   'Não consegui salvar o registro. O que você digitou continua nesta tela. Confira se o app ainda está rodando e tente de novo.';
 const FALHA_DESFAZER = 'Não consegui desfazer o início. Confira se o app ainda está rodando e tente de novo.';
+const FALHA_CORRIGIR = 'Não consegui abrir o registro para corrigir. Confira se o app ainda está rodando e tente de novo.';
 const ID_REGISTRAR = 'registrar-bloco';
 
 /** O bloco do rascunho, ou do pedido guardado, é o que está em andamento. */
@@ -55,14 +61,14 @@ export function Inicio({ aoEditar, aoCiclo }: { aoEditar(): void; aoCiclo(): voi
   const [agora, setAgora] = useState(() => new Date());
   const titulo = useRef<HTMLHeadingElement>(null);
   /** Quem recebe o foco depois do próximo desenho; `focos` o dispara. */
-  const alvoDoFoco = useRef<HTMLElement | null>(null);
+  const alvoDoFoco = useRef<() => HTMLElement | null>(() => null);
   const [focos, setFocos] = useState(0);
   /** Pedido mais novo: a resposta de um anterior é ignorada. */
   const pedido = useRef(0);
   const esperando = useRef(false);
   /** Dia em que o que está na tela foi buscado. */
   const diaDaTela = useRef('');
-  const [resumo, setResumo] = useState<Resumo | null>(null);
+  const [resumo, setResumo] = useState<(Resumo & { plano?: PlanoBloco }) | null>(null);
   const [rascunho, setRascunho] = useState<Rascunho | null>(lerRascunho);
 
   /**
@@ -70,7 +76,7 @@ export function Inicio({ aoEditar, aoCiclo }: { aoEditar(): void; aoCiclo(): voi
    * servidor, sem gravar, se ele foi gravado (D30). Se a pergunta falhar, vale o estado que já veio, e
    * o pedido continua guardado para a próxima vez. Nulo se outro pedido passou à frente.
    */
-  const conferirEnviado = async (r: Proximo, n: number): Promise<Proximo | null> => {
+  const conferirEnviado = async (r: Resposta, n: number): Promise<Resposta | null> => {
     const enviado = lerEnviado();
     if (!enviado || emAndamento(enviado.pedido, r.estado)) return r;
     let c: Proximo | { erros: ErrosRegistro };
@@ -87,14 +93,14 @@ export function Inicio({ aoEditar, aoCiclo }: { aoEditar(): void; aoCiclo(): voi
     if (c.registro || c.aviso) apagarEnviado(enviado.pedido);
     // Quem pediu para desfazer o início não precisa saber que o registro não foi salvo.
     const aviso = c.aviso === 'registroMudou' && enviado.desfeito ? undefined : c.aviso;
-    return { estado: c.estado, registro: c.registro, aviso: aviso ?? r.aviso };
+    return { estado: c.estado, registro: c.registro, plano: enviado.plano, aviso: aviso ?? r.aviso };
   };
 
   /**
    * Faz o pedido e mostra, de uma vez, o estado que ele devolve; se falhar, chama `aoFalhar`. Nulo se
    * falhou ou se outro pedido passou à frente; a recusa de um registro volta sem mudar a tela.
    */
-  const pedir = async <R extends Proximo | { erros: ErrosRegistro }>(
+  const pedir = async <R extends Resposta | { erros: ErrosRegistro }>(
     enviar: () => Promise<R>,
     aoFalhar: () => void,
     comecando = false,
@@ -121,9 +127,11 @@ export function Inicio({ aoEditar, aoCiclo }: { aoEditar(): void; aoCiclo(): voi
     setAgora(new Date());
     setTela(novo.estado);
     setAviso(novo.aviso ? AVISOS[novo.aviso] : '');
-    if (novo.registro) setResumo(novo.registro);
+    if (novo.registro) setResumo({ ...novo.registro, plano: novo.plano });
     // Começou outro bloco: sai o resumo que estava na tela, mas não o que acabou de chegar.
     else if (comecando && novo.estado.t === 'andamento' && !r.aviso) setResumo(null);
+    // O registro do resumo foi aberto para corrigir, por este pedido, por um sem resposta ou em outra aba.
+    setResumo((x) => (x?.corrigir && emAndamento(x.corrigir, novo.estado) ? null : x));
     // O bloco do rascunho não está mais em andamento.
     const guardado = lerRascunho();
     if (guardado && !emAndamento(guardado, novo.estado)) apagarRascunho(guardado);
@@ -156,14 +164,16 @@ export function Inicio({ aoEditar, aoCiclo }: { aoEditar(): void; aoCiclo(): voi
   });
 
   useLayoutEffect(() => {
-    if (focos) alvoDoFoco.current?.focus();
+    if (focos) alvoDoFoco.current()?.focus();
   }, [focos]);
-  const focar = (el: HTMLElement | null) => {
-    alvoDoFoco.current = el;
+  const focar = (alvo: () => HTMLElement | null) => {
+    alvoDoFoco.current = alvo;
     setFocos((n) => n + 1);
   };
 
-  const agir = async (e: MouseEvent, enviar: () => Promise<Proximo>, falha: string, comecando = false) => {
+  const noTitulo = (): HTMLElement | null => titulo.current;
+
+  const agir = async (e: MouseEvent, enviar: () => Promise<Proximo>, falha: string, comecando = false, depois = noTitulo) => {
     // Segundo clique de um clique duplo: cairia no botão que acabou de entrar no lugar do primeiro.
     if (e.detail > 1) return;
     const botao = e.currentTarget as HTMLElement;
@@ -173,7 +183,7 @@ export function Inicio({ aoEditar, aoCiclo }: { aoEditar(): void; aoCiclo(): voi
     setEnviando(false);
     // Se deu certo, o botão saiu da tela: o foco vai ao título, e não ao botão que entrou no lugar.
     // Se falhou, volta ao botão: desabilitá-lo tira o foco dele em alguns navegadores.
-    focar(deuCerto ? titulo.current : botao);
+    focar(deuCerto ? depois : () => botao);
   };
 
   const mudarRascunho = (r: Rascunho) => {
@@ -191,11 +201,33 @@ export function Inicio({ aoEditar, aoCiclo }: { aoEditar(): void; aoCiclo(): voi
     document.getElementById(aberto ? ID_FEITAS : ID_REGISTRAR)?.focus();
   };
 
+  /** Apaga o registro do resumo e reabre o formulário com o que estava gravado. */
+  const corrigir = (e: MouseEvent, r: Resumo, { id, iniciadoEm, ...resto }: NonNullable<Resumo['corrigir']>, plano?: PlanoBloco) => {
+    if (e.detail > 1) return;
+    // Antes do envio: o registro é apagado na hora, e a resposta pode se perder. Se for recusado, `pedir` descarta.
+    mudarRascunho(
+      rascunhoGravado({ id, iniciadoEm }, { feitas: r.novas, certas: r.certas, chute: r.chutes, consulta: r.consultadas, ...resto }),
+    );
+    void agir(
+      e,
+      async () => {
+        const p = await api.corrigir({ id, iniciadoEm, plano: plano ?? null });
+        // Prevalece sobre o resumo: outra aba pode ter corrigido e salvado no meio.
+        if (p.corrigido) mudarRascunho(rascunhoGravado({ id, iniciadoEm }, p.corrigido));
+        return p;
+      },
+      FALHA_CORRIGIR,
+      false,
+      () => document.getElementById(ID_FEITAS) ?? titulo.current,
+    );
+  };
+
   /** Envia o registro; devolve os motivos se o servidor recusar algum campo. */
   const salvarRegistro = async (p: PedidoRegistro, botao: HTMLElement | null): Promise<ErrosRegistro | null> => {
     if (enviando) return null;
     // Antes do envio: se a resposta se perder, o app confere depois o que foi feito deste pedido.
-    guardarEnviado({ pedido: p });
+    const plano = tela.t === 'andamento' ? { duracao: tela.bloco.duracao, leitura: tela.bloco.leitura, dia: tela.dia } : undefined;
+    guardarEnviado({ pedido: p, plano });
     setAviso('');
     setEnviando(true);
     const r = await pedir(
@@ -203,14 +235,15 @@ export function Inicio({ aoEditar, aoCiclo }: { aoEditar(): void; aoCiclo(): voi
         const r = await api.registrar(p);
         // Aqui, e não depois de mostrar: vale também se o usuário já saiu desta tela.
         apagarEnviado(p);
-        if (!('erros' in r)) apagarRascunho(p);
-        return r;
+        if ('erros' in r) return r;
+        apagarRascunho(p);
+        return { ...r, plano };
       },
       () => setAviso(FALHA_REGISTRAR),
     );
     setEnviando(false);
     if (r && 'erros' in r) return r.erros;
-    focar(r ? titulo.current : botao);
+    focar(r ? noTitulo : () => botao);
     return null;
   };
 
@@ -231,7 +264,7 @@ export function Inicio({ aoEditar, aoCiclo }: { aoEditar(): void; aoCiclo(): voi
               className="btn pri"
               onClick={() => {
                 setTela({ t: 'abrindo' });
-                focar(titulo.current);
+                focar(noTitulo);
                 void buscar();
               }}
             >
@@ -343,6 +376,9 @@ export function Inicio({ aoEditar, aoCiclo }: { aoEditar(): void; aoCiclo(): voi
     }
   };
 
+  // Com um bloco em andamento, ou sem o plano de antes de um parcial, o servidor recusaria.
+  const aCorrigir = tela.t !== 'andamento' && resumo && (resumo.novas >= NOVAS_MIN || resumo.plano) ? resumo.corrigir : undefined;
+
   return (
     <main className="wrap">
       <div className="topo inicio">
@@ -363,16 +399,23 @@ export function Inicio({ aoEditar, aoCiclo }: { aoEditar(): void; aoCiclo(): voi
           {aviso}
         </p>
       )}
-      {/* Sempre na tela: só o que entra numa região que já existe é anunciado. */}
-      <div role="status">
-        {resumo && (
-          <section className="panel resumo" aria-labelledby="t-resumo">
-            <h2 id="t-resumo">Bloco registrado</h2>
-            <p>{linhaResumo(resumo)}</p>
-            <p className="num">{textoResumo(resumo, agora)}</p>
-          </section>
+      <section className={resumo ? 'panel resumo' : undefined} aria-labelledby={resumo ? 't-resumo' : undefined}>
+        {/* Sempre na tela: só o que entra numa região que já existe é anunciado. O botão fica fora, para não ser lido como texto. */}
+        <div role="status">
+          {resumo && (
+            <>
+              <h2 id="t-resumo">Bloco registrado</h2>
+              <p>{linhaResumo(resumo)}</p>
+              <p className="num">{textoResumo(resumo, agora)}</p>
+            </>
+          )}
+        </div>
+        {resumo && aCorrigir && (
+          <button type="button" className="btn" disabled={enviando} onClick={(e) => corrigir(e, resumo, aCorrigir, resumo.plano)}>
+            Corrigir registro
+          </button>
         )}
-      </div>
+      </section>
       {conteudo()}
     </main>
   );

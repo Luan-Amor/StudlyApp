@@ -1,4 +1,4 @@
--- Esquema do Studly, versão 5.
+-- Esquema do Studly, versão 6.
 -- Contrato: _bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md
 -- Aplicado na abertura do banco; todo comando é idempotente (IF NOT EXISTS / OR IGNORE).
 -- Coluna nova em tabela que já existe entra também em MIGRACOES (open.ts).
@@ -88,7 +88,10 @@ CREATE TABLE IF NOT EXISTS ciclo (
   id            INTEGER PRIMARY KEY,
   -- Maior registro_bloco.id quando o ciclo foi gerado (0 = nenhum). Registro
   -- posterior só muda a prioridade no ciclo seguinte.
-  registro_ate  INTEGER NOT NULL CHECK (registro_ate >= 0)
+  registro_ate  INTEGER NOT NULL CHECK (registro_ate >= 0),
+  -- Maior bloco_planejado.id antes de criar os blocos do ciclo: corrigir o registro que
+  -- o gerou devolve os mesmos blocos. 0 = não se sabe; uma edição que refaz o ciclo o zera.
+  bloco_ate     INTEGER NOT NULL DEFAULT 0 CHECK (bloco_ate >= 0)
 );
 
 CREATE TABLE IF NOT EXISTS bloco_planejado (
