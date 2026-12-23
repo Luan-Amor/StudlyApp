@@ -3,7 +3,7 @@ title: 'Registrar o fim do bloco'
 type: feature
 ticket: '2'
 created: '2026-12-23'
-status: blocked
+status: draft
 baseline_revision: ''
 route: full
 route_source: auto
@@ -24,8 +24,6 @@ context:
   - _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/EXPERIENCE.md
 warnings: [oversized]
 deferred: []
-blocked_at: "2026-12-23"
-blocked_reason: "intent gap"
 ---
 
 <intent-contract>
