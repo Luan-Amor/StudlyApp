@@ -142,8 +142,10 @@ O ciclo ao longo do tempo (história 2.2). Quem muda o estado de um bloco ou lê
 
 - **Atraso:** se há pendente com `dia` anterior a hoje, os pendentes são distribuídos de novo a partir de hoje, na mesma ordem em cada faixa, com `dia`, `ordem`, `duracao_min` e `leitura_min` recalculados.
 - **Edição:** salvar edital ou semana-tipo com mudança em matéria, peso, faixa, assunto ou tempo de estudo apaga os pendentes e os gera de novo, na mesma transação. Blocos `feito` e `em_andamento` ficam e contam na rotação.
-- **Fim:** o ciclo termina quando não há bloco específico em aberto; no ciclo só da base, quando não há bloco algum em aberto.
+- **Fim:** o ciclo termina quando não há bloco específico em aberto; no ciclo só da base, quando não há bloco algum em aberto. Enquanto a última específica está em andamento, cada dia recebe a dose da base. Edição feita depois do fim gera o ciclo seguinte, em vez de esticar o que terminou.
 - **Limites da prioridade:** uma específica recebe no máximo 10 blocos por ciclo, ou a razão entre o maior e o menor peso, se for maior. Na base, o acerto limpo conta no máximo 90%.
+- **Base entre ciclos:** o rodízio da base continua de um ciclo para o outro, então um ciclo pode começar por uma matéria da base que não é a de maior prioridade. O ciclo só da base tem 7 dias, contando os já feitos.
+- **Assunto:** no empate de acerto limpo, o assunto nunca visto antes do ciclo vem primeiro; depois, a ordem do edital.
 - **Exclusão:** apagar a matéria apaga todos os blocos dela, inclusive os feitos.
 
 ### Registro de fim de bloco: `registro_bloco` (épico 4)

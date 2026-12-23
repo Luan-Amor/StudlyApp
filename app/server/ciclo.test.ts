@@ -502,6 +502,8 @@ test('E02-REQ-22: banco v2 migra sem mudar cadastro nem blocos, e o ciclo contin
     INSERT INTO bloco_planejado (id, faixa, materia_id, assunto_id, atividade, duracao_min, ordem, estado, dia, leitura_min)
       VALUES (4, 'base', 1, 1, 'questoes', 20, 1, 'feito', '2026-12-22', 7),
              (6, 'especifica', 2, 2, 'questoes', 40, 2, 'pendente', '2026-12-22', 13);
+    INSERT INTO registro_bloco (id, bloco_id, assunto_id, atividade, tempo_tipo, iniciado_em, minutos, novas, novas_certas)
+      VALUES (3, NULL, 2, 'questoes', 'ativo', '2026-12-21T08:00:00', 30, 10, 5), (8, 4, 1, 'questoes', 'ativo', '2026-12-22T08:00:00', 20, 10, 7);
   `);
   const retratoV2 = (d: DatabaseSync) => [
     ...retrato(d),
@@ -512,6 +514,8 @@ test('E02-REQ-22: banco v2 migra sem mudar cadastro nem blocos, e o ciclo contin
   const db = openDb(path);
   try {
     assert.deepEqual(retratoV2(db), antes);
+    assert.deepEqual(db.prepare('SELECT id, registro_ate FROM ciclo').all().map((r) => ({ ...r })), [{ id: 1, registro_ate: 8 }]);
+    assert.ok(tudo(db).every((b) => b.ciclo_id === 1));
     const c = ciclo(db);
     assert.deepEqual(c.blocos.filter((b) => b.faixa === 'especifica').map((b) => [b.id, b.dia, b.leitura]), [[6, HOJE, 13]]);
   } finally {
@@ -558,4 +562,180 @@ test('INV-9: 30 dias com faltas alternadas: nenhum bloco some, se repete ou sai 
   } finally {
     db.close();
   }
+});
+
+// Revisão da história 2.2 ----------------------------------------------------
+
+const ciclos = (db: DatabaseSync) => (db.prepare('SELECT COUNT(*) AS n FROM ciclo').get() as { n: number }).n;
+const fazerTudo = (db: DatabaseSync, filtro = '1 = 1') => db.exec(`UPDATE bloco_planejado SET estado = 'feito' WHERE ${filtro}`);
+const edital = (db: DatabaseSync, hoje: string, e: unknown) => assert.ok(salvarEdital(db, { modo: 'aba', edital: e }, hoje).ok);
+
+test('o rodízio da base continua entre ciclos curtos: Raciocínio Lógico também aparece', () => {
+  const db = concluido([EDITAL[0], EDITAL[1], materia('Constitucional', 30, false)]);
+  try {
+    const base: string[] = [];
+    for (let d = 0; d < 6; d++) {
+      base.push(...nomes(ciclo(db, maisDias(d)), 'base').map((n) => n[0]));
+      fazerTudo(db);
+    }
+    assert.equal(ciclos(db), 6);
+    assert.equal(base.join(''), 'PRPPRP');
+  } finally {
+    db.close();
+  }
+});
+
+test('ciclos seguidos cobrem os assuntos nunca vistos antes de repetir', () => {
+  const db = concluido([materia('E', 20, false, ['A1', 'A2', 'A3'])]);
+  try {
+    const vistos: string[] = [];
+    for (let d = 0; d < 3; d++) {
+      vistos.push(...nomes(ciclo(db, maisDias(d)), 'especifica'));
+      fazerTudo(db);
+    }
+    assert.deepEqual(vistos, ['E/A1', 'E/A2', 'E/A3']);
+  } finally {
+    db.close();
+  }
+});
+
+test('E02-REQ-19: com a última específica em andamento, a base segue dia a dia e não some ao editar', () => {
+  const db = concluido([materia('Português', 20, true), materia('A', 20, false), materia('B', 20, false)]);
+  try {
+    const [a, b] = seq(ciclo(db), 'especifica');
+    marcar(db, a);
+    marcar(db, b, 'em_andamento');
+    edital(db, HOJE, comPesos(db, { Português: 21 }));
+    assert.equal(seq(ciclo(db), 'base').length, 1);
+    for (let d = 0; d < 4; d++) {
+      const c = ciclo(db, maisDias(d));
+      assert.deepEqual(c.blocos.map((x) => [x.faixa, x.dia]), [['base', maisDias(d)]]);
+      marcar(db, c.blocos[0].id);
+      assert.deepEqual(ciclo(db, maisDias(d)).blocos, []); // a dose de hoje já foi
+    }
+    assert.equal(ciclos(db), 1);
+  } finally {
+    db.close();
+  }
+});
+
+test('E02-REQ-23: ciclo só da base nunca nasce vazio nem se repete a cada leitura', () => {
+  const limites = [0, 0, 0, 60, 0, 0, 0]; // só quarta, e HOJE é quarta
+  const db = concluido([materia('Português', 20, true)], limites);
+  try {
+    fazerTudo(db);
+    for (let i = 0; i < 3; i++) assert.deepEqual(ciclo(db).blocos.map((b) => b.dia), [maisDias(7)]);
+    assert.equal(ciclos(db), 2);
+  } finally {
+    db.close();
+  }
+});
+
+test('editar um ciclo só da base conta os dias já feitos: não recomeça os 7', () => {
+  const db = concluido([EDITAL[0], EDITAL[1]]);
+  try {
+    fazerTudo(db, `dia < '${maisDias(5)}'`);
+    edital(db, maisDias(5), comPesos(db, { Português: 21 }));
+    assert.deepEqual(ciclo(db, maisDias(5)).blocos.map((b) => b.dia), [maisDias(5), maisDias(6)]);
+  } finally {
+    db.close();
+  }
+});
+
+test('E02-REQ-23/24: editar depois do fim gera o ciclo seguinte com o acerto novo e mantém a base que sobrou', () => {
+  const db = concluido([materia('Português', 20, true), materia('A', 20, false), materia('B', 20, false)]);
+  try {
+    const sobra = seq(ciclo(db), 'base');
+    registrar(db, 'A', 10, 9);
+    fazerTudo(db, "faixa = 'especifica'");
+    edital(db, HOJE, comPesos(db, { A: 21 }));
+    const c = ciclo(db);
+    assert.equal(ciclos(db), 2);
+    assert.equal(nomes(c, 'especifica')[0], 'B/Único');
+    assert.deepEqual(seq(c, 'base').slice(0, sobra.length), sobra);
+
+    // A base que a edição tirou da faixa não vai junto.
+    fazerTudo(db, "faixa = 'especifica'");
+    edital(db, HOJE, lerCadastro(db).edital.map((m) => ({ ...m, faixaBase: false })));
+    assert.equal(ciclos(db), 3);
+    assert.deepEqual(seq(ciclo(db), 'base'), []);
+  } finally {
+    db.close();
+  }
+});
+
+test('E02-REQ-21: mudar só os horários da semana-tipo refaz pelo novo tempo livre', () => {
+  const limites = Array(7).fill(240);
+  const db = concluido(EDITAL, limites);
+  try {
+    assert.equal(minutosEm(ciclo(db), HOJE), 240);
+    const semana = [...SONO, ...[0, 1, 2, 3, 4, 5, 6].map((d) => ({ tipo: 'trabalho', dia: d, inicio: 480, fim: 1320 }))];
+    assert.ok(salvarSemana(db, { modo: 'aba', semana, limites }, HOJE).ok);
+    assert.equal(minutosEm(ciclo(db), HOJE), 120);
+  } finally {
+    db.close();
+  }
+});
+
+test('E02-REQ-21/22: trocar a faixa de uma matéria muda os pendentes dela, não o feito', () => {
+  const db = concluido();
+  try {
+    marcar(db, ciclo(db).blocos.find((b) => b.materia === 'Administrativo')!.id);
+    const fixos = naoPendentes(db);
+    edital(db, HOJE, lerCadastro(db).edital.map((m) => ({ ...m, faixaBase: m.faixaBase || m.nome === 'Administrativo' })));
+    const adm = ciclo(db).blocos.filter((b) => b.materia === 'Administrativo');
+    assert.ok(adm.length > 0 && adm.every((b) => b.faixa === 'base'));
+    assert.deepEqual(naoPendentes(db), fixos);
+  } finally {
+    db.close();
+  }
+});
+
+test('E02-REQ-21: trocar um assunto do edital refaz os pendentes com o novo', () => {
+  const db = concluido();
+  try {
+    const e = lerCadastro(db).edital.map((m) =>
+      m.nome === 'Constitucional' ? { ...m, assuntos: [...m.assuntos.slice(1), { nome: 'A4', topicos: [{ nome: 'x' }] }] } : m,
+    );
+    edital(db, HOJE, e);
+    const c = ciclo(db);
+    assert.ok(c.blocos.every((b) => b.assunto !== null));
+    assert.deepEqual(nomes(c, 'especifica').filter((n) => n.startsWith('Const')), ['A2', 'A3', 'A4', 'A2'].map((a) => `Constitucional/${a}`));
+  } finally {
+    db.close();
+  }
+});
+
+test('E02-REQ-21/26: edição feita com a prova vencida vale quando a nova data chega', () => {
+  const db = concluido();
+  try {
+    assert.ok(salvarProva(db, { modo: 'aba', data: maisDias(2) }, HOJE).ok);
+    edital(db, maisDias(3), comPesos(db, { Informática: 40 }));
+    assert.deepEqual(ciclo(db, maisDias(3)).blocos, []);
+    assert.ok(salvarProva(db, { modo: 'aba', data: maisDias(60) }, maisDias(3)).ok);
+    const c = ciclo(db, maisDias(3));
+    assert.equal(c.blocos[0].dia, maisDias(3));
+    assert.equal(nomes(c, 'especifica').filter((n) => n.startsWith('Inf')).length, 2);
+  } finally {
+    db.close();
+  }
+});
+
+test('E02-REQ-24: o acerto limpo da base decide o ciclo seguinte, e a de 100% não some', () => {
+  const db = concluido([materia('Português', 20, true), materia('Raciocínio Lógico', 10, true)], Array(7).fill(120));
+  try {
+    registrar(db, 'Português', 10, 10);
+    fazerTudo(db);
+    const base = nomes(ciclo(db, maisDias(7)), 'base').map((n) => n[0]);
+    const [p, r] = ['P', 'R'].map((x) => base.filter((n) => n === x).length);
+    assert.ok(p >= 1 && r >= 4 * p, base.join(''));
+  } finally {
+    db.close();
+  }
+});
+
+test('o banco espera a gravação de outro processo em vez de falhar na hora', () => {
+  const db = openDb(novo());
+  assert.equal((db.prepare('PRAGMA busy_timeout').get() as { timeout: number }).timeout, 5000);
+  db.close();
 });

@@ -13,7 +13,7 @@ import {
 } from './ciclo.ts';
 
 const HOJE = '2026-12-23'; // quarta-feira
-const assunto = (id: number, x: Partial<AssuntoCiclo> = {}): AssuntoCiclo => ({ id, acerto: 0, visto: false, ...x });
+const assunto = (id: number, x: Partial<AssuntoCiclo> = {}): AssuntoCiclo => ({ id, acerto: 0, visto: false, antigo: false, ...x });
 const M = (id: number, peso: number, faixaBase: boolean, assuntos = [assunto(id * 10)]): MateriaCiclo => ({
   id,
   peso,
@@ -179,4 +179,29 @@ test('E02-REQ-24: base com 100% conta 90% e continua no rodízio', () => {
   const materias = [{ ...M(PORT, 20, true), prioridade: prioridadeDe(20, 1, true) }, M(RLM, 10, true), M(CONST, 1, false), M(ADM, 12, false)];
   const base = montarCiclo({ materias, tempos: todoDia(60), hoje: HOJE }).filter((x) => x.faixa === 'base').slice(0, 12);
   assert.deepEqual([contar(base, PORT), contar(base, RLM)], [2, 10]);
+});
+
+// Revisão da história 2.2 ----------------------------------------------------
+
+test('E02-REQ-12: a base retomada do meio segue igual à que não parou, para pesos variados', () => {
+  for (const pesos of [[20, 10], [7, 5, 3], [50, 1, 1], [9, 8, 7, 6, 5], [1, 1, 1, 30], [2.5, 40, 11, 0.5]]) {
+    const materias = pesos.map((p, i) => M(i + 1, p, true));
+    const inteiro = montarCiclo({ materias, tempos: todoDia(600), hoje: HOJE }).map((b) => b.materiaId);
+    for (let k = 1; k < 40; k++) {
+      const resto = montarCiclo({ materias, tempos: todoDia(600), hoje: HOJE, baseAntes: inteiro.slice(0, k) }).map((b) => b.materiaId);
+      assert.deepEqual(resto.slice(0, inteiro.length - k), inteiro.slice(k), `${pesos} em ${k}`);
+    }
+  }
+});
+
+test('matéria nova na base não recebe de uma vez tudo o que não teve antes', () => {
+  const materias = [M(1, 20, true), M(2, 20, true)];
+  const b = montarCiclo({ materias, tempos: todoDia(60), hoje: HOJE, baseAntes: Array(100).fill(1) }).map((x) => x.materiaId);
+  assert.ok(b.indexOf(1) <= 3, b.join());
+});
+
+test('no empate de acerto, o assunto nunca visto antes do ciclo vem primeiro; acerto menor continua na frente', () => {
+  const visto = { visto: true, antigo: true };
+  assert.deepEqual(assuntosDe(montar(60, comAssuntos([assunto(1, visto), assunto(2), assunto(3)]))), [2, 3, 1, 2]);
+  assert.deepEqual(assuntosDe(montar(60, comAssuntos([assunto(1, { ...visto, acerto: 0.5 }), assunto(2, visto)]))), [2, 1, 2, 1]);
 });

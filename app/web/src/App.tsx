@@ -98,6 +98,25 @@ export function App() {
   /** O que "Tentar de novo" refaz além das seções que falharam (a conclusão). */
   const refazerConcluir = useRef(false);
   const hoje = hojeLocal();
+  /** Dia em que "Meu ciclo" foi buscado. */
+  const diaDoCiclo = useRef(hoje);
+  const virarDia = useRef(() => {});
+  virarDia.current = () => {
+    if (vista.t === 'ciclo' && ciclo.t === 'pronto' && diaDoCiclo.current !== hojeLocal()) void abrirCiclo();
+  };
+
+  // "Meu ciclo" aberto quando o dia vira: busca de novo.
+  useEffect(() => {
+    const ver = () => virarDia.current();
+    const t = setInterval(ver, 60_000);
+    window.addEventListener('focus', ver);
+    document.addEventListener('visibilitychange', ver);
+    return () => {
+      clearInterval(t);
+      window.removeEventListener('focus', ver);
+      document.removeEventListener('visibilitychange', ver);
+    };
+  }, []);
 
   const editar = useCallback((fn: (d: Dados) => void) => {
     const n = copia(dadosRef.current);
@@ -419,6 +438,7 @@ export function App() {
 
   /** Abre "Meu ciclo" com o que está gravado. */
   const abrirCiclo = async () => {
+    diaDoCiclo.current = hojeLocal();
     limparAvisos();
     setTocados(new Set());
     setForm(() => formVazio());

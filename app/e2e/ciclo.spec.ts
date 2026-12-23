@@ -274,3 +274,35 @@ test('E02-REQ-26: prova passada pede nova data em "Meu ciclo"; recusa data passa
   await expect(page.locator('.dia h2').first()).toContainText('Hoje');
   expect((await app.ler()).prova).toBe(dia(30));
 });
+
+test('E02-REQ-26: nada cabe até a prova: "Meu ciclo" diz isso', async ({ page, app }) => {
+  await app.semear({ concluir: true });
+  const { semana, limites } = await app.ler();
+  limites[new Date().getDay()] = 0;
+  await app.put('semana', { modo: 'aba', semana, limites });
+  await app.put('prova', { modo: 'aba', data: dia(0) });
+  await page.goto(app.url);
+  await page.getByRole('button', { name: 'Meu ciclo' }).click();
+  await expect(page.getByText('Nenhum outro bloco cabe até a data da prova.')).toBeVisible();
+  await expect(page.locator('.dia')).toHaveCount(0);
+});
+
+test('E02-REQ-19: o dia vira com "Meu ciclo" aberto: a tela busca o ciclo de novo', async ({ page, app }) => {
+  await app.semear({ concluir: true });
+  const ontem = new Date();
+  ontem.setDate(ontem.getDate() - 1);
+  await page.clock.setFixedTime(ontem);
+  let buscas = 0;
+  await page.route('**/api/ciclo', (r) => {
+    buscas++;
+    return r.continue();
+  });
+  await abrirCiclo(page, app);
+  const focar = () => page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await focar();
+  expect(buscas).toBe(1); // mesmo dia: nada a buscar
+  await page.clock.setFixedTime(new Date());
+  await focar();
+  await expect(page.locator('.dia h2').first()).toContainText('Hoje');
+  expect(buscas).toBe(2);
+});

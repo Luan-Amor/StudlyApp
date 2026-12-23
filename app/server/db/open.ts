@@ -40,7 +40,8 @@ export function resolveDbPath(env: NodeJS.ProcessEnv = process.env): string {
 export function openDb(path: string = resolveDbPath()): DatabaseSync {
   mkdirSync(dirname(path), { recursive: true });
   const db = new DatabaseSync(path);
-  db.exec('PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL;');
+  // busy_timeout: espera a gravação de outro processo em vez de falhar na hora.
+  db.exec('PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL;');
 
   const current = (db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version;
   if (current > SCHEMA_VERSION) {

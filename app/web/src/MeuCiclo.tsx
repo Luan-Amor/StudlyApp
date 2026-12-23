@@ -106,7 +106,7 @@ function Blocos({ ciclo, hoje }: { ciclo: Ciclo; hoje: string }) {
       {!dias.length && (
         <p className="muted">
           {ciclo.nadaAteProva
-            ? 'Nenhum bloco cabe até a data da prova. Se a data mudou, corrija em “Editar cadastro”, na aba Data da prova.'
+            ? 'Nenhum outro bloco cabe até a data da prova. Para mudar a data ou os limites de estudo, use “Editar cadastro”.'
             : 'Nenhum bloco pendente.'}
         </p>
       )}

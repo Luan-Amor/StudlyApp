@@ -20,7 +20,7 @@ import {
   type Modo,
   type Topico,
 } from '../shared/cadastro.ts';
-import { atualizarCiclo, refazerCiclo } from './ciclo.ts';
+import { antesDeSalvar, atualizarCiclo, refazerCiclo } from './ciclo.ts';
 import { transacao } from './db/open.ts';
 
 /** Resultado de uma gravação: o cadastro inteiro, ou a lista do que foi recusado (nada gravado). */
@@ -231,7 +231,7 @@ export function salvarEdital(db: DatabaseSync, corpo: unknown, hoje = hojeLocal(
     if (erros.length) return { ok: false, status: 422, erros: [...new Set(erros)] };
 
     transacao(db, () => {
-      const antes = lerCadastro(db);
+      const antes = antesDeSalvar(db, lerCadastro(db), hoje);
       const existe = (tabela: string, id: number) =>
         db.prepare(`SELECT 1 FROM ${tabela} WHERE id = ?`).get(id) !== undefined;
       const manter = { materia: [] as number[], assunto: [] as number[], topico: [] as number[] };
@@ -353,7 +353,7 @@ export function salvarSemana(db: DatabaseSync, corpo: unknown, hoje = hojeLocal(
     if (erros.length) return { ok: false, status: 422, erros: [...new Set(erros)] };
 
     transacao(db, () => {
-      const antes = lerCadastro(db);
+      const antes = antesDeSalvar(db, lerCadastro(db), hoje);
       db.exec('DELETE FROM faixa_horario');
       const ins = db.prepare('INSERT INTO faixa_horario (id, tipo, dia_semana, inicio_min, fim_min) VALUES (?, ?, ?, ?, ?)');
       const usados = new Set<number>();

@@ -105,7 +105,7 @@ As abas da edição usam os mesmos componentes e as mesmas recusas dos passos.
 - Cada bloco mostra faixa, matéria, assunto, duração e questões. Assunto novo mostra os minutos de leitura ou resumo.
 - Cadastro concluído antes de os limites existirem: a tela mostra os campos de limite e "Salvar limites"; ao salvar, mostra o ciclo.
 - Data da prova vencida: a tela mostra o campo de data e "Salvar data" em vez dos blocos; ao salvar, a sequência continua de hoje.
-- Com atraso, os mesmos blocos aparecem a partir de hoje, sem mensagem de cobrança. Depois de editar o cadastro, os pendentes já aparecem refeitos.
+- Com atraso, os mesmos blocos aparecem a partir de hoje, sem mensagem de cobrança. Depois de editar o cadastro, os pendentes já aparecem refeitos. Se o dia virar com a tela aberta, ela se atualiza sozinha.
 - Estados: "Abrindo seu ciclo…"; falha com "Tentar de novo"; aviso quando as específicas não couberam em nenhum dia; aviso quando nenhum bloco cabe até a prova.
 
 ### Seu cadastro
@@ -191,7 +191,7 @@ Nenhuma matéria marcada como base não bloqueia: o épico não exige.
 | Nenhum dia com 15 min | "Nenhum dia chega a 15 min de estudo. Aumente o limite de algum dia ou libere tempo na semana-tipo." | |
 | Específicas não couberam | "As matérias específicas não couberam em nenhum dia: o ciclo ficou só com a base. Aumente o limite de estudo de algum dia em “Editar cadastro”, na aba Semana-tipo." | |
 | Prova passada, em "Meu ciclo" | "A data da sua prova já passou. Informe uma nova data para o ciclo continuar de onde parou." | |
-| Nada cabe até a prova | "Nenhum bloco cabe até a data da prova. Se a data mudou, corrija em “Editar cadastro”, na aba Data da prova." | |
+| Nada cabe até a prova | "Nenhum outro bloco cabe até a data da prova. Para mudar a data ou os limites de estudo, use “Editar cadastro”." | |
 | Falha ao salvar | "Não consegui salvar. O que você digitou continua nesta tela." | "Erro 500" |
 | Edição salva | "Alterações salvas." | "Sucesso!" |
 

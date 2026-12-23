@@ -7,3 +7,8 @@
 - source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-ciclo-de-estudos/tickets/story-manter-o-ciclo-em-dia-plan.md`
   summary: Na edição do edital, o clique em "Salvar edital" logo depois de digitar um peso inválido pode se perder.
   evidence: O motivo aparece ao sair do campo e empurra o botão antes de o clique terminar; visto no e2e da história 2.2, que usa Tab antes de salvar, como o da 1.2.
+
+## Deferred from: code review of story-manter-o-ciclo-em-dia-plan (2026-12-23)
+
+- Excluir um assunto deixa sem assunto os blocos já feitos dele [app/server/db/schema.sql] — pré-existente (história 1.1); já anotado em deferred-work.md para os épicos 4 e 6
+- História 2.2 e épico 2 não registram as quatro decisões do plano [story-manter-o-ciclo-em-dia.md] — a correção edita arquivo de ticket; cabe à Sofia (PO)

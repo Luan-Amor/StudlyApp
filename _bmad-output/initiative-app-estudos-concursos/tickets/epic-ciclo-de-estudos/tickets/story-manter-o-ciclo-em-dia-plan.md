@@ -146,3 +146,45 @@ Edital de teste da história 2.1: base Português 20 e Raciocínio Lógico 10; e
 
 **Manual checks (if no CLI):**
 - Copiar o banco real (com `-wal` e `-shm`) para pasta temporária, abrir a cópia e comparar cadastro e blocos com o original. Nunca abrir o original.
+
+## Code Review
+
+### 2026-12-23
+
+**Code review complete.** 2 `decision-needed`, 14 `patch`, 2 `defer`, 12 rejected.
+
+- [x] [Review][Patch] O rodízio da base recomeça a cada ciclo — Com ciclos curtos, só a primeira matéria da base aparece: em seis ciclos seguidos, Raciocínio Lógico não recebeu nenhum bloco. Corrigir muda a regra "o primeiro bloco do ciclo é da matéria de maior prioridade" (E02-REQ-13) para a base. Options: (a) continuar o rodízio da base de um ciclo para o outro; (b) recomeçar e esticar o ciclo até toda matéria da base aparecer. Recommended: (a) — mantém a proporção dos pesos sem alongar o ciclo. **Decisão (usuário, 2026-12-23): (a)**, continuar o rodízio da base entre ciclos.
+- [x] [Review][Patch] O mesmo assunto repete em ciclos seguidos — Assunto estudado com 0% empata com assunto nunca visto, e o desempate é a ordem do edital (E02-REQ-14). Matéria com um bloco por ciclo fica presa no primeiro. Options: (a) no empate, primeiro o assunto nunca visto; (b) manter a ordem do edital e insistir no assunto até sair do 0%. Recommended: (a) — cobre o edital inteiro antes de repetir. **Decisão (usuário, 2026-12-23): (a)**, no empate, primeiro o assunto nunca visto.
+- [x] [Review][Patch] Com a última específica em andamento, a base some ao editar ou acaba antes do fim do ciclo [app/shared/ciclo.ts:269]
+- [x] [Review][Patch] Ciclo só da base pode nascer vazio e criar uma linha em `ciclo` a cada leitura [app/server/ciclo.ts:138]
+- [x] [Review][Patch] Editar um ciclo só da base recomeça os 7 dias [app/shared/ciclo.ts:269]
+- [x] [Review][Patch] Editar logo depois de terminar o ciclo estica o ciclo velho, com o acerto antigo [app/server/ciclo.ts:165]
+- [x] [Review][Patch] "Meu ciclo" aberto depois da meia-noite continua com os blocos de ontem [app/web/src/App.tsx:421]
+- [x] [Review][Patch] Falta teste: mudar os horários da semana-tipo refaz o ciclo [app/server/ciclo.ts:158]
+- [x] [Review][Patch] Falta teste: trocar matéria entre base e específica refaz o ciclo [app/server/ciclo.ts:158]
+- [x] [Review][Patch] Falta teste: incluir ou excluir assunto refaz o ciclo [app/server/ciclo.ts:158]
+- [x] [Review][Patch] Falta teste: edição feita com a prova vencida vale depois da nova data [app/server/ciclo.ts:165]
+- [x] [Review][Patch] Falta teste: o acerto limpo da base decide o ciclo seguinte no servidor [app/server/ciclo.ts:78]
+- [x] [Review][Patch] Falta teste: a migração preenche `ciclo_id` e `registro_ate` com registros existentes [app/server/db/open.ts:17]
+- [x] [Review][Patch] Falta teste: o aviso de que nada cabe até a prova aparece na tela [app/web/src/MeuCiclo.tsx:108]
+- [x] [Review][Patch] O aviso de que nada cabe até a prova engana quando o dia já foi todo feito [app/web/src/MeuCiclo.tsx:108]
+- [x] [Review][Patch] Abrir "Meu ciclo" falha se outro processo estiver gravando no banco [app/server/db/open.ts:42]
+- [x] [Review][Defer] Excluir um assunto deixa sem assunto os blocos já feitos dele [app/server/db/schema.sql] — deferred: pré-existente (história 1.1); já anotado em deferred-work.md para os épicos 4 e 6
+- [x] [Review][Defer] História 2.2 e épico 2 não registram as quatro decisões do plano [story-manter-o-ciclo-em-dia.md] — deferred: a correção edita arquivo de ticket; cabe à Sofia (PO)
+
+Correções aplicadas em 2026-12-23, com teste para cada uma. Verificação: typecheck sem erros; 87 testes de servidor e regras; 24 e2e.
+
+**Rejected**
+
+- false: Matéria nova na base ganha vários blocos seguidos — é a regra aprovada: blocos feitos contam na rotação ao refazer.
+- false: registro_ate depende de id que pode ser reaproveitado — nada no app apaga ou corrige registro hoje; vale lembrar no épico 4.
+- false: Id de bloco reaproveitado após edição — nenhuma tela guarda ou envia id de bloco hoje; vale lembrar no épico 3.
+- low: Sem aviso quando só parte do ciclo cabe até a prova — é o fim natural do plano; avisar seria função nova.
+- low: Salvar a data não confirma nem move o foco — o ciclo aparece no lugar do pedido, como nos limites da 2.1.
+- low: Data digitada e não salva continua no campo ao voltar — nada é gravado, e o botão Salvar data continua à vista.
+- low: Banco v2 com edição antiga continua desatualizado — só atinge banco usado entre a 2.1 e a 2.2; o do usuário é v1 e vazio.
+- false: Excluir matéria leva os blocos feitos — decisão do usuário no plano.
+- false: Teto de 10 blocos e de 90% — decisões do usuário no plano.
+- false: Regras da 2.1 alteradas — o 1º ciclo sem registros sai igual; com registros, vale E02-REQ-24.
+- false: Bloco em andamento atrasado não aparece — E02-REQ-17 pede só os pendentes; a tela do bloco em andamento é do épico 3.
+- false: e2e do peso 0 compara só nomes de matéria — o teste de servidor compara as linhas inteiras do banco.
