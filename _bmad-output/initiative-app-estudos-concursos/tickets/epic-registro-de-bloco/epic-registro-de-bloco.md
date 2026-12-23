@@ -119,6 +119,7 @@ Lembrete:
 - Non-goal: tela de constância ("dias estudados nos últimos 14") — SHOULD v1.1.
 - Non-goal: registrar estudo fora do plano ou trocar o assunto do bloco.
 - Non-goal: lista de registros e correção depois que o resumo saiu da tela.
+- Non-goal: recuperar pela tela um item excluído do edital depois de salvar.
 - Non-goal: mostrar blocos feitos em "Meu ciclo", horas ou totais — épico 5.
 - Non-goal: barra "% do edital fechado" e fechamento de tópico — épico 5; aqui só se guarda o tópico.
 - Non-goal: levar erros e chutes ao caderno — épico 6.
@@ -164,6 +165,7 @@ Lembrete:
 - Decision: 2026-12-23 (agente, D22) — "Meu ciclo" continua só com os pendentes.
 - Decision: 2026-12-23 (agente, D23) — registrar 14 feitas, 10 certas e 2 no chute exige no máximo 3 campos e 12 teclas; os 10 s se conferem à mão, uma vez.
 - Decision: 2026-12-23 (agente, D24) — quatro histórias, com a exclusão do edital antes do registro, para que ele nunca exista com a edição quebrada.
+- Decision: 2026-12-23 (agente, D25) — o "Desfazer" da exclusão no edital vale até salvar; depois, a tela não oferece recuperação, mas salvar o edital com o id de um item retirado o devolve com os registros.
 - Decision: 2026-12-23 (agente) — a história 4 espera também a 3: as duas mudam a mesma tela, e corrigir um registro põe de novo em andamento um bloco que o lembrete acompanha.
 - Assumption: dia estudado = dia com pelo menos 1 bloco concluído (vem da iniciativa).
 - Parked: INV-11 — a barra "% do edital fechado" continua pendente do épico 5; este épico não a dá como cumprida.

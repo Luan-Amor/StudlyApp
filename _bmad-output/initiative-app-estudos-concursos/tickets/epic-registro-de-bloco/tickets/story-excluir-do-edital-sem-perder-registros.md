@@ -42,7 +42,8 @@ Contagens e histórico:
 
 - **E04-REQ-28 — Registros intactos:** O app não deve apagar nem alterar resultado, tempo, data ou assunto de um registro ao salvar o edital.
 - **E04-REQ-28 — Bloco apagado:** QUANDO o bloco de um registro for apagado com a matéria, o app deve manter o registro sem o bloco.
-- **E04-REQ-29 — Desfazer:** QUANDO o usuário desfizer a exclusão e salvar, o app deve devolver o item ao edital com os registros dele.
+- **E04-REQ-29 — Desfazer antes de salvar:** QUANDO o usuário desfizer a exclusão antes de salvar, o app deve manter o item com o mesmo id e os registros dele.
+- **E04-REQ-29 — Item retirado que volta:** QUANDO o edital for salvo com o id de um item retirado, o app deve devolvê-lo ao edital com os registros dele.
 - **E04-REQ-29 — Mesmo nome:** SE o usuário criar um item com o nome de um retirado, ENTÃO o app deve tratá-lo como novo, sem histórico.
 - **E04-REQ-29 — Renomear ou mover:** QUANDO o usuário renomear um item ou mudá-lo de lugar, o app deve manter os registros ligados a ele.
 - **E04-REQ-30 — Dados existentes:** QUANDO um banco do esquema 4 for aberto, o app deve manter cadastro, ciclo, blocos e registros iguais, sem item retirado.
@@ -69,7 +70,9 @@ Os registros são gravados direto no banco temporário: a tela deles só existe 
 | E04-REQ-27/28 | Excluir a matéria com registros e blocos nos três estados | Nenhum bloco dela; registros iguais, sem bloco; matéria fora das telas | Teste automático |
 | E04-REQ-27 | Matéria retirada; salvar o edital de novo e gerar um ciclo | Pesos, faltas, participação e ciclo só com o que está no edital | Teste automático |
 | E04-REQ-27 | Excluir matéria sem registros | Matéria, assuntos e tópicos apagados, como antes | Teste automático |
-| E04-REQ-29 | Excluir Sintaxe, salvar, desfazer e salvar | Sintaxe volta com os 2 registros; o acerto limpo dela volta a contar | Teste automático e e2e |
+| E04-REQ-29 | Pela API: gravar o edital sem Sintaxe e depois com o id antigo dela | Mesmo id, `retirado_em` nulo e os 2 registros iguais; o acerto limpo dela volta a contar | Teste automático (API) |
+| E04-REQ-29 | Em uma aba: excluir Sintaxe, "Desfazer" e "Salvar edital"; depois excluir de novo e salvar | Primeiro, mesmo id e 2 registros; depois, "Alterações salvas." e nenhum botão "Desfazer" | e2e |
+| E04-REQ-29 | Em duas abas: a B abre a edição antes de a A excluir Sintaxe e salvar; na B, excluir Sintaxe, "Desfazer" e "Salvar edital" | Sintaxe volta com o mesmo id e os 2 registros | e2e |
 | E04-REQ-29 | Excluir Sintaxe, salvar e criar outro "Sintaxe" | Assunto novo, sem registros | Teste automático |
 | E04-REQ-29 | Renomear Sintaxe; mover o tópico para outro assunto, pela gravação do edital | Registros ligados aos mesmos itens | Teste automático |
 | E04-REQ-27 | Edição recusada (peso 0) junto com exclusão | Nada muda no banco | Teste negativo |
@@ -81,7 +84,7 @@ Verify: Com registros gravados em um assunto, excluir o assunto e depois a maté
 ## References
 
 - parent — _bmad-output/initiative-app-estudos-concursos/tickets/epic-registro-de-bloco/epic-registro-de-bloco.md, sections Requirements e Notes
-- decisions — _bmad-output/initiative-app-estudos-concursos/tickets/epic-registro-de-bloco/decisoes-autonomas.md (D18, D24)
+- decisions — _bmad-output/initiative-app-estudos-concursos/tickets/epic-registro-de-bloco/decisoes-autonomas.md (D18, D24, D25)
 - companion — _bmad-output/initiative-app-estudos-concursos/glossary.md
 - architecture — _bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md, sections Modelo de dados e Termos do glossário no modelo
 - design — _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/DESIGN.md
@@ -91,6 +94,7 @@ Verify: Com registros gravados em um assunto, excluir o assunto e depois a maté
 
 - Decision: 2026-12-23 (agente, D18) — o item com registros sai do edital e fica guardado como retirado (esquema 5); nenhum registro é apagado, e os blocos da matéria excluída saem.
 - Decision: 2026-12-23 (agente, D24) — quatro histórias, com a exclusão do edital antes do registro, para que ele nunca exista com a edição quebrada.
+- Decision: 2026-12-23 (agente, D25) — o "Desfazer" vale até salvar, como hoje, e nenhuma tela muda; no servidor, salvar com o id de um item retirado limpa `retirado_em` nele e no que vier abaixo dele, e os registros voltam a valer.
 - O registro de decisão de tecnologia e o esquema mudam juntos nesta história (esquema 5: data e hora de retirada em matéria, assunto e tópico). É a única mudança de esquema do épico.
 - Conferido em 2026-12-23 com banco temporário: hoje, excluir assunto ou matéria com registro falha com erro genérico, porque o banco protege o registro.
 - Risco medium: muda o banco do usuário e a gravação do edital. Testar sempre com banco temporário.
