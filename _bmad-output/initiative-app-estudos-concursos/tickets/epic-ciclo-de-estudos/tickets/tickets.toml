@@ -1,0 +1,30 @@
+# Histórias do épico 2, em ordem de construção. Aprovado pelo usuário em 2026-12-23.
+
+[[entry]]
+id = 1
+type = "story"
+title = "Ver o primeiro ciclo de estudos"
+description = "O usuário informa o limite de estudo de cada dia e, ao concluir o cadastro, vê em \"Meu ciclo\" os blocos das duas faixas, dimensionados pelo tempo de cada dia. Entrega à história 2 o ciclo gravado."
+verify = "Com um edital de duas matérias base e três específicas e limites diferentes por dia, \"Meu ciclo\" mostra as duas faixas, e os minutos por faixa e o número de blocos por matéria batem com a conta feita à mão."
+covers = ["E02-REQ-01", "E02-REQ-02", "E02-REQ-03", "E02-REQ-04", "E02-REQ-05", "E02-REQ-06", "E02-REQ-07", "E02-REQ-08", "E02-REQ-09", "E02-REQ-10", "E02-REQ-11", "E02-REQ-12", "E02-REQ-13", "E02-REQ-14", "E02-REQ-15", "E02-REQ-16", "E02-REQ-17", "E02-REQ-18"]
+after = ["1.1", "1.2"]
+context = ["_bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md", "_bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/DESIGN.md", "_bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/EXPERIENCE.md"]
+references = ["architecture — _bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md", "design — _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/DESIGN.md", "design — _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/EXPERIENCE.md#faixa-de-horário"]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "Manter o ciclo em dia"
+description = "O ciclo da história 1 desloca com atraso, se refaz quando o cadastro muda e, ao terminar, dá lugar a um novo, priorizado pelo acerto limpo."
+verify = "Passar um dia sem estudar mantém a sequência; mudar um peso refaz só os pendentes; com registros de teste, a matéria de pior acerto vem antes no ciclo seguinte."
+covers = ["E02-REQ-19", "E02-REQ-20", "E02-REQ-21", "E02-REQ-22", "E02-REQ-23", "E02-REQ-24", "E02-REQ-25", "E02-REQ-26"]
+invariants = ["INV-2", "INV-9"]
+after = [1]
+context = ["_bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md", "_bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/DESIGN.md", "_bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/EXPERIENCE.md"]
+references = ["architecture — _bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md", "design — _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/DESIGN.md", "design — _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/EXPERIENCE.md#seu-cadastro"]
+hitl = false
+risk = "high"
+refine = true
