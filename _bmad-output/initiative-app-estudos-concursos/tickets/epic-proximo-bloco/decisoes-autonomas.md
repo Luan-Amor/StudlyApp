@@ -205,3 +205,27 @@ Caminhos sem prefixo partem de `_bmad-output/initiative-app-estudos-concursos/`;
 - Descartadas: duas histórias — a primeira deixaria uma tela sem ação e faria mexer duas vezes nos mesmos arquivos e testes.
 - Fontes: epic-proximo-bloco.md (Outcome, Done when); app/server/db/open.ts
 - Para trocar: separar em "ver o próximo bloco" (D1 a D5, D14, D15, D18) e "começar e desfazer" (as demais).
+
+## D21 — Desfazer bloco cuja faixa não cabe mais em nenhum dia
+- Data: 2026-12-23 · Marcação: segura · Ticket: 3.1
+- Pergunta: O que ocorre ao desfazer o início se, pelo cadastro atual, nenhum dia da semana comporta um bloco da faixa dele? A pessoa vê um aviso?
+- Decisão: Completa a D9. Os pendentes são refeitos como numa edição, na mesma transação: o bloco desfeito sai, nenhum pendente fica nessa faixa, e o ciclo segue com a outra.
+  - "Não cabe" é pela semana-tipo, os limites e os pesos (`dividirDia` dá zero à faixa nos sete dias), não pela data da prova (D22) nem pelo tempo já usado hoje.
+  - Sem aviso novo: a tela inicial mostra o próximo bloco atual, ou o texto de D15 se não houver. Se a faixa for a específica, "Meu ciclo" já mostra "As matérias específicas não couberam em nenhum dia…". Se for a base, não há aviso, como já ocorre na edição.
+  - Se depois a faixa voltar a caber, a edição que permitiu isso refaz os pendentes e a inclui de novo.
+- Motivo: O usuário decidiu que editar o cadastro refaz os pendentes na hora; este bloco só escapou por estar em andamento. Mantê-lo sem dia pode travar o ciclo só da base, que não termina com um bloco em aberto. Só se perde o início, que a pessoa pediu para apagar. Um aviso aqui repetiria o de "Meu ciclo" e não mudaria o que fazer agora (D15).
+- Descartadas: deixar pendente sem dia — trava o ciclo; encaixar à força num dia — fura o piso de 15 min ou o limite do usuário; aviso próprio na tela inicial — texto novo para caso raro.
+- Fontes: tickets/epic-ciclo-de-estudos/epic-ciclo-de-estudos.md:71 (E02-REQ-21) e a decisão do usuário nas Notes; tickets/epic-ciclo-de-estudos/tickets/story-ver-o-primeiro-ciclo-de-estudos-plan.md:42 (decisão do usuário: ciclo só da base e aviso em "Meu ciclo"); app/server/ciclo.ts:142 (`terminou`) e :190 (`refazerCiclo`); app/web/src/MeuCiclo.tsx:102; research-comecar-o-proximo-bloco/research-comecar-o-proximo-bloco.md. Conferido em 2026-12-23 com banco temporário (base 30, específica 40 que cai para 10, 20 min por dia, 60 dias): só replanejando, 0 ciclos novos e 54 dias sem bloco; refazendo, 8 ciclos novos e nenhum dia sem bloco.
+- Para trocar: para avisar, devolver um código no Desfazer e mostrar uma frase na tela inicial; nenhum dado muda.
+
+## D22 — Desfazer depois de mudar peso, matéria nova ou data da prova
+- Data: 2026-12-23 · Marcação: segura · Ticket: 3.1
+- Pergunta: O que ocorre ao desfazer o início se, com o bloco em andamento, mudou um peso, entrou uma matéria ou mudou a data da prova?
+- Decisão: Confirma a proposta da pesquisa. Vale a mesma regra de dia ou limite mudado (D9): o bloco volta como primeiro da sua faixa, com dia e duração recalculados pelo cadastro atual.
+  - Se a mudança fez a faixa não caber em nenhum dia, vale D21.
+  - Se a nova data da prova vem antes do primeiro dia em que ele cabe, ele volta como primeiro da faixa, mas sem dia, e a tela inicial segue com o primeiro bloco que tem dia ou o texto de D15. Ao adiar a prova, ele ganha dia.
+  - Se a prova já passou, a tela pede a nova data (D14) e o bloco é replanejado ao salvá-la.
+- Motivo: Os outros pendentes já foram refeitos ou replanejados na edição, contando este bloco na rotação; ele só precisa de dia e duração novos. Faltar dia por causa da prova é uma regra que já existe e não trava nada: não há o que planejar depois dela.
+- Descartadas: refazer sempre — trocaria os ids e poderia mudar a sequência sem necessidade; pôr o bloco na posição que a nova prioridade daria — tiraria da frente o que a pessoa já tinha começado.
+- Fontes: D9; app/server/ciclo.ts:103 (`planejar`); app/server/cadastro.ts (`salvarProva` replaneja); app/shared/ciclo.ts:290 (sem dia depois da prova); decisao-tecnologia-e-dados.md:135. Conferido em 2026-12-23 com banco temporário: peso, matéria nova e data da prova, nas duas faixas, 6 de 6 voltaram primeiro na faixa e com dia; com a prova antes do único dia possível, voltou sem dia e ganhou dia ao adiar a prova.
+- Para trocar: chamar `refazerCiclo` também nesses casos; nenhum formato de dado muda.
