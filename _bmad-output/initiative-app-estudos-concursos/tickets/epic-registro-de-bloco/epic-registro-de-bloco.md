@@ -170,6 +170,7 @@ Lembrete:
 - Decision: 2026-12-23 (agente, D27) — a conta dos minutos mostra só as partes que serão gravadas; com 0 questões, a leitura ou o resumo leva o tempo todo.
 - Decision: 2026-12-23 (agente, D28) — no resumo, o assunto retirado aparece como "assunto retirado do edital", sem o nome.
 - Decision: 2026-12-23 (agente, D29) — o tempo para de seguir o relógio no primeiro envio; o pedido repetido é comparado em números, tempo, começo e tópico.
+- Decision: 2026-12-23 (agente, D30) — se o registro foi enviado e a resposta se perdeu, o app confere sozinho, sem gravar, quando o bloco não está mais em andamento, e mostra o resumo ou o aviso.
 - Decision: 2026-12-23 (agente) — a história 4 espera também a 3: as duas mudam a mesma tela, e corrigir um registro põe de novo em andamento um bloco que o lembrete acompanha.
 - Assumption: dia estudado = dia com pelo menos 1 bloco concluído (vem da iniciativa).
 - Parked: INV-11 — a barra "% do edital fechado" continua pendente do épico 5; este épico não a dá como cumprida.

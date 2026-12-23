@@ -63,6 +63,10 @@ Salvar:
 - **E04-REQ-11 — Dados diferentes:** SE o pedido repetido trouxer números, tempo, começo ou tópico diferentes, ENTÃO o app deve avisar que vale o primeiro registro.
 - **E04-REQ-12 — Bloco mudou:** SE o bloco foi desfeito, apagado ou trocado por outro, ENTÃO o app não deve gravar e deve avisar.
 - **E04-REQ-13 — Falha ao salvar:** SE o pedido falhar, ENTÃO o app deve manter o digitado, mostrar a mensagem e reabilitar o botão.
+- **E04-REQ-13 — Envio sem resposta:** O app deve guardar o último pedido enviado até saber se ele foi gravado, mesmo que o rascunho seja descartado.
+- **E04-REQ-13 — Conferir sozinho:** SE o bloco do pedido guardado não estiver mais em andamento, ENTÃO o app deve conferir o pedido sem gravar e mostrar o resumo ou o aviso.
+- **E04-REQ-13 — Conferência falhou:** SE a conferência falhar, ENTÃO o app deve mostrar o estado atual, sem mensagem, e conferir de novo no minuto seguinte.
+- **E04-REQ-13 — Desfeito depois da falha:** SE o usuário desfizer o início e o pedido guardado não tiver sido gravado, ENTÃO o app deve descartá-lo sem aviso.
 - **E04-REQ-14 — Rascunho:** O app deve manter o digitado e o formulário aberto ao virar o dia, trocar de tela, voltar à janela ou recarregar.
 - **E04-REQ-14 — Fim do rascunho:** QUANDO o registro for salvo, o início desfeito ou o bloco for outro, o app deve descartar o rascunho.
 - **E04-REQ-15 — Busca automática:** SE a busca automática da tela inicial falhar, ENTÃO o app deve manter a tela sem mensagem e tentar no minuto seguinte.
@@ -75,7 +79,7 @@ Resultado e ciclo:
 - **E04-REQ-18 — Leitura já feita:** SE a sessão parcial teve leitura ou resumo, ENTÃO o bloco deve voltar sem leitura inicial.
 - **E04-REQ-18 — Parcial de assunto retirado:** SE o assunto foi retirado do edital, ENTÃO o bloco parcial não deve voltar ao ciclo.
 - **E04-REQ-19 — Tempo do parcial:** O app deve descontar os minutos do parcial do tempo da faixa no dia em que ele começou.
-- **E04-REQ-20 — Resumo:** QUANDO o registro for salvo, o app deve mostrar o resumo acima do estado atual da tela inicial, com foco no título da tela.
+- **E04-REQ-20 — Resumo:** QUANDO o registro for salvo, o app deve mostrar o resumo acima do estado atual da tela inicial, com foco no título da tela. Na conferência automática, o foco não muda.
 - **E04-REQ-20 — Até quando:** O app deve manter o resumo até o usuário começar outro bloco, sair da tela inicial ou recarregar.
 - **E04-REQ-21 (OKR-1) — Dias estudados:** O app deve contar as datas distintas de início de registros com 10 ou mais novas, com os extremos da janela incluídos.
 - **E04-REQ-21 (OKR-1) — Conferência:** O app deve listar em `/api/dias-estudados` o total e as datas da janela pedida.
@@ -192,7 +196,13 @@ A frase do dia é refeita se o dia virar com o resumo na tela. O resumo não usa
 | E04-REQ-11 | Repetir sem mudar nada: assunto com um tópico; bloco com leitura e 1 min no total; tópico excluído depois de gravar | Resumo, sem aviso nem recusa | Teste automático |
 | E04-REQ-12 | Outra aba desfaz o início ou começa outro bloco; salvar na aba antiga | Nada gravado; aviso e estado atual | Teste negativo |
 | E04-REQ-13 | Servidor parado ao salvar; depois volta | Mensagem; digitado na tela; a segunda tentativa grava uma vez | Teste e2e |
-| E04-REQ-05/11 | Bloco de 42 min começado às 14:05; enviar às 14:35, gravar e perder a resposta; recarregar; tentar às 14:40 | Tempo continua 30; um registro só; resumo sem aviso | Teste e2e com relógio simulado |
+| E04-REQ-05/11 | Bloco de 42 min começado às 14:05; enviar às 14:35, gravar e perder a resposta; sem recarregar, tentar às 14:40 | Tempo continua 30; um registro só; resumo sem aviso | Teste e2e com relógio simulado |
+| E04-REQ-05/14 | Mesmo bloco; o envio das 14:35 não chega ao servidor; recarregar; tentar às 14:40 | Formulário aberto, tempo 30; um registro só, com 30 min | Teste e2e com relógio simulado |
+| E04-REQ-11/13 | Mesmo bloco, com 14 e com 5 feitas; gravar às 14:35 e perder a resposta; recarregar, ou ir a "Meu ciclo" e voltar, ou virar o dia | Resumo gravado, sem clique e sem aviso, acima do próximo bloco; um registro só; ao recarregar de novo, sem resumo | Teste e2e com relógio simulado |
+| E04-REQ-13 | Mesmo caso, com a conferência falhando na primeira vez; começar o bloco novo e digitar no formulário | Estado atual sem mensagem; depois, resumo acima do bloco novo; digitado e foco iguais | Teste e2e com relógio simulado |
+| E04-REQ-12/13 | O envio não chega; outra aba desfaz o início, ou registra com outros números; recarregar | "O registro não foi salvo."; ou resumo da outra aba com "Vale o primeiro registro." | Teste e2e |
+| E04-REQ-13 | Resposta perdida; "Voltar" e "Desfazer início", com e sem registro gravado | Resumo; ou próximo bloco sem aviso | Teste e2e |
+| E04-REQ-13 | Pedido com soConferir e o bloco em andamento | Nada gravado; estado atual, sem aviso | Teste negativo |
 | E04-REQ-14 | Digitar e recarregar; ir a "Meu ciclo" e voltar; virar o dia | Formulário aberto e valores iguais | Teste e2e |
 | E04-REQ-15 | O dia vira com o servidor parado, com bloco em andamento e sem; o servidor volta | A tela fica como estava e se atualiza sozinha | Teste e2e com relógio simulado |
 | E04-REQ-20 | Salvar bloco de hoje, de ontem e de dois dias atrás; virar o dia com o resumo na tela | Frase certa em cada caso; o resumo some ao começar outro bloco | Teste automático e e2e |
@@ -206,7 +216,7 @@ Verify: O usuário começa um bloco, registra 14 feitas, 10 certas e 2 no chute 
 ## References
 
 - parent — _bmad-output/initiative-app-estudos-concursos/tickets/epic-registro-de-bloco/epic-registro-de-bloco.md, sections Requirements e Notes
-- decisions — _bmad-output/initiative-app-estudos-concursos/tickets/epic-registro-de-bloco/decisoes-autonomas.md (D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D15, D16, D20, D21, D22, D23, D24, D26, D27, D28, D29)
+- decisions — _bmad-output/initiative-app-estudos-concursos/tickets/epic-registro-de-bloco/decisoes-autonomas.md (D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D15, D16, D20, D21, D22, D23, D24, D26, D27, D28, D29, D30)
 - companion — _bmad-output/initiative-app-estudos-concursos/glossary.md
 - architecture — _bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md, sections Modelo de dados e Termos do glossário no modelo
 - design — _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/DESIGN.md
@@ -236,6 +246,7 @@ Verify: O usuário começa um bloco, registra 14 feitas, 10 certas e 2 no chute 
 - Decision: 2026-12-23 (agente, D27) — a conta dos minutos mostra só as partes que serão gravadas; com 0 questões, a leitura ou o resumo leva o tempo todo.
 - Decision: 2026-12-23 (agente, D28) — no resumo, o assunto retirado aparece como "assunto retirado do edital", sem o nome.
 - Decision: 2026-12-23 (agente, D29) — o tempo para de seguir o relógio no primeiro envio; o pedido repetido é comparado em números, tempo, começo e tópico.
+- Decision: 2026-12-23 (agente, D30) — se o registro foi enviado e a resposta se perdeu, o app confere sozinho, sem gravar, quando o bloco não está mais em andamento, e mostra o resumo ou o aviso.
 - Teste do tempo enviado (D29): o relógio simulado muda só o navegador; grave no banco um início em hora coerente com ele.
 - O registro de decisão de tecnologia muda nesta história, sem mudar o esquema: resolve o ponto em aberto do tópico (D1), a janela da leitura (D20), a sessão de um ou dois registros (D2) e o efeito do registro no ciclo (D8, D21).
 - Contrato para o épico 5 (D1): as questões de um tópico são as dos registros dele mais as dos registros do assunto sem tópico, sempre com 10 ou mais novas.
