@@ -1,6 +1,6 @@
 ---
 title: "Decisão: tecnologia e modelo de dados do app"
-status: rascunho
+status: final
 created: 2026-12-23
 ticket: _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/tickets/story-decidir-tecnologia-e-modelo-de-dados-do-app.md
 covers: [E01-REQ-01]
@@ -14,7 +14,7 @@ Backlink: [iniciativa](initiative-app-estudos-concursos.md) · [glossário](glos
 
 Contrato que os épicos 1 a 7 adotam. O esquema executável é [`app/server/db/schema.sql`](../../app/server/db/schema.sql); se este registro e o esquema divergirem, corrija os dois na mesma mudança.
 
-**Status: rascunho.** Fica final só depois da aprovação do usuário (ver [Aprovação](#aprovação)).
+**Status: final.** Aprovado pelo usuário em 2026-12-23.
 
 ## Tecnologia escolhida
 
@@ -180,4 +180,4 @@ Nenhuma tabela ou coluna guarda leitura automática, raspagem ou importação do
 
 ## Aprovação
 
-- [ ] Aprovado pelo usuário em: ____ — ao aprovar, trocar `status: rascunho` por `status: final`.
+- [x] Aprovado pelo usuário em: 2026-12-23.
