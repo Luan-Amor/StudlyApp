@@ -166,6 +166,10 @@ Lembrete:
 - Decision: 2026-12-23 (agente, D23) — registrar 14 feitas, 10 certas e 2 no chute exige no máximo 3 campos e 12 teclas; os 10 s se conferem à mão, uma vez.
 - Decision: 2026-12-23 (agente, D24) — quatro histórias, com a exclusão do edital antes do registro, para que ele nunca exista com a edição quebrada.
 - Decision: 2026-12-23 (agente, D25) — o "Desfazer" da exclusão no edital vale até salvar; depois, a tela não oferece recuperação, mas salvar o edital com o id de um item retirado o devolve com os registros.
+- Decision: 2026-12-23 (agente, D26) — repetir o registro de um bloco sem hora de início mostra o resumo gravado, achado pelo bloco; troca a última linha da D15.
+- Decision: 2026-12-23 (agente, D27) — a conta dos minutos mostra só as partes que serão gravadas; com 0 questões, a leitura ou o resumo leva o tempo todo.
+- Decision: 2026-12-23 (agente, D28) — no resumo, o assunto retirado aparece como "assunto retirado do edital", sem o nome.
+- Decision: 2026-12-23 (agente, D29) — o tempo para de seguir o relógio no primeiro envio; o pedido repetido é comparado em números, tempo, começo e tópico.
 - Decision: 2026-12-23 (agente) — a história 4 espera também a 3: as duas mudam a mesma tela, e corrigir um registro põe de novo em andamento um bloco que o lembrete acompanha.
 - Assumption: dia estudado = dia com pelo menos 1 bloco concluído (vem da iniciativa).
 - Parked: INV-11 — a barra "% do edital fechado" continua pendente do épico 5; este épico não a dá como cumprida.

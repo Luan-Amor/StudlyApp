@@ -42,11 +42,12 @@ Abrir e preencher:
 - **E04-REQ-04 — O que se grava:** O app deve gravar o tópico escolhido ou o único existente; em "O assunto todo" ou sem tópico, nenhum.
 - **E04-REQ-04 — Tópico saiu:** SE o tópico escolhido saiu do edital antes de salvar, ENTÃO o app não deve gravar nada e deve dizer o motivo.
 - **E04-REQ-05 — Tempo pronto:** O app deve preencher o tempo com o menor valor entre a duração prevista e os minutos decorridos, no mínimo 1.
-- **E04-REQ-05 — Acompanha o relógio:** ENQUANTO o usuário não alterar o tempo, o app deve mantê-lo atualizado.
+- **E04-REQ-05 — Acompanha o relógio:** ENQUANTO o usuário não alterar o tempo nem enviar o registro, o app deve mantê-lo atualizado.
+- **E04-REQ-05 — Tempo enviado:** QUANDO o registro for enviado ao servidor, o app deve fixar o tempo mostrado, também no rascunho, mesmo que o envio falhe.
 - **E04-REQ-05 — Formatos:** O app deve aceitar tempo de 1 a 240 min nos formatos 42, 42 min, 1h, 1h10, 1:10 e 1,5h.
 - **E04-REQ-06 — Como começou:** SE o bloco tiver leitura inicial, ENTÃO o app deve perguntar "Como você começou?", com "Leitura (passivo)" já escolhida.
 - **E04-REQ-06 — Dois registros:** QUANDO salvar leitura ou resumo com questões, o app deve gravar um registro de cada, com o mesmo início.
-- **E04-REQ-06 — Minutos de cada parte:** O app deve dividir o tempo total na proporção planejada entre leitura e questões e mostrar a conta abaixo do tempo.
+- **E04-REQ-06 — Minutos de cada parte:** O app deve dividir o tempo total na proporção planejada entre leitura e questões e mostrar abaixo do tempo a conta das partes que serão gravadas.
 - **E04-REQ-06 — Uma parte só:** SE só houve leitura, resumo ou questões, ENTÃO o app deve gravar um único registro com o tempo todo.
 - **E04-REQ-08 — Dez segundos:** O app deve permitir registrar 14 feitas, 10 certas e 2 no chute com no máximo 3 campos preenchidos e 12 teclas.
 
@@ -58,8 +59,8 @@ Salvar:
 - **E04-REQ-09 — Gravar:** QUANDO o usuário salvar, o app deve gravar tudo do registro e a mudança no ciclo, ou nada.
 - **E04-REQ-09 — Tempo informado:** O app deve marcar todo registro deste épico como tempo informado sem cronômetro.
 - **E04-REQ-10 — Sem hora de início:** SE o bloco não tiver hora de início, ENTÃO o app deve gravar a hora de salvar e avisar no formulário.
-- **E04-REQ-11 — Pedido repetido:** SE a sessão já estiver registrada, ENTÃO o app não deve gravar outra e deve mostrar o resumo da gravada.
-- **E04-REQ-11 — Números diferentes:** SE o pedido repetido trouxer outros números, ENTÃO o app deve avisar que vale o primeiro registro.
+- **E04-REQ-11 — Pedido repetido:** SE a sessão já estiver registrada, com ou sem hora de início, ENTÃO o app não deve gravar outra e deve mostrar o resumo da gravada.
+- **E04-REQ-11 — Dados diferentes:** SE o pedido repetido trouxer números, tempo, começo ou tópico diferentes, ENTÃO o app deve avisar que vale o primeiro registro.
 - **E04-REQ-12 — Bloco mudou:** SE o bloco foi desfeito, apagado ou trocado por outro, ENTÃO o app não deve gravar e deve avisar.
 - **E04-REQ-13 — Falha ao salvar:** SE o pedido falhar, ENTÃO o app deve manter o digitado, mostrar a mensagem e reabilitar o botão.
 - **E04-REQ-14 — Rascunho:** O app deve manter o digitado e o formulário aberto ao virar o dia, trocar de tela, voltar à janela ou recarregar.
@@ -125,11 +126,11 @@ Painel, avisos e falhas:
 | Situação | Texto |
 | --- | --- |
 | Nota do bloco em andamento, no lugar da atual | "Quando terminar, registre o resultado. Leva uns 10 segundos." |
-| Conta dos minutos, com leitura | "Leitura: 14 min. Questões: 28 min."; com resumo, "Resumo: 14 min. Questões: 28 min." |
+| Conta dos minutos, com leitura | "Leitura: 14 min. Questões: 28 min."; com resumo, "Resumo: 14 min. Questões: 28 min."; com 0 feitas, "Leitura: 42 min." ou "Resumo: 42 min."; em "Direto nas questões", com tempo inválido ou parte inicial de 0 min, sem conta |
 | Bloco sem hora de início | "Este bloco está sem hora de início. O registro vai contar para hoje." |
 | Bloco sem assunto no banco | "O assunto deste bloco saiu do edital, e o registro precisa de um. Desfaça o início para seguir com o próximo bloco." |
 | Falha ao salvar | "Não consegui salvar o registro. O que você digitou continua nesta tela. Confira se o app ainda está rodando e tente de novo." |
-| Já registrado com outros números | "Este bloco já estava registrado. Vale o primeiro registro." |
+| Já registrado com outros dados | "Este bloco já estava registrado. Vale o primeiro registro." |
 | Bloco em andamento mudou | "O bloco em andamento mudou enquanto esta tela estava aberta. O registro não foi salvo." |
 
 Resumo, com o título "Bloco registrado" e a linha "Raciocínio Lógico, Porcentagem":
@@ -144,6 +145,8 @@ Resumo, com o título "Bloco registrado" e a linha "Raciocínio Lógico, Porcent
 | Começou ontem | "Ontem, 22 de dezembro, conta como dia estudado." ou "Ontem, 22 de dezembro, não conta como dia estudado." |
 | Começou antes de ontem | "O dia 21 de dezembro conta como dia estudado." ou "O dia 21 de dezembro não conta como dia estudado." |
 | Parcial de assunto retirado, no lugar de "volta para o ciclo" | "O assunto saiu do edital, então o bloco não volta para o ciclo." |
+| Assunto retirado, na linha do resumo | "Raciocínio Lógico, assunto retirado do edital" |
+| Matéria também retirada, em pedido repetido | "Matéria retirada do edital" |
 
 A frase do dia é refeita se o dia virar com o resumo na tela. O resumo não usa verde nem ícone de certo, e "Começar" continua o único botão primário.
 
@@ -173,17 +176,23 @@ A frase do dia é refeita se o dia virar com o resumo na tela. O resumo não usa
 | E04-REQ-18 | Sessões de 6 e de 8 questões no mesmo bloco | Nenhuma conclui; as duas ficam gravadas | Teste automático |
 | E04-REQ-06 / INV-10 | Bloco de 42 min com 14 de leitura; totais 42, 60 e 30 | 14 e 28; 20 e 40; 10 e 20; leitura passiva e questões ativas, mesmo início | Teste automático |
 | E04-REQ-06 | Resumo; "Direto nas questões"; leitura com 0 questões | Resumo ativo e questões; um registro de questões; um de leitura com o tempo todo | Teste automático |
+| E04-REQ-06 | Bloco de 42 min com 14 de leitura, tempo 42; feitas vazio, 14 e 0; "Resumo" com 0; "Direto nas questões" | "Leitura: 14 min. Questões: 28 min." nos dois primeiros; "Leitura: 42 min."; "Resumo: 42 min."; sem conta | Teste automático |
 | E04-REQ-04 | Assunto com 0, 1 e 3 tópicos; "O assunto todo"; tópico escolhido | Campo só com 3; grava nenhum, o único, nenhum e o escolhido | Teste automático e e2e |
 | E04-REQ-04 | Tópico escolhido excluído em outra aba antes de salvar | Nada gravado; motivo no campo | Teste negativo |
 | E04-REQ-03 | Assunto excluído com o bloco em andamento; 12 e 5 questões | Registro aceito; com 12, concluído; com 5, o bloco não volta e o texto diz o motivo | Teste automático |
+| E04-REQ-20 | Registrar bloco de assunto retirado, com 12 e com 5 questões | Linha "Raciocínio Lógico, assunto retirado do edital"; o nome do assunto não aparece | Teste automático |
 | E04-REQ-03 | Bloco em andamento sem assunto no banco | Texto próprio, sem formulário; "Desfazer início" funciona | Teste negativo |
 | E04-REQ-05 | Bloco de 42 min começado às 14:05; abrir às 14:35, às 15:30 e no dia seguinte | 30, 42 e 42 | Teste automático |
 | E04-REQ-05 | 42; 42 min; 1h; 1h10; 1:10; 1,5h; 1,5; 0; 241 | 42, 42, 60, 70, 70 e 90 min; os três últimos recusados com o texto certo | Teste automático |
 | E04-REQ-07 | Cada linha da tabela Recusas, na tela e direto no servidor | Texto exato; nada gravado; foco no primeiro campo recusado | Teste automático e e2e |
 | E04-REQ-10 | Bloco em andamento sem hora de início | Aviso; registro com a hora de salvar | Teste automático |
 | E04-REQ-11 | Clique duplo; mesmo pedido de novo; pedido de novo com outros números | Um registro só; no último caso, o aviso | Teste automático |
+| E04-REQ-11 | Bloco sem hora de início, com 12 e com 5 questões; repetir o mesmo pedido | Um registro só; resumo do gravado, sem aviso | Teste automático |
+| E04-REQ-11 | Repetir mudando só o tempo, só "Como você começou?" ou só o tópico | Um registro só; aviso em cada caso | Teste automático |
+| E04-REQ-11 | Repetir sem mudar nada: assunto com um tópico; bloco com leitura e 1 min no total; tópico excluído depois de gravar | Resumo, sem aviso nem recusa | Teste automático |
 | E04-REQ-12 | Outra aba desfaz o início ou começa outro bloco; salvar na aba antiga | Nada gravado; aviso e estado atual | Teste negativo |
 | E04-REQ-13 | Servidor parado ao salvar; depois volta | Mensagem; digitado na tela; a segunda tentativa grava uma vez | Teste e2e |
+| E04-REQ-05/11 | Bloco de 42 min começado às 14:05; enviar às 14:35, gravar e perder a resposta; recarregar; tentar às 14:40 | Tempo continua 30; um registro só; resumo sem aviso | Teste e2e com relógio simulado |
 | E04-REQ-14 | Digitar e recarregar; ir a "Meu ciclo" e voltar; virar o dia | Formulário aberto e valores iguais | Teste e2e |
 | E04-REQ-15 | O dia vira com o servidor parado, com bloco em andamento e sem; o servidor volta | A tela fica como estava e se atualiza sozinha | Teste e2e com relógio simulado |
 | E04-REQ-20 | Salvar bloco de hoje, de ontem e de dois dias atrás; virar o dia com o resumo na tela | Frase certa em cada caso; o resumo some ao começar outro bloco | Teste automático e e2e |
@@ -197,7 +206,7 @@ Verify: O usuário começa um bloco, registra 14 feitas, 10 certas e 2 no chute 
 ## References
 
 - parent — _bmad-output/initiative-app-estudos-concursos/tickets/epic-registro-de-bloco/epic-registro-de-bloco.md, sections Requirements e Notes
-- decisions — _bmad-output/initiative-app-estudos-concursos/tickets/epic-registro-de-bloco/decisoes-autonomas.md (D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D15, D16, D20, D21, D22, D23, D24)
+- decisions — _bmad-output/initiative-app-estudos-concursos/tickets/epic-registro-de-bloco/decisoes-autonomas.md (D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D15, D16, D20, D21, D22, D23, D24, D26, D27, D28, D29)
 - companion — _bmad-output/initiative-app-estudos-concursos/glossary.md
 - architecture — _bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md, sections Modelo de dados e Termos do glossário no modelo
 - design — _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/DESIGN.md
@@ -223,6 +232,11 @@ Verify: O usuário começa um bloco, registra 14 feitas, 10 certas e 2 no chute 
 - Decision: 2026-12-23 (agente, D22) — "Meu ciclo" continua só com os pendentes.
 - Decision: 2026-12-23 (agente, D23) — registrar 14 feitas, 10 certas e 2 no chute exige no máximo 3 campos e 12 teclas; os 10 s se conferem à mão, uma vez.
 - Decision: 2026-12-23 (agente, D24) — quatro histórias, com a exclusão do edital antes do registro, para que ele nunca exista com a edição quebrada.
+- Decision: 2026-12-23 (agente, D26) — repetir o registro de um bloco sem hora de início mostra o resumo gravado, achado pelo bloco; troca a última linha da D15.
+- Decision: 2026-12-23 (agente, D27) — a conta dos minutos mostra só as partes que serão gravadas; com 0 questões, a leitura ou o resumo leva o tempo todo.
+- Decision: 2026-12-23 (agente, D28) — no resumo, o assunto retirado aparece como "assunto retirado do edital", sem o nome.
+- Decision: 2026-12-23 (agente, D29) — o tempo para de seguir o relógio no primeiro envio; o pedido repetido é comparado em números, tempo, começo e tópico.
+- Teste do tempo enviado (D29): o relógio simulado muda só o navegador; grave no banco um início em hora coerente com ele.
 - O registro de decisão de tecnologia muda nesta história, sem mudar o esquema: resolve o ponto em aberto do tópico (D1), a janela da leitura (D20), a sessão de um ou dois registros (D2) e o efeito do registro no ciclo (D8, D21).
 - Contrato para o épico 5 (D1): as questões de um tópico são as dos registros dele mais as dos registros do assunto sem tópico, sempre com 10 ou mais novas.
 - Limite conhecido (D8): assunto com menos de 10 questões novas disponíveis nunca conclui e segura a sua faixa; a saída é juntá-lo a outro assunto no edital.
