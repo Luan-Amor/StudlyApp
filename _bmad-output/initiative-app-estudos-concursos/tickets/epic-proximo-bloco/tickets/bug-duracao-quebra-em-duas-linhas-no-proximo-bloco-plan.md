@@ -3,7 +3,7 @@ title: 'Duração quebra em duas linhas no próximo bloco'
 type: bugfix
 ticket: '2'
 created: '2026-12-23'
-status: built
+status: done
 baseline_revision: 'd5f7404437684836bbfee0d5f4d9cf3b0fb25d7c'
 route: oneshot
 route_source: auto

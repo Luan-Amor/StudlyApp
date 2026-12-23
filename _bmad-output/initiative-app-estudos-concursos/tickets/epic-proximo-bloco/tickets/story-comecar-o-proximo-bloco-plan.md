@@ -3,7 +3,7 @@ title: 'Começar o próximo bloco'
 type: feature
 ticket: '1'
 created: '2026-12-23'
-status: built
+status: done
 baseline_revision: '6ba6038f4df1af555098fff6696098a44cb8ff50'
 route: full
 route_source: auto
