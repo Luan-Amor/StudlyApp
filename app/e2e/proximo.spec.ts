@@ -373,3 +373,42 @@ test('E03-REQ-11/15/16: começa com um clique, fecha e reabre, vê o mesmo iníc
   expect(pendentes(app)).toEqual(gravado);
   expect(await ciclo(page)).toEqual(antes);
 });
+
+/** 67 letras largas: a matéria assim já espreme a duração em 1280 px. */
+const PALAVRA = 'abdominomamoplastia'.repeat(4).slice(0, 67);
+for (const [caso, materia, assunto] of [
+  ['A: matéria longa', 'Conhecimentos Específicos de Administração Financeira e Orçamentária Pública', 'Sintaxe'],
+  ['B: matéria média', 'Raciocínio Lógico e Matemático', 'Sintaxe'],
+  ['C: matéria de uma palavra', PALAVRA, 'Sintaxe'],
+  ['D: assunto de uma palavra', 'Língua Portuguesa', PALAVRA],
+]) {
+  test(`E03-REQ-02 / BUG-01 a 03, caso ${caso}: duração em uma linha e texto completo dentro do painel`, async ({ page, app }) => {
+    await app.semear({ concluir: true });
+    await app.put('edital', { modo: 'aba', edital: [{ nome: materia, peso: 20, faixaBase: true, assuntos: [{ nome: assunto, topicos: [{ nome: 'x' }] }] }] });
+    await page.goto(app.url);
+    const conferir = async (estado: string) => {
+      await expect(titulo(page)).toHaveText(estado);
+      await expect(painel(page).getByRole('heading')).toHaveText(materia);
+      await expect(painel(page).getByText(assunto, { exact: true })).toBeVisible();
+      await expect(painel(page).locator('dd')).toHaveText([/^Leitura \(passivo\) .* questões \(ativo\) por \d+ min$/, new RegExp(`^${assunto}, \\d+ questões$`)]);
+      for (const width of [1280, 375]) {
+        await page.setViewportSize({ width, height: 800 });
+        // A duração é um item flexível: só o Range conta as linhas do texto dentro dela.
+        const medida = await painel(page).evaluate((el) => {
+          const texto = document.createRange();
+          texto.selectNodeContents(el.querySelector('.topo .num')!);
+          const sobra = (e: Element) => e.scrollWidth - e.clientWidth;
+          return {
+            linhas: texto.getClientRects().length,
+            painel: Math.max(...[el, ...el.querySelectorAll('*')].map(sobra)),
+            pagina: sobra(document.documentElement),
+          };
+        });
+        expect.soft(medida, `${estado}, ${width} px`).toEqual({ linhas: 1, painel: 0, pagina: 0 });
+      }
+    };
+    await conferir('Próximo bloco');
+    await botao(page, 'Começar').click();
+    await conferir('Bloco em andamento');
+  });
+}

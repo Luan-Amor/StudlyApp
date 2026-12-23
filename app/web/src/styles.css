@@ -584,6 +584,10 @@ input[aria-invalid='true'] {
 .proximo {
   padding: 18px;
   max-width: 720px;
+  overflow-wrap: anywhere;
+}
+.proximo .topo .num {
+  flex: none;
 }
 .proximo dl {
   border-top: 1px solid var(--line);

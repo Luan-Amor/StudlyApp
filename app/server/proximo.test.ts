@@ -80,11 +80,12 @@ const peso = (nome: string, p: number) => (e: Linha[]) => e.map((m) => (m.nome =
 const limites = (db: DatabaseSync, l: number[], hoje = HOJE) =>
   assert.ok(salvarSemana(db, { modo: 'aba', semana: SONO, limites: l }, hoje).ok);
 const prova = (db: DatabaseSync, data: string, hoje = HOJE) => assert.ok(salvarProva(db, { modo: 'aba', data }, hoje).ok);
-/** O bloco voltou pendente, sem hora, como o primeiro da faixa dele. */
-const conferirVolta = (db: DatabaseSync, id: number) => {
-  const b = linha(db, id);
+/** O bloco lido antes de desfazer voltou pendente, sem hora, como o primeiro da faixa dele (o id sozinho pode ser de outro). */
+const conferirVolta = (db: DatabaseSync, antes: Linha) => {
+  const b = linha(db, antes.id);
   assert.deepEqual([b.estado, b.iniciado_em], ['pendente', null]);
-  assert.equal(pendentes(db).find((x) => x.faixa === b.faixa)!.id, id);
+  assert.deepEqual([b.materia_id, b.assunto_id], [antes.materia_id, antes.assunto_id]);
+  assert.equal(pendentes(db).find((x) => x.faixa === b.faixa)!.id, antes.id);
   return b;
 };
 
@@ -166,13 +167,13 @@ test('E03-REQ-09: nenhum pendente', () =>
 
 test('E03-REQ-12: em andamento vem antes da prova passada e dos limites; o pedido aparece depois de desfazer', () =>
   com(concluido(), (db) => {
-    const { bloco } = iniciar(db);
+    const antes = linha(db, iniciar(db).bloco.id);
     assert.equal(ler(db, em(91)).t, 'andamento');
     const r = voltar(db, em(91));
     assert.deepEqual([r.estado.t, r.aviso], ['provaPassada', undefined]);
     // Com a nova data, ele volta a ser o primeiro, de hoje em diante.
     prova(db, dia(200), dia(91));
-    assert.equal(conferirVolta(db, bloco.id).dia, dia(91));
+    assert.equal(conferirVolta(db, antes).dia, dia(91));
 
     iniciar(db, em(91));
     db.exec('DELETE FROM limite_dia');
@@ -187,8 +188,9 @@ test('E03-REQ-12: em andamento sem início gravado: sem hora, e pode ser desfeit
     const e = ler(db);
     assert.ok(e.t === 'andamento');
     assert.deepEqual([e.bloco.id, e.iniciadoEm], [id, null]);
+    const antes = linha(db, id);
     assert.equal(voltar(db).aviso, undefined);
-    conferirVolta(db, id);
+    conferirVolta(db, antes);
   }));
 
 test('E03-REQ-13: repetir Começar mantém a primeira hora e não avisa', () =>
@@ -243,6 +245,23 @@ test('E03-REQ-14: bloco igual recriado com outro id começa', () =>
     assert.notEqual(blocoDe(r.estado).id, tela.id);
   }));
 
+test('E03-REQ-14 / BUG-08: tela lida às 23:55 e Começar às 00:05: começa com o dia novo, ou avisa se o limite de amanhã é outro', () => {
+  const amanha90 = [...HORA];
+  amanha90[4] = 90;
+  for (const [l, estado, aviso] of [[HORA, 'andamento', undefined], [amanha90, 'bloco', 'proximoMudou']] as const) {
+    com(concluido(EDITAL, l), (db) => {
+      const tela = blocoDe(ler(db, em(0, 23, 55)));
+      // Direto, sem ler de novo: é Começar que põe o ciclo em dia.
+      const r = comecar(db, tela, em(1, 0, 5))!;
+      assert.deepEqual([r.estado.t, r.aviso, linha(db, blocoDe(r.estado).id).dia], [estado, aviso, dia(1)]);
+      assert.deepEqual(
+        tudo(db).filter((b) => b.estado !== 'pendente').map((b) => b.iniciado_em),
+        aviso ? [] : ['2026-12-24T00:05:09'],
+      );
+    });
+  }
+});
+
 test('E03-REQ-15: três dias depois, o mesmo bloco e o mesmo início', () => {
   const path = novo();
   const db = concluido();
@@ -268,17 +287,19 @@ test('E03-REQ-16: começar e desfazer sem outra mudança deixa todas as colunas 
 
 test('E03-REQ-16: desfazer no dia seguinte e depois de reduzir o limite', () => {
   com(concluido(), (db) => {
-    const { bloco } = iniciar(db);
+    const antes = linha(db, iniciar(db).bloco.id);
     voltar(db, em(1));
-    assert.deepEqual([conferirVolta(db, bloco.id).dia, linha(db, bloco.id).duracao_min], [dia(1), 27]);
+    const b = conferirVolta(db, antes);
+    assert.deepEqual([b.dia, b.duracao_min], [dia(1), 27]);
     assert.ok(pendentes(db).every((b) => b.dia >= dia(1)));
   });
   com(concluido(), (db) => {
     const { bloco } = iniciar(db);
     limites(db, Array(7).fill(40));
-    assert.equal(linha(db, bloco.id).duracao_min, 27); // em andamento não muda
+    const antes = linha(db, bloco.id);
+    assert.equal(antes.duracao_min, 27); // em andamento não muda
     voltar(db);
-    const b = conferirVolta(db, bloco.id);
+    const b = conferirVolta(db, antes);
     assert.deepEqual([b.dia, b.duracao_min, b.leitura_min], [HOJE, 18, 6]);
   });
 });
@@ -292,10 +313,10 @@ test('E03-REQ-16: peso, matéria nova ou data da prova mudou: volta primeiro na 
   for (const mudar of mudancas) {
     for (const comeco of [(db: DatabaseSync) => iniciar(db).bloco.id, iniciarEspecifica]) {
       com(concluido(), (db) => {
-        const id = comeco(db);
+        const antes = linha(db, comeco(db));
         mudar(db);
         assert.equal(voltar(db).aviso, undefined);
-        const b = conferirVolta(db, id);
+        const b = conferirVolta(db, antes);
         assert.ok(b.dia >= HOJE);
       });
     }
@@ -323,6 +344,43 @@ test('E03-REQ-16: assunto excluído ou faixa trocada: nenhum pendente sem assunt
   }
 });
 
+/** Duas matérias por faixa: uma só pode mudar, e a outra mantém a faixa cabendo. */
+const QUATRO = [
+  materia('P', 20, true, ['P1']),
+  materia('Q', 20, true, ['Q1']),
+  materia('X', 25, false, ['X1', 'X2']),
+  materia('Y', 25, false, ['Y1', 'Y2']),
+];
+
+test('E03-REQ-16 / BUG-05: só a matéria do bloco troca de faixa: nenhum pendente na faixa errada', () =>
+  com(concluido(QUATRO), (db) => {
+    const { materia_id } = linha(db, iniciarEspecifica(db));
+    editar(db, (e) => e.map((m) => (m.nome === 'X' ? { ...m, faixaBase: true } : m)));
+    const edital = lerCadastro(db).edital;
+    assert.equal(edital.find((m) => m.id === materia_id)!.nome, 'X');
+    assert.equal(voltar(db).aviso, undefined);
+    const faixas = new Map(edital.map((m) => [m.id, m.faixaBase ? 'base' : 'especifica']));
+    assert.deepEqual(new Set(pendentes(db).map((b) => b.faixa)), new Set(['base', 'especifica']));
+    for (const b of pendentes(db)) assert.equal(b.faixa, faixas.get(b.materia_id));
+  }));
+
+test('E03-REQ-16 / BUG-06: a faixa não cabe só no dia sem estudo: volta o mesmo bloco', () =>
+  com(concluido(QUATRO, [60, 60, 60, 60, 60, 60, 0]), (db) => {
+    const antes = linha(db, iniciarEspecifica(db));
+    editar(db, peso('Y', 60));
+    assert.equal(voltar(db).aviso, undefined);
+    conferirVolta(db, antes);
+  }));
+
+test('E03-REQ-16 / BUG-07: a base não cabe mais em dia algum: ela sai e a específica fica', () =>
+  com(concluido([materia('Base', 40, true, ['B']), materia('Específica', 30, false, ['E'])], Array(7).fill(20)), (db) => {
+    assert.equal(iniciar(db).bloco.materia, 'Base');
+    editar(db, peso('Base', 10));
+    assert.equal(voltar(db).aviso, undefined);
+    assert.ok(pendentes(db).length > 0);
+    assert.ok(pendentes(db).every((b) => b.faixa === 'especifica' && b.dia !== null));
+  }));
+
 test('E03-REQ-16: a faixa do bloco não cabe mais em dia algum: ele sai e o ciclo seguinte é gerado', () =>
   com(concluido([materia('Base', 30, true, ['B']), materia('Específica', 40, false, ['E'])], Array(7).fill(20)), (db) => {
     iniciarEspecifica(db);
@@ -341,13 +399,13 @@ test('E03-REQ-16: prova antes do único dia em que a faixa cabe: volta sem dia, 
   // A específica (25 de 45) só cabe na sexta, daqui a dois dias; nos outros dias, só a base.
   const soSexta = [20, 20, 20, 20, 20, 60, 20];
   com(concluido([materia('Base', 30, true, ['B']), materia('Específica', 15, false, ['E'])], soSexta), (db) => {
-    const id = iniciarEspecifica(db);
-    assert.equal(linha(db, id).dia, dia(2));
+    const antes = linha(db, iniciarEspecifica(db));
+    assert.equal(antes.dia, dia(2));
     prova(db, dia(1));
     voltar(db);
-    assert.equal(conferirVolta(db, id).dia, null);
+    assert.equal(conferirVolta(db, antes).dia, null);
     prova(db, dia(60));
-    assert.equal(conferirVolta(db, id).dia, dia(2));
+    assert.equal(conferirVolta(db, antes).dia, dia(2));
   });
 });
 
