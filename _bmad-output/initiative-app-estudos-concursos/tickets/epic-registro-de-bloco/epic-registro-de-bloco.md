@@ -77,9 +77,9 @@ Resultado e ciclo:
 
 Corrigir o registro:
 
-- **E04-REQ-24 — Corrigir:** ENQUANTO o resumo estiver na tela, o app deve permitir corrigir o registro com os valores anteriores preenchidos.
-- **E04-REQ-25 — Ciclo restaurado:** QUANDO o usuário corrigir o registro, o app deve devolver o bloco e o ciclo ao estado de antes de salvar.
-- **E04-REQ-26 — Correção recusada:** SE o ciclo tiver mudado depois do registro, ENTÃO o app deve manter o registro e avisar.
+- **E04-REQ-24 — Corrigir:** ENQUANTO o resumo estiver na tela, sem outro bloco em andamento nela, o app deve permitir corrigir o registro com os valores gravados preenchidos.
+- **E04-REQ-25 — Ciclo restaurado:** QUANDO o usuário corrigir o registro, o app deve devolver o bloco e o ciclo ao estado de antes de salvar, salvo blocos da base que um parcial acrescentou no fim e pendentes refeitos por uma edição posterior.
+- **E04-REQ-26 — Correção recusada:** SE houver registro mais novo, outro bloco em andamento ou o bloco não existir mais, ENTÃO o app deve manter o registro e avisar.
 
 Excluir do edital:
 
@@ -102,7 +102,7 @@ Lembrete:
 | --- | --- | --- | --- | --- |
 | **1** | Excluir do edital sem perder registros, com a mudança no banco | E04-REQ-27 a E04-REQ-30 | — | — |
 | **2** | Registrar o bloco, ver o resultado e seguir para o próximo | E04-REQ-01 a E04-REQ-23 | INV-1, INV-2, INV-5, INV-9, INV-10, INV-12 | OKR-1 |
-| **3** | Corrigir o registro recém-salvo | E04-REQ-24 a E04-REQ-26 | INV-9 | — |
+| **3** | Corrigir o registro recém-salvo e a mudança no banco (esquema 6) | E04-REQ-24 a E04-REQ-26, E04-REQ-30 | INV-9 | — |
 | **4** | Lembrete no fim previsto do bloco | E04-REQ-31 a E04-REQ-35 | — | — |
 
 ## Done when
@@ -157,7 +157,7 @@ Lembrete:
 - Decision: 2026-12-23 (agente, D14) — a notificação sai uma vez por início, só de página aberta antes do fim; sem repetir nem adiar.
 - Decision: 2026-12-23 (agente, D15) — o servidor confere o bloco e a hora de início; repetir o pedido devolve o registro já gravado.
 - Decision: 2026-12-23 (agente, D16) — o rascunho fica na sessão do navegador; se a busca automática falha, a tela fica como está e tenta de novo sozinha.
-- Decision: 2026-12-23 (agente, D17) — "Corrigir registro", no resumo, apaga o registro, volta o bloco a em andamento e reabre o formulário preenchido; vale enquanto o resumo está na tela.
+- Decision: 2026-12-23 (agente, D17) — "Corrigir registro", no resumo, apaga o registro, volta o bloco a em andamento e reabre o formulário preenchido; vale enquanto o resumo está na tela (o modo de voltar o ciclo mudou na D31).
 - Decision: 2026-12-23 (agente, D18) — o item com registros sai do edital e fica guardado como retirado (esquema 5); nenhum registro é apagado, e os blocos da matéria excluída saem.
 - Decision: 2026-12-23 (agente, D19) — estudo fora do plano não é registrado na v1.
 - Decision: 2026-12-23 (agente, D20) — a leitura vale como estudo se houver resumo ou questões do mesmo assunto em até 7 dias; é uma regra calculada, sem uso neste épico.
@@ -171,6 +171,10 @@ Lembrete:
 - Decision: 2026-12-23 (agente, D28) — no resumo, o assunto retirado aparece como "assunto retirado do edital", sem o nome.
 - Decision: 2026-12-23 (agente, D29) — o tempo para de seguir o relógio no primeiro envio; o pedido repetido é comparado em números, tempo, começo e tópico.
 - Decision: 2026-12-23 (agente, D30) — se o registro foi enviado e a resposta se perdeu, o app confere sozinho, sem gravar, quando o bloco não está mais em andamento, e mostra o resumo ou o aviso.
+- Decision: 2026-12-23 (agente, D31) — o ciclo guarda em `bloco_ate` o maior id de bloco de quando foi gerado (esquema 6); corrigir devolve os mesmos blocos, em vez de refazê-los.
+- Decision: 2026-12-23 (agente, D32) — corrigir um parcial pode deixar blocos da base a mais no fim da base; nenhum outro bloco muda.
+- Decision: 2026-12-23 (agente, D33) — a aba guarda o plano de antes junto do pedido enviado; os valores do formulário vêm do servidor, no resumo.
+- Decision: 2026-12-23 (agente, D34) — parcial seguido de edição que refaz o ciclo não se corrige; o botão some enquanto outro bloco estiver em andamento na tela.
 - Decision: 2026-12-23 (agente) — a história 4 espera também a 3: as duas mudam a mesma tela, e corrigir um registro põe de novo em andamento um bloco que o lembrete acompanha.
 - Assumption: dia estudado = dia com pelo menos 1 bloco concluído (vem da iniciativa).
 - Parked: INV-11 — a barra "% do edital fechado" continua pendente do épico 5; este épico não a dá como cumprida.

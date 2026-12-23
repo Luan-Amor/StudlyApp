@@ -95,6 +95,6 @@ Verify: Com registros gravados em um assunto, excluir o assunto e depois a maté
 - Decision: 2026-12-23 (agente, D18) — o item com registros sai do edital e fica guardado como retirado (esquema 5); nenhum registro é apagado, e os blocos da matéria excluída saem.
 - Decision: 2026-12-23 (agente, D24) — quatro histórias, com a exclusão do edital antes do registro, para que ele nunca exista com a edição quebrada.
 - Decision: 2026-12-23 (agente, D25) — o "Desfazer" vale até salvar, como hoje, e nenhuma tela muda; no servidor, salvar com o id de um item retirado limpa `retirado_em` nele e no que vier abaixo dele, e os registros voltam a valer.
-- O registro de decisão de tecnologia e o esquema mudam juntos nesta história (esquema 5: data e hora de retirada em matéria, assunto e tópico). É a única mudança de esquema do épico.
+- O registro de decisão de tecnologia e o esquema mudam juntos nesta história (esquema 5: data e hora de retirada em matéria, assunto e tópico). A história 3 traz a outra, o esquema 6 (D31).
 - Conferido em 2026-12-23 com banco temporário: hoje, excluir assunto ou matéria com registro falha com erro genérico, porque o banco protege o registro.
 - Risco medium: muda o banco do usuário e a gravação do edital. Testar sempre com banco temporário.
