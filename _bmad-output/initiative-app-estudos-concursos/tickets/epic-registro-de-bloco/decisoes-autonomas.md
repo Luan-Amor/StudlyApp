@@ -354,3 +354,18 @@ Termos usados abaixo:
 - Descartadas: exclusão depois do registro — deixa um estado em que editar falha; exclusão dentro do registro — junta migração, edital e ciclo numa história só; corrigir junto do registro — aumenta a de maior risco.
 - Fontes: app/server/cadastro.ts (`excluirAusentes`); app/server/db/open.ts (`MIGRACOES`); story-manter-o-ciclo-em-dia-plan.md (testes que gravam direto no banco)
 - Para trocar: juntar a 3 à 2; a ordem 1 → 2 deve ficar.
+
+## D25 — Recuperar item excluído depois de salvar
+- Data: 2026-12-23 · Marcação: revisar · Ticket: story-excluir-do-edital-sem-perder-registros
+- Pergunta: Depois de excluir um item com registros e salvar o edital, o usuário deve poder recuperá-lo? O que o critério "Excluir Sintaxe, salvar, desfazer e salvar" verifica?
+- Decisão: Na edição, a tela não oferece recuperação depois de salvar. O "Desfazer" vale até o salvamento, como hoje, e nenhuma tela muda.
+  - Antes de salvar: excluir Sintaxe, "Desfazer" e "Salvar edital" deixa Sintaxe com o mesmo id e os mesmos registros.
+  - Depois de salvar: a barra some. Sintaxe fica guardada no banco, com os registros. Criar outro "Sintaxe" dá um item novo, sem histórico.
+  - No servidor: salvar o edital com o id de um item retirado limpa `retirado_em` nele e no que vier abaixo dele, e os registros voltam a valer. Isso atende uma tela que ainda tem o item: outra aba aberta antes da exclusão, ou a mesma aba quando a gravação deu certo mas a resposta se perdeu (a barra continua).
+  - Teste automático (API): gravar o edital sem Sintaxe e depois com o id antigo; mesmo id, `retirado_em` nulo, 2 registros iguais e o acerto limpo dela volta a contar.
+  - E2e, uma aba: excluir, "Desfazer", "Salvar edital"; mesmo id e 2 registros. Depois excluir e salvar; "Alterações salvas." e nenhum botão "Desfazer".
+  - E2e, duas abas: a aba B abre a edição antes de a aba A excluir e salvar. Na B: excluir Sintaxe, "Desfazer", "Salvar edital". Sintaxe volta com o mesmo id e os 2 registros.
+- Motivo: A regra escrita da tela é que a barra some ao salvar, e a D18 diz que item retirado não aparece em tela alguma. O registro continua no banco e nos dias estudados, então uma tela de recuperação pode vir depois sem perda para itens com registros.
+- Descartadas: manter a barra depois de salvar — muda a EXPERIENCE.md, some mesmo assim ao trocar de aba e exige religar o item, porque as chaves da tela mudam ao salvar; lista de itens retirados — tela nova, fora do escopo; religar pelo nome — contraria a D18 e pode juntar históricos de itens diferentes.
+- Fontes: app/web/src/App.tsx:211-217 e 454-486 (`limparAvisos`, `salvarAba`); app/server/cadastro.ts (`salvarEdital`, `existe`); EXPERIENCE.md:78; D18; pesquisa da história 4.1 (Não encontrado). O caminho de duas abas foi medido no protótipo da pesquisa; o da resposta perdida foi só lido no código.
+- Para trocar: nova história com uma lista de itens retirados e "Devolver ao edital", que salva o edital com o id antigo; o banco não muda.
