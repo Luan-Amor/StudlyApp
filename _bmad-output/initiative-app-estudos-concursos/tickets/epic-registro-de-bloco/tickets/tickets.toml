@@ -1,0 +1,60 @@
+# Histórias do épico 4, em ordem de construção. Divisão decidida pelo agente em 2026-12-23 (D24).
+
+[[entry]]
+id = 1
+type = "story"
+title = "Excluir do edital sem perder registros"
+description = "O usuário exclui assunto, tópico ou matéria que já tem registros, e a edição funciona sem apagar o que ele estudou. Prepara o banco e a edição do edital para o registro da história 2."
+verify = "Com registros gravados em um assunto, excluir o assunto e depois a matéria salva sem erro, e o banco continua com os mesmos registros."
+covers = ["E04-REQ-27", "E04-REQ-28", "E04-REQ-29", "E04-REQ-30"]
+after = ["3.2"]
+context = ["_bmad-output/initiative-app-estudos-concursos/glossary.md", "_bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md", "_bmad-output/initiative-app-estudos-concursos/tickets/epic-registro-de-bloco/decisoes-autonomas.md", "_bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/DESIGN.md", "_bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/EXPERIENCE.md"]
+references = ["architecture — _bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md, section Modelo de dados", "design — _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/DESIGN.md", "design — _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/EXPERIENCE.md#excluir-e-desfazer"]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "Registrar o fim do bloco"
+description = "O usuário registra o bloco em cerca de 10 segundos, vê o acerto limpo e se o bloco e o dia contaram, e segue para o próximo. Entrega às histórias 3 e 4 o registro gravado e o resumo na tela."
+verify = "Com um bloco em andamento, registrar 14 feitas, 10 certas e 2 no chute pelo teclado mostra 57% de acerto limpo, bloco concluído e dia estudado, e o próximo bloco aparece."
+covers = ["E04-REQ-01", "E04-REQ-02", "E04-REQ-03", "E04-REQ-04", "E04-REQ-05", "E04-REQ-06", "E04-REQ-07", "E04-REQ-08", "E04-REQ-09", "E04-REQ-10", "E04-REQ-11", "E04-REQ-12", "E04-REQ-13", "E04-REQ-14", "E04-REQ-15", "E04-REQ-16", "E04-REQ-17", "E04-REQ-18", "E04-REQ-19", "E04-REQ-20", "E04-REQ-21", "E04-REQ-22", "E04-REQ-23"]
+okrs = ["OKR-1"]
+invariants = ["INV-1", "INV-2", "INV-5", "INV-9", "INV-10", "INV-12"]
+after = [1]
+context = ["_bmad-output/initiative-app-estudos-concursos/glossary.md", "_bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md", "_bmad-output/initiative-app-estudos-concursos/tickets/epic-registro-de-bloco/decisoes-autonomas.md", "_bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/DESIGN.md", "_bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/EXPERIENCE.md"]
+references = ["architecture — _bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md, section Modelo de dados", "design — _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/DESIGN.md", "design — _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/EXPERIENCE.md#recusas"]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 3
+type = "story"
+title = "Corrigir o registro recém-salvo"
+description = "O usuário percebe no resumo da história 2 que digitou errado, corrige e salva de novo, sem falsear os dias estudados nem o ciclo."
+verify = "Registrar 15 certas por engano, acionar \"Corrigir registro\", trocar por 5 e salvar deixa um só registro, com 5 certas."
+covers = ["E04-REQ-24", "E04-REQ-25", "E04-REQ-26"]
+invariants = ["INV-9"]
+after = [2]
+context = ["_bmad-output/initiative-app-estudos-concursos/glossary.md", "_bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md", "_bmad-output/initiative-app-estudos-concursos/tickets/epic-registro-de-bloco/decisoes-autonomas.md", "_bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/DESIGN.md", "_bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/EXPERIENCE.md"]
+references = ["architecture — _bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md, section Modelo de dados", "design — _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/DESIGN.md", "design — _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/EXPERIENCE.md#estados-por-tela"]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 4
+type = "story"
+title = "Ser lembrado no fim do bloco"
+description = "No fim previsto do bloco o app lembra de registrar, no título da aba, na tela inicial e, se o usuário permitir, em uma notificação do sistema. O lembrete leva ao registro da história 2."
+verify = "Com um bloco em andamento e a aba em segundo plano, o fim previsto muda o título da aba e, com permissão, mostra uma notificação; registrar o bloco retira o lembrete."
+covers = ["E04-REQ-31", "E04-REQ-32", "E04-REQ-33", "E04-REQ-34", "E04-REQ-35"]
+after = [3]
+context = ["_bmad-output/initiative-app-estudos-concursos/glossary.md", "_bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md", "_bmad-output/initiative-app-estudos-concursos/tickets/epic-registro-de-bloco/decisoes-autonomas.md", "_bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/DESIGN.md", "_bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/EXPERIENCE.md"]
+references = ["architecture — _bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md, section Modelo de dados", "design — _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/DESIGN.md", "design — _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/EXPERIENCE.md#estados-por-tela"]
+hitl = false
+risk = "low"
+refine = true
