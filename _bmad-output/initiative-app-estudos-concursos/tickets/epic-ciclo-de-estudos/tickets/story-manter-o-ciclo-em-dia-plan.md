@@ -3,7 +3,7 @@ title: 'Manter o ciclo em dia'
 type: feature
 ticket: '2'
 created: '2026-12-23'
-status: built
+status: done
 baseline_revision: '28dc231edc6d63b6df762dbfb537e1a09a4c8186'
 route: full
 route_source: auto

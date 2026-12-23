@@ -3,7 +3,7 @@ title: 'Ver o primeiro ciclo de estudos'
 type: feature
 ticket: '1'
 created: '2026-12-23'
-status: built
+status: done
 baseline_revision: '8a55b9b7c8ce422fbbf2ab7cd3391a2f876354f6'
 route: full
 route_source: auto

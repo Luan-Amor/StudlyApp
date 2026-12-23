@@ -3,7 +3,7 @@ title: 'Fazer o cadastro do primeiro acesso'
 type: feature
 ticket: '2'
 created: '2026-12-23'
-status: built
+status: done
 baseline_revision: '8f3c6b9f205bea2fcb2cafd8813024220cabb8b6'
 route: full
 route_source: auto

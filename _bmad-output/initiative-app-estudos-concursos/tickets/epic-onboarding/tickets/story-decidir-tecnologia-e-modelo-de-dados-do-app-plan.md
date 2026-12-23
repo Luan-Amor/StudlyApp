@@ -3,7 +3,7 @@ title: 'Decidir tecnologia e modelo de dados do app'
 type: chore
 ticket: '1'
 created: '2026-12-23'
-status: built
+status: done
 baseline_revision: '02a433088c528e98609c68bc91b8a98a66e04e2c'
 route: full
 route_source: auto
