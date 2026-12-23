@@ -421,3 +421,25 @@ Termos usados abaixo:
 - Descartadas: comparar só as questões — esconderia do usuário uma mudança de tempo, tópico ou começo que não valeu, e, se nada foi gravado, o tempo ainda cresceria a cada tentativa; comparar na tela com o último envio — outra aba não tem esse envio.
 - Fontes: E04-REQ-05, 11, 13 e 14; D1; D2; D5; D15; D16; app/shared/ciclo.ts:276-279
 - Para trocar: tirar campos da comparação ou o congelamento; nenhum dado gravado muda.
+
+## D30 — Registro gravado sem resposta e tela buscada de novo
+- Data: 2026-12-23 · Marcação: segura · Ticket: story-registrar-o-fim-do-bloco
+- Pergunta: O registro foi gravado, a resposta se perdeu e o usuário viu "Não consegui salvar o registro". Se a página busca o estado de novo (recarga, ida a "Meu ciclo", virada do dia), o que a tela mostra?
+- Decisão: O app confere sozinho e mostra o resumo gravado. A conferência nunca grava um registro. Completa a D15, a D16 e a D29.
+  - **Guardar:** antes de cada envio, o app guarda em `sessionStorage`, separado do rascunho, o último pedido enviado (id, `iniciadoEm` e valores). Ele sai quando o app sabe o resultado: resumo, aviso ou recusa com motivo. Falha de rede ou erro 500 o mantém. O rascunho segue a regra atual e sai se o bloco for outro.
+  - **Conferir:** quando chega um estado em que o bloco do pedido guardado, com o mesmo id e a mesma hora, não está em andamento, o app manda o pedido guardado à mesma rota, com `soConferir: true`. A tela só troca depois dessa resposta, uma vez.
+    - Gravado: resumo acima do estado atual. Aviso "Vale o primeiro registro" só se o último envio for diferente do gravado (D29).
+    - Não gravado: "O bloco em andamento mudou enquanto esta tela estava aberta. O registro não foi salvo."
+    - O bloco voltou a estar em andamento nesse intervalo: o servidor não grava e devolve o estado, sem aviso; o pedido continua guardado.
+  - **Bloco ainda em andamento:** nada foi gravado. O formulário volta aberto, com os valores e o tempo do envio, e o usuário salva de novo. Sem nova busca, também é ele quem tenta: o app não repete sozinho.
+  - **A conferência falha por rede:** a tela mostra o estado recebido, sem mensagem, e confere de novo a cada minuto, ao focar a janela, ao voltar à aba e a cada estado recebido.
+  - **Bloco novo já iniciado:** o resumo aparece acima do painel dele e fica até o usuário sair da tela, recarregar ou salvar outro registro. O formulário do bloco novo não fecha nem perde o digitado.
+  - **Foco:** a conferência automática não move o foco; o resumo é anunciado por `role="status"`.
+  - **Outra aba:** cada aba confere só o seu envio. Se a outra registrou, aparece o resumo dela, com aviso se os dados forem diferentes; se a outra desfez o início, "O registro não foi salvo". Aba nova, ou aba fechada e aberta, mostra só o estado atual.
+  - **"Desfazer início" depois da falha:** também confere. Se estava gravado, mostra o resumo; se não estava, não mostra aviso, porque o usuário quis desfazer.
+  - **Mudou os campos e não enviou:** vale o último envio; o resumo mostra o que foi gravado.
+  - Teste: bloco de 42 min começado às 14:05, 14 feitas, envio às 14:35, gravado, resposta perdida. Recarregar às 14:40 → resumo sem clique e sem aviso, próximo bloco abaixo, uma sessão com 30 min. Recarregar de novo → sem resumo.
+- Motivo: A última mensagem que o usuário viu dizia que não salvou, e ela era falsa. Sem correção, ele pode fazer ou registrar o mesmo bloco outra vez e inflar o OKR-1; no parcial, o próximo bloco costuma ser o mesmo assunto. A busca da sessão gravada já existe no servidor (D15, D26).
+- Descartadas: A, só o estado atual — deixa a mensagem falsa valer; C, formulário à vista — contraria E04-REQ-01 e 14 e pede um clique sem efeito; repetir o pedido comum, sem `soConferir` — gravaria sem clique se outra aba reabrisse o bloco em "Corrigir registro" (D17).
+- Fontes: E04-REQ-01, 11, 13, 14, 15 e 20; D15, D16, D17, D26, D29; app/server/proximo.ts:17-45 (só `em_andamento` traz o bloco à tela); app/web/src/Inicio.tsx:43-83 (`pedir`, `useRelogio`); "Open Questions" do plano da história 4.2 (caso conferido com banco em memória pelo construtor). Decisão tirada do código e das decisões, sem pesquisa externa.
+- Para trocar: tirar o pedido guardado e o `soConferir`; a tela passa à leitura A. Nenhum dado gravado muda. Limite aceito: guarda-se só o último envio; se a conferência continuar falhando e outro bloco for enviado, o anterior não é mais conferido.
