@@ -71,6 +71,7 @@ Começar e desfazer:
 | Story | Chunky Vertical Slice | Requirements Covered | Binding Invariants | OKRs Moved |
 | --- | --- | --- | --- | --- |
 | **1** | Próximo bloco na tela inicial, com Começar e Desfazer início | E03-REQ-01 a E03-REQ-18 | INV-10, INV-12 | — |
+| **2** (correção) | Duração em uma linha com nomes longos e testes de quatro regras já prontas | E03-REQ-02, E03-REQ-14, E03-REQ-16 | — | — |
 
 INV-11 não tem história aqui: é do épico 5 (ver Notes).
 

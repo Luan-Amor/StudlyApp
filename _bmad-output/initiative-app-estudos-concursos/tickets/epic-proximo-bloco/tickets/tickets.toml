@@ -14,3 +14,16 @@ references = ["architecture — _bmad-output/initiative-app-estudos-concursos/de
 hitl = false
 risk = "medium"
 refine = true
+
+[[entry]]
+id = 2
+type = "bug"
+title = "Duração quebra em duas linhas no próximo bloco"
+description = "Na tela inicial, a duração fica em uma linha e o texto fica dentro do painel, mesmo com nomes longos. Quatro regras do servidor já corretas ganham testes que falham se elas forem alteradas."
+verify = "Com a matéria \"Raciocínio Lógico e Matemático\" em uma janela de 375 px, a duração aparece em uma linha; npm test e npm run test:e2e passam."
+covers = ["E03-REQ-02", "E03-REQ-14", "E03-REQ-16"]
+after = [1]
+hitl = false
+risk = "low"
+references = ["retrospective — _bmad-output/initiative-app-estudos-concursos/tickets/epic-proximo-bloco/epic-proximo-bloco-retrospective.md, section Findings (F1 e F2)"]
+refine = true

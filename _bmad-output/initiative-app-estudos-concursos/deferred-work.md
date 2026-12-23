@@ -7,6 +7,12 @@
 - source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-ciclo-de-estudos/tickets/story-manter-o-ciclo-em-dia-plan.md`
   summary: Na edição do edital, o clique em "Salvar edital" logo depois de digitar um peso inválido pode se perder.
   evidence: O motivo aparece ao sair do campo e empurra o botão antes de o clique terminar; visto no e2e da história 2.2, que usa Tab antes de salvar, como o da 1.2.
+- source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-proximo-bloco/tickets/story-comecar-o-proximo-bloco-plan.md`
+  summary: Decidir se a tela inicial mantém o bloco em andamento e tenta de novo sozinha quando falha a busca automática da virada do dia.
+  evidence: Hoje o painel some, o título volta a "Próximo bloco" e só "Tentar de novo" recupera; nenhum dado se perde (app/web/src/Inicio.tsx:69; F3 da retrospectiva do épico 3, 2026-12-23).
+- source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-proximo-bloco/tickets/story-comecar-o-proximo-bloco-plan.md`
+  summary: Decidir no épico 4 como registrar o primeiro terço do bloco com leitura inicial (leitura, passivo, ou resumo, ativo), separado das questões (INV-10).
+  evidence: O bloco guarda uma só atividade, questoes, e registro_bloco aceita um só tempo_tipo por registro (decisao-tecnologia-e-dados.md, tabelas bloco_planejado e registro_bloco; F4 da retrospectiva do épico 3, 2026-12-23).
 
 ## Deferred from: code review of story-manter-o-ciclo-em-dia-plan (2026-12-23)
 
