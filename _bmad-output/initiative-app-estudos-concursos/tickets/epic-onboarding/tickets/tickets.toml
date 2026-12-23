@@ -1,0 +1,28 @@
+# Histórias do épico 1, em ordem de construção. Aprovado pelo usuário em 2026-12-21.
+
+[[entry]]
+id = 1
+type = "story"
+title = "Decidir tecnologia e modelo de dados do app"
+description = "O usuário e o agente escolhem a tecnologia do app web local no Linux e o modelo de dados que os épicos 1 a 7 usam, e o app vazio passa a abrir no navegador. O usuário aprova a decisão."
+verify = "O registro de decisão existe com tecnologia, motivo e entidades de dados, e o app vazio abre no navegador do Linux com o comando de início documentado."
+covers = ["E01-REQ-01"]
+invariants = ["INV-12"]
+after = []
+hitl = true
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "Fazer o cadastro do primeiro acesso"
+description = "No primeiro acesso, o usuário cadastra edital com pesos e faixa base, data da prova e semana-tipo, com as recusas e os motivos, e chega à tela inicial. Tudo fica salvo e editável depois."
+verify = "Um cadastro completo sobrevive a reiniciar o computador, pode ser editado, e data passada, horários sobrepostos e cadastro incompleto são recusados com o motivo."
+covers = ["E01-REQ-02", "E01-REQ-03", "E01-REQ-04", "E01-REQ-05", "E01-REQ-06", "E01-REQ-07", "E01-REQ-08", "E01-REQ-09", "E01-REQ-10", "E01-REQ-11", "E01-REQ-12", "E01-REQ-13", "E01-REQ-14"]
+after = [1]
+context = ["_bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/EXPERIENCE.md", "_bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/DESIGN.md", "_bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/mockups/cadastro.html"]
+references = ["design — _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/EXPERIENCE.md", "design — _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/DESIGN.md", "design — _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/mockups/cadastro.html"]
+hitl = false
+risk = "medium"
+refine = true

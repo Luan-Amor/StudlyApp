@@ -1,0 +1,1141 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Caderno de Jornada · Brainstorm do app de estudos para concursos</title>
+<style>
+:root{
+  --paper:#fbf8ef;
+  --paper-2:#f4efe0;
+  --grid:#e3e9f2;
+  --ink:#1b2f6e;          /* caneta azul */
+  --ink-soft:#2c4790;
+  --pencil:#3f4652;       /* grafite */
+  --red:#a5231b;          /* caneta de correção */
+  --green:#1d6436;
+  --hl:#fff1a8;           /* marca-texto */
+  --hl-strong:#ffe36b;
+  --margin:#d9837d;
+  --line:#c9d3e3;
+  --card:#fffdf7;
+  --shadow:0 1px 0 #e6dfcc, 0 10px 24px -14px rgba(40,40,60,.35);
+  --serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;
+  --hand:"Segoe Print","Bradley Hand","Chalkboard SE","Comic Neue","Marker Felt",Georgia,serif;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Helvetica Neue",Arial,sans-serif;
+  --mono:ui-monospace,"DejaVu Sans Mono",Menlo,Consolas,"Liberation Mono",monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}}
+body{
+  margin:0;color:var(--pencil);font-family:var(--sans);font-size:17px;line-height:1.55;
+  background-color:var(--paper);
+  background-image:
+    linear-gradient(var(--grid) 1px,transparent 1px),
+    linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:24px 24px;
+}
+a{color:var(--ink)}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px;border-radius:4px}
+.skip{position:absolute;left:-999px;top:0;background:var(--ink);color:#fff;padding:.5rem 1rem;z-index:99}
+.skip:focus{left:1rem}
+
+/* ---------- barra fixa: % da sessão fechada ---------- */
+.topbar{position:sticky;top:0;z-index:50;background:rgba(251,248,239,.96);border-bottom:2px solid var(--ink);
+  backdrop-filter:blur(4px);}
+.topbar-in{max-width:1180px;margin:0 auto;display:flex;gap:1rem;align-items:center;padding:.5rem 1.25rem;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-weight:700;color:var(--ink);font-size:1.05rem;white-space:nowrap}
+.meter{flex:1;min-width:220px;display:flex;align-items:center;gap:.7rem}
+.meter-track{flex:1;height:14px;border:2px solid var(--ink);border-radius:8px;background:#fff;position:relative;overflow:hidden}
+.meter-fill{position:absolute;inset:0 auto 0 0;width:0;background:repeating-linear-gradient(135deg,var(--ink) 0 8px,var(--ink-soft) 8px 16px);transition:width .2s linear}
+.meter-ticks{position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),rgba(255,255,255,.7) calc(10% - 1px) 10%)}
+.meter-label{font-family:var(--mono);font-size:.85rem;color:var(--ink);white-space:nowrap}
+.meter-label b{font-size:1rem}
+.toggle{font:600 .85rem var(--sans);border:2px solid var(--ink);background:#fff;color:var(--ink);border-radius:999px;padding:.35rem .9rem;cursor:pointer}
+.toggle[aria-pressed="true"]{background:var(--hl-strong);color:#1a1a1a}
+
+/* ---------- layout ---------- */
+main{max-width:1180px;margin:0 auto;padding:2rem 1.25rem 5rem}
+.page{position:relative;background:var(--card);border:1px solid #e2dccb;border-radius:6px;box-shadow:var(--shadow);
+  padding:2.5rem 2.5rem 2.5rem 4.5rem;margin:2.5rem 0;
+  background-image:linear-gradient(90deg,transparent 3.2rem,var(--margin) 3.2rem,var(--margin) calc(3.2rem + 2px),transparent calc(3.2rem + 2px));
+}
+.page::before{ /* furos do fichário */
+  content:"";position:absolute;left:1rem;top:2rem;bottom:2rem;width:14px;
+  background:radial-gradient(circle at 7px 7px,#e7e1d0 6px,#cfc7b2 7px,transparent 8px) 0 0/14px 90px repeat-y;
+}
+@media (max-width:720px){.page{padding:2rem 1.2rem 2rem 2.6rem;background-image:none}.page::before{left:.4rem}}
+h1,h2,h3{font-family:var(--serif);color:var(--ink);line-height:1.2}
+h2{font-size:2rem;margin:.2rem 0 .4rem}
+h3{font-size:1.25rem;margin:1.6rem 0 .6rem}
+.kicker{font:700 .78rem var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--red)}
+.lede{font-family:var(--serif);font-size:1.15rem;color:var(--pencil);max-width:62ch}
+.hand{font-family:var(--hand)}
+.small{font-size:.88rem}
+.muted{color:#555c68}
+
+/* ---------- autoria ---------- */
+.note{position:relative;border-radius:6px;padding:.75rem .9rem .75rem .9rem;margin:.55rem 0;transition:opacity .25s}
+.note p{margin:.2rem 0 0}
+.tag{display:inline-block;font:700 .7rem var(--mono);letter-spacing:.06em;text-transform:uppercase;padding:.12rem .45rem;border-radius:3px;margin-right:.35rem;vertical-align:1px}
+.mine{background:linear-gradient(transparent 0, var(--hl) 0);border:2px solid #e6c84a;color:#1f2a52;font-family:var(--hand);font-size:1.06rem;
+  box-shadow:3px 3px 0 #e6c84a}
+.mine .tag{background:var(--ink);color:#fff;font-family:var(--mono)}
+.mine::after{content:"★";position:absolute;right:.55rem;top:.35rem;color:#b8860b;font-size:1rem}
+.coach{background:#fff;border:1px dashed #9aa6b8;color:var(--pencil)}
+.coach .tag{background:#e6ebf3;color:#26395f}
+.ins{background:#eef6f0;border-left:4px solid var(--green);color:#173b25}
+.ins .tag{background:var(--green);color:#fff}
+.q{background:#fdeeee;border-left:4px solid var(--red);color:#5a1510}
+.q .tag{background:var(--red);color:#fff}
+body.only-mine .coach,body.only-mine .ins:not(.mine),body.only-mine .q{opacity:.28}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:1.2rem;align-items:start;padding:1rem 0;border-top:1px solid var(--line)}
+.pair:first-of-type{border-top:0}
+.pair .arrow{font-family:var(--hand);color:var(--ink)}
+@media (max-width:820px){.pair{grid-template-columns:1fr}}
+.legend{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;margin:.8rem 0 0}
+.legend .note{margin:0;padding:.35rem .6rem;font-size:.9rem}
+
+/* ---------- capa ---------- */
+.cover{background:linear-gradient(160deg,#1b2f6e,#25408a);color:#fff;border-radius:10px;padding:3rem 3rem 2.5rem;position:relative;overflow:hidden;box-shadow:0 18px 40px -20px rgba(20,30,80,.6)}
+.cover::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(255,255,255,.035) 0 2px,transparent 2px 6px);pointer-events:none}
+.cover h1{color:#fff;font-size:clamp(2.3rem,5vw,3.6rem);margin:.4rem 0}
+.cover .kicker{color:#ffd9a8}
+.label{background:var(--paper);color:var(--ink);border-radius:8px;padding:1rem 1.3rem;max-width:560px;margin-top:1.6rem;border:2px solid #fff;position:relative;z-index:1}
+.label dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:.25rem .9rem}
+.label dt{font:700 .75rem var(--mono);text-transform:uppercase;letter-spacing:.08em;color:#5a6274;padding-top:.2rem}
+.label dd{margin:0;font-family:var(--hand);border-bottom:1px solid var(--line);color:var(--ink)}
+.cover-stats{display:flex;flex-wrap:wrap;gap:1rem;margin-top:1.8rem;position:relative;z-index:1}
+.stat{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.35);border-radius:8px;padding:.7rem 1rem;min-width:150px}
+.stat b{display:block;font:700 2rem var(--serif);color:#fff}
+.stat span{font-size:.88rem;color:#e7ecff}
+.stat.gold{background:var(--hl-strong);color:#1a1a1a;border-color:#fff}
+.stat.gold b,.stat.gold span{color:#1a1a1a}
+
+/* post-its */
+.postits{display:flex;flex-wrap:wrap;gap:1rem;margin-top:1rem}
+.postit{width:200px;min-height:110px;padding:.9rem;background:#fff4b8;box-shadow:2px 4px 10px -4px rgba(0,0,0,.35);font-family:var(--hand);color:#2a2a2a;font-size:.98rem;transform:rotate(-1.5deg)}
+.postit:nth-child(2n){transform:rotate(1.2deg);background:#ffe0e6}
+.postit:nth-child(3n){transform:rotate(-.6deg);background:#dff3e4}
+.postit small{display:block;font:700 .66rem var(--mono);text-transform:uppercase;letter-spacing:.08em;color:#6b5a1f;margin-bottom:.3rem}
+.postit.by-user small{color:var(--ink)}
+.postit.by-user small::after{content:" ★"}
+
+/* ---------- sumário = edital em árvore ---------- */
+.tree{font-family:var(--serif);list-style:none;padding:0;margin:1rem 0 0}
+.tree>li{margin:0 0 1.1rem}
+.tree .mat{display:flex;align-items:center;gap:.8rem;font-weight:700;color:var(--ink);font-size:1.1rem}
+.tree .mat .mini{flex:0 0 140px;height:8px;border:1.5px solid var(--ink);border-radius:5px;overflow:hidden;background:#fff}
+.tree .mat .mini i{display:block;height:100%;width:0;background:var(--green);transition:width .4s}
+.tree ul{list-style:none;margin:.4rem 0 0 1.4rem;padding:0 0 0 1rem;border-left:2px dotted #9aa6b8}
+.tree ul li{margin:.2rem 0}
+.tree a{text-decoration:none;color:var(--pencil);display:inline-flex;align-items:center;gap:.55rem}
+.tree a:hover{color:var(--ink);text-decoration:underline}
+.box{width:18px;height:18px;border:2px solid var(--ink);border-radius:3px;display:inline-grid;place-items:center;background:#fff;flex:none}
+.box::after{content:"";width:9px;height:5px;border-left:3px solid var(--green);border-bottom:3px solid var(--green);transform:rotate(-45deg) translate(1px,-1px);opacity:0;transition:opacity .25s}
+.done .box::after{opacity:1}
+.done>a{color:var(--green)}
+
+/* ---------- 1.1 JTBD ---------- */
+.scales{display:grid;grid-template-columns:1fr auto 1fr;gap:1rem;align-items:center;margin:1.2rem 0;text-align:center}
+.scale{border:2px solid var(--ink);border-radius:10px;padding:1rem;background:#fff}
+.scale b{display:block;font:700 1.3rem var(--serif);color:var(--ink)}
+.scale .hand{font-size:1.15rem;color:var(--ink)}
+.amp{font:700 2.4rem var(--serif);color:var(--red)}
+.qnum{font:700 .8rem var(--mono);color:var(--red);letter-spacing:.08em}
+.coin-row{display:flex;gap:1.2rem;align-items:center;flex-wrap:wrap;margin:1rem 0}
+.coin{width:120px;height:120px;border-radius:50%;display:grid;place-items:center;text-align:center;font:700 .85rem var(--sans);padding:.8rem}
+.coin.gold{background:radial-gradient(circle at 35% 30%,#fff6c2,#f0c93c 65%,#c9971a);color:#3a2a00;border:3px solid #a67c10}
+.coin.old{background:#eceff3;color:#4b5260;border:3px dashed #9aa6b8;text-decoration:line-through;text-decoration-color:var(--red);text-decoration-thickness:2px}
+.marks{display:flex;gap:.5rem;flex-wrap:wrap}
+.mark{font:600 .82rem var(--mono);padding:.3rem .6rem;border-radius:4px;border:1.5px solid}
+.mark.ok{color:var(--green);border-color:var(--green)}
+.mark.mid{color:#7a5a00;border-color:#b58a00}
+.mark.bad{color:var(--red);border-color:var(--red)}
+.gps{margin-top:.6rem;border:2px solid var(--ink);border-radius:8px;padding:.7rem .9rem;background:#fff;font-family:var(--mono);font-size:.85rem;color:var(--ink)}
+.gps .road{height:10px;margin:.6rem 0 .3rem;border-radius:5px;background:repeating-linear-gradient(90deg,#c9d3e3 0 14px,transparent 14px 22px);position:relative}
+.gps .road::before{content:"📍";position:absolute;left:38%;top:-14px}
+.gps .road::after{content:"🏁";position:absolute;right:-4px;top:-14px}
+
+/* ---------- 1.2 Sombras ---------- */
+.shadow-wrap{display:grid;gap:1.3rem;margin-top:1rem}
+.shadow{display:grid;grid-template-columns:minmax(0,1fr) 46px minmax(0,1.35fr);gap:.8rem;align-items:start}
+@media (max-width:820px){.shadow{grid-template-columns:1fr}.lamp{display:none}}
+.shadow .dark{background:#3a3f4b;color:#f2f2f2;border-radius:8px;padding:1rem;position:relative;box-shadow:inset 0 0 30px rgba(0,0,0,.35)}
+.shadow .dark .num{font:700 .75rem var(--mono);color:#ffd27a;letter-spacing:.1em}
+.shadow .dark p{font-family:var(--hand);font-size:1.12rem;margin:.3rem 0 0;color:#fff}
+.shadow .dark .tag{background:var(--hl-strong);color:#1a1a1a}
+.shadow .dark::after{content:"★";position:absolute;right:.6rem;top:.45rem;color:var(--hl-strong)}
+.lamp{font-size:1.7rem;text-align:center;padding-top:.9rem}
+.irony{border:3px double var(--red);border-radius:8px;padding:.9rem 1.1rem;background:#fff;font-family:var(--serif);font-size:1.1rem;color:var(--red);margin:1rem 0}
+.strip{display:flex;gap:5px;align-items:flex-end;margin:.6rem 0 .2rem;flex-wrap:wrap}
+.strip span{width:20px;height:20px;border-radius:4px;background:var(--green)}
+.strip span.off{background:#fff;border:2px dashed #9aa6b8}
+.strip span.min{height:10px;background:#7fbf94}
+.strip-cap{font:600 .78rem var(--mono);color:#4b5260}
+
+/* ---------- 1.3 Pior ideia ---------- */
+.worst{display:grid;grid-template-columns:minmax(0,1fr) 70px minmax(0,1fr);gap:.6rem;align-items:stretch;margin:1.4rem 0 .4rem}
+@media (max-width:820px){.worst{grid-template-columns:1fr}.flip{transform:rotate(90deg)}}
+.bad-card{border:2px solid var(--red);border-radius:8px;padding:1rem;background:#fff7f6;position:relative}
+.bad-card .stamp{position:absolute;right:.6rem;top:-.85rem;background:var(--red);color:#fff;font:700 .72rem var(--mono);padding:.2rem .5rem;border-radius:3px;transform:rotate(3deg)}
+.bad-card p{font-family:var(--hand);font-size:1.1rem;color:#5a1510;margin:.3rem 0 0;text-decoration:line-through;text-decoration-color:var(--red);text-decoration-thickness:2px}
+.bad-card .who{font:700 .72rem var(--mono);color:var(--ink);background:var(--hl);padding:.1rem .4rem;border-radius:3px}
+.flip{display:grid;place-items:center;font:700 2.2rem var(--serif);color:var(--green)}
+.flip small{display:block;font:700 .66rem var(--mono);color:var(--green);letter-spacing:.08em;text-align:center}
+.good-card{border:2px solid var(--green);border-radius:8px;padding:1rem;background:#f1f9f3}
+.good-card p{font-family:var(--serif);font-size:1.15rem;color:#173b25;margin:.3rem 0 0;font-weight:700}
+.good-card .tag{background:var(--green);color:#fff}
+.coach-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:.6rem}
+.coach-list .note{margin:0;font-size:.95rem}
+.ctx{font-size:.92rem}
+
+/* ---------- 1.4 Backcasting ---------- */
+.road{position:relative;margin:1.5rem 0 0 0;padding-left:3.2rem}
+.road::before{content:"";position:absolute;left:1.2rem;top:.5rem;bottom:.5rem;width:6px;border-radius:3px;
+  background:repeating-linear-gradient(180deg,var(--ink) 0 14px,transparent 14px 22px)}
+.stop{position:relative;margin:0 0 2rem}
+.stop::before{content:attr(data-icon);position:absolute;left:-3.2rem;top:-.2rem;width:2.6rem;height:2.6rem;border-radius:50%;background:#fff;border:3px solid var(--ink);display:grid;place-items:center;font-size:1.2rem}
+.stop h4{margin:0;font:700 1.15rem var(--serif);color:var(--ink)}
+.stop .when{font:700 .72rem var(--mono);color:var(--red);letter-spacing:.1em;text-transform:uppercase}
+.stairs{display:flex;align-items:flex-end;gap:4px;margin:1rem 0;max-width:620px}
+.stairs div{flex:1;background:#e6ebf3;border:2px solid var(--ink);border-bottom-width:4px;padding:.5rem;font:600 .82rem var(--sans);color:var(--ink);text-align:center}
+.stairs div:nth-child(1){height:150px;background:var(--hl-strong)}
+.stairs div:nth-child(2){height:115px}
+.stairs div:nth-child(3){height:80px}
+.stairs div:nth-child(4){height:48px;background:#dff3e4}
+.mirror{border:2px solid var(--ink);border-radius:50% 50% 8px 8px / 30% 30% 8px 8px;padding:1.4rem 1.2rem 1rem;background:linear-gradient(180deg,#eef3fb,#fff);text-align:center;font-family:var(--serif);color:var(--ink);max-width:520px}
+.onboard{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;margin:.8rem 0}
+.onboard span{border:2px solid var(--ink);border-radius:6px;padding:.4rem .7rem;font:600 .9rem var(--sans);color:var(--ink);background:#fff}
+.onboard i{font-style:normal;color:var(--red);font-weight:700}
+.onboard .gift{background:var(--hl-strong);color:#1a1a1a}
+
+/* ---------- lote divisor ---------- */
+.divider{display:flex;align-items:center;gap:1rem;margin:3.5rem 0 1rem}
+.divider::before,.divider::after{content:"";flex:1;height:0;border-top:3px double var(--ink)}
+.divider span{font:700 .9rem var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--ink);background:var(--paper);padding:.3rem .8rem;border:2px solid var(--ink);border-radius:4px}
+
+/* ---------- 2.1 Cartão-resposta ---------- */
+.sheet{border:2px solid #0f6b5a;background:#f3fbf7;border-radius:8px;padding:1.2rem 1.4rem;margin-top:1rem}
+.sheet-head{display:flex;justify-content:space-between;flex-wrap:wrap;gap:.5rem;font:700 .8rem var(--mono);color:#0f5a4b;letter-spacing:.08em;text-transform:uppercase;border-bottom:2px solid #0f6b5a;padding-bottom:.5rem;margin-bottom:1rem}
+.route{display:grid;grid-template-columns:56px minmax(0,1fr);gap:1rem;align-items:start;padding:.8rem 0;border-bottom:1px dashed #8fc2b4}
+.route:last-child{border-bottom:0}
+.bubble{width:46px;height:46px;border-radius:50%;border:2.5px solid #0f6b5a;display:grid;place-items:center;font:700 1.2rem var(--mono);color:#0f6b5a;background:#fff}
+.route.chosen .bubble{background:#0f3b33;color:#fff;border-color:#0f3b33;box-shadow:0 0 0 4px var(--hl-strong)}
+.route h4{margin:0;font:700 1.05rem var(--serif);color:#0f3b33}
+.route p{margin:.15rem 0 0;font-size:.95rem}
+.pros{display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.35rem}
+.pros span{font:600 .76rem var(--mono);padding:.15rem .45rem;border-radius:3px;background:#fff;border:1px solid #8fc2b4;color:#0f3b33}
+.pros span.neg{border-color:var(--red);color:var(--red)}
+.chosen-flag{display:inline-block;margin-top:.5rem;font:700 .78rem var(--mono);background:var(--hl-strong);color:#1a1a1a;padding:.2rem .5rem;border:2px solid #e6c84a;border-radius:3px}
+.stamps{display:flex;gap:1rem;flex-wrap:wrap;margin:1rem 0}
+.rstamp{border:3px solid var(--red);color:var(--red);font:800 .95rem var(--mono);text-transform:uppercase;letter-spacing:.06em;padding:.5rem .8rem;border-radius:6px;transform:rotate(-3deg);background:#fff}
+.rstamp:nth-child(2n){transform:rotate(2deg)}
+
+/* ---------- 2.2 Cupom R$0 ---------- */
+.zero-grid{display:grid;grid-template-columns:minmax(260px,340px) minmax(0,1fr);gap:2rem;align-items:start;margin-top:1rem}
+@media (max-width:860px){.zero-grid{grid-template-columns:1fr}}
+.receipt{background:#fff;font-family:var(--mono);font-size:.86rem;color:#222;padding:1.2rem 1.1rem 1.6rem;position:relative;box-shadow:0 8px 20px -10px rgba(0,0,0,.35);
+  -webkit-mask:radial-gradient(circle 7px at 50% 100%,transparent 98%,#000) 0 0/18px 100% repeat-x;
+          mask:radial-gradient(circle 7px at 50% 100%,transparent 98%,#000) 0 0/18px 100% repeat-x}
+.receipt h4{text-align:center;margin:0 0 .3rem;font:700 1rem var(--mono)}
+.receipt .c{text-align:center;color:#555}
+.receipt hr{border:0;border-top:2px dashed #999;margin:.7rem 0}
+.receipt .row{display:flex;justify-content:space-between;gap:.6rem}
+.receipt .row.mine-row{background:var(--hl);font-weight:700}
+.receipt .total{font-size:1.25rem;font-weight:800;color:var(--green)}
+.loop{position:relative;width:100%;max-width:520px;aspect-ratio:1/1;margin:0 auto}
+.loop svg{width:100%;height:100%}
+.loop text{font-family:var(--sans);font-size:14px;fill:#2a2f3a;font-weight:600}
+
+/* ---------- 2.3 Joia da coroa ---------- */
+.versus{display:grid;grid-template-columns:minmax(0,.8fr) auto minmax(0,1.4fr);gap:1.2rem;align-items:center;margin:1.5rem 0}
+@media (max-width:820px){.versus{grid-template-columns:1fr}}
+.watch{text-align:center;padding:1.2rem;border:2px dashed #9aa6b8;border-radius:10px;background:#f4f5f7;color:#5b6270;position:relative}
+.watch .big{font:700 2.4rem var(--mono);color:#6b7180}
+.watch::after{content:"";position:absolute;left:8%;right:8%;top:50%;border-top:4px solid var(--red);transform:rotate(-12deg)}
+.vs{font:italic 700 1.6rem var(--serif);color:var(--red);text-align:center}
+.deliver{border:3px solid var(--ink);border-radius:10px;padding:1.2rem;background:#fff;box-shadow:5px 5px 0 var(--hl-strong)}
+.deliver .row{display:flex;gap:1.2rem;flex-wrap:wrap}
+.deliver .k{font:800 2.4rem var(--serif);color:var(--ink);line-height:1}
+.deliver .k small{display:block;font:600 .85rem var(--sans);color:var(--pencil);margin-top:.25rem}
+.mother{margin-top:1.2rem;border:2px solid var(--ink);border-radius:8px;padding:.8rem 1rem;background:#fff}
+.mother .bar{height:22px;border:2px solid var(--ink);border-radius:11px;overflow:hidden;background:#fff;margin-top:.4rem}
+.mother .bar i{display:block;height:100%;width:38%;background:repeating-linear-gradient(135deg,var(--green) 0 10px,#2b7a48 10px 20px)}
+
+/* ---------- 2.4 Caderno de papel ---------- */
+.notebook{display:grid;grid-template-columns:1fr 1fr;gap:0;border:2px solid #6b5a3a;border-radius:6px;overflow:hidden;margin:1.2rem 0;box-shadow:0 12px 26px -14px rgba(60,40,10,.5)}
+@media (max-width:820px){.notebook{grid-template-columns:1fr}}
+.nb-page{background:#fffef8;padding:1.1rem 1.2rem 1.4rem;background-image:repeating-linear-gradient(180deg,transparent 0 27px,#cdd8ea 27px 28px);min-height:300px;font-family:var(--hand);color:var(--ink)}
+.nb-page+.nb-page{border-left:3px double #b9a98a}
+.nb-page h5{margin:0 0 .4rem;font:700 .75rem var(--mono);text-transform:uppercase;letter-spacing:.1em;color:var(--red)}
+.nb-page ul{list-style:none;margin:0;padding:0;line-height:28px}
+.nb-page ul ul{padding-left:1.2rem}
+.nb-page li::before{content:"☐ ";color:var(--ink)}
+.nb-page li.x::before{content:"☑ ";color:var(--green)}
+.nb-table{width:100%;border-collapse:collapse;font-size:.92rem;line-height:27px}
+.nb-table th{font:700 .7rem var(--mono);text-transform:uppercase;color:#5a6274;text-align:left;border-bottom:2px solid var(--ink)}
+.nb-table td{border-bottom:1px solid transparent;padding:0 .3rem}
+.pains{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1rem}
+
+/* ---------- MoSCoW ---------- */
+.board{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1rem;margin-top:1.2rem}
+@media (max-width:980px){.board{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:560px){.board{grid-template-columns:1fr}}
+.col{border:2px solid var(--ink);border-radius:8px;background:#fff;overflow:hidden;display:flex;flex-direction:column}
+.col header{padding:.7rem .9rem;color:#fff}
+.col header b{display:block;font:800 1.3rem var(--serif)}
+.col header span{font:600 .78rem var(--mono);letter-spacing:.05em}
+.col.must header{background:#1b2f6e}
+.col.should header{background:#2f5f8a}
+.col.could header{background:#556170}
+.col.wont header{background:#7a2a22}
+.col ul{list-style:none;margin:0;padding:.6rem;display:grid;gap:.45rem}
+.col li{border:1px solid #d6dbe4;border-radius:5px;padding:.45rem .55rem;font-size:.9rem;background:#fbfcfe}
+.col.wont li{text-decoration:line-through;text-decoration-color:rgba(122,42,34,.6);color:#4b4f57}
+.col li.moved{border:2px solid #e6c84a;background:var(--hl);color:#1f2a52;font-weight:600}
+.col li.moved .why{display:block;font:700 .7rem var(--mono);color:var(--ink);margin-top:.25rem}
+.col li.ghost{border:2px dashed #9aa6b8;background:transparent;color:#5b6270;font-style:italic}
+.col li .chg{font:600 .72rem var(--mono);color:#2c4790;display:block;margin-top:.2rem}
+
+/* régua de revisão */
+.review{margin-top:2rem;border:2px solid var(--ink);border-radius:10px;padding:1.4rem;background:#fff}
+.how{display:flex;gap:.8rem;flex-wrap:wrap;align-items:center;margin:.4rem 0 1.2rem}
+.how span{border:2px solid var(--ink);border-radius:6px;padding:.5rem .8rem;background:#f6f8fc;font-weight:600;color:var(--ink)}
+.how i{font-style:normal;font-weight:800;color:var(--red)}
+.steps{display:grid;grid-template-columns:1fr auto 1fr auto 1fr auto 1fr;align-items:center;gap:.5rem}
+@media (max-width:820px){.steps{grid-template-columns:1fr}.gate{transform:rotate(90deg)}}
+.step{border:3px solid var(--ink);border-radius:10px;padding:.8rem;text-align:center;background:#fff;position:relative;transition:background .3s,box-shadow .3s}
+.step b{display:block;font:800 1.8rem var(--serif);color:var(--ink)}
+.step span{font-size:.85rem}
+.step.grad{border-color:var(--green)}
+.step.grad b{color:var(--green);font-size:1.3rem}
+.step.here{background:var(--hl-strong);box-shadow:0 0 0 4px #e6c84a}
+.gate{font:800 .8rem var(--mono);color:var(--green);text-align:center;line-height:1.2}
+.gate em{display:block;font-style:normal;font-size:1.4rem}
+.back{margin-top:.7rem;text-align:center;font:700 .85rem var(--mono);color:var(--red);border-top:2px dashed var(--red);padding-top:.5rem}
+.rules{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:1rem}
+.rules span{font:700 .82rem var(--mono);padding:.35rem .6rem;border-radius:4px;border:2px solid var(--red);color:var(--red);background:#fff}
+.sim{margin-top:1.2rem;display:flex;gap:.6rem;flex-wrap:wrap;align-items:center}
+.sim button{font:700 .9rem var(--sans);border-radius:6px;padding:.5rem .9rem;cursor:pointer;border:2px solid}
+.sim .pass{background:#e9f6ee;color:var(--green);border-color:var(--green)}
+.sim .fail{background:#fdeeee;color:var(--red);border-color:var(--red)}
+.sim .reset{background:#fff;color:var(--ink);border-color:var(--ink)}
+.sim output{font-family:var(--hand);color:var(--ink);font-size:1.05rem;flex-basis:100%}
+
+/* ---------- Síntese ---------- */
+.climax{background:linear-gradient(180deg,#fffdf4,#fff6d0);border:3px solid var(--ink);padding-top:3.5rem}
+.quote{font-family:var(--hand);font-size:clamp(1.7rem,3.6vw,2.7rem);color:var(--ink);line-height:1.3;max-width:24ch;margin:.6rem 0 0}
+.quote mark{background:linear-gradient(transparent 45%,var(--hl-strong) 45%);color:inherit;padding:0 .1em}
+.quote strong{color:var(--red);letter-spacing:.04em}
+.quote-by{font:700 .8rem var(--mono);color:var(--ink);margin-top:.6rem;display:inline-block;background:var(--hl);border:2px solid #e6c84a;padding:.2rem .5rem}
+.final-bar{margin:2rem 0 1rem;border:3px solid var(--ink);border-radius:14px;height:34px;overflow:hidden;background:#fff;position:relative}
+.final-bar i{position:absolute;inset:0 auto 0 0;width:0;background:repeating-linear-gradient(135deg,var(--green) 0 12px,#2b7a48 12px 24px);transition:width 2.2s cubic-bezier(.2,.8,.2,1)}
+.final-bar.go i{width:100%}
+.final-bar b{position:absolute;inset:0;display:grid;place-items:center;font:800 .95rem var(--mono);color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.6);mix-blend-mode:normal}
+.pillars{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;margin:1rem 0}
+@media (max-width:700px){.pillars{grid-template-columns:1fr}}
+.pillar{border:2px solid var(--ink);border-top-width:8px;border-radius:6px;background:#fff;padding:.9rem}
+.pillar b{font:800 1.3rem var(--serif);color:var(--ink)}
+.pillar p{margin:.3rem 0 0;font-size:.93rem}
+.threads{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:1rem;margin-top:1rem}
+.thread{background:#fff;border:1px dashed #9aa6b8;border-radius:8px;padding:1rem}
+.thread .tag{background:#e6ebf3;color:#26395f}
+.thread h4{margin:.4rem 0 .3rem;font:700 1.05rem var(--serif);color:var(--ink)}
+.three{display:flex;gap:.4rem;flex-wrap:wrap;margin:.4rem 0}
+.three span{font:600 .78rem var(--mono);background:#3a3f4b;color:#fff;padding:.2rem .45rem;border-radius:3px}
+.cycle{margin:2rem auto 0;max-width:760px}
+.cycle svg{width:100%;height:auto}
+.cycle text{font-family:var(--sans)}
+.direction{font-family:var(--serif);font-size:1.2rem;color:var(--ink);text-align:center;max-width:58ch;margin:1rem auto 0}
+
+/* ---------- rodapé ---------- */
+.tally{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1rem;margin-top:1rem}
+.tally .t{border:2px solid var(--ink);border-radius:8px;padding:.8rem 1rem;background:#fff}
+.tally .t b{font:800 2rem var(--serif);color:var(--ink);display:block}
+.tally .t.mine-t{background:var(--hl);border-color:#e6c84a}
+.split{display:flex;height:26px;border:2px solid var(--ink);border-radius:6px;overflow:hidden;margin-top:1rem;font:700 .78rem var(--mono)}
+.split .a{background:var(--hl-strong);color:#1a1a1a;display:grid;place-items:center}
+.split .b{background:#e6ebf3;color:#26395f;display:grid;place-items:center}
+footer{text-align:center;font:600 .82rem var(--mono);color:#4b5260;padding:2rem 1rem 3rem}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+</style>
+</head>
+<body>
+<a class="skip" href="#conteudo">Pular para o conteúdo</a>
+
+<div class="topbar" role="banner">
+  <div class="topbar-in">
+    <span class="brand">📓 Caderno de Jornada</span>
+    <div class="meter" aria-label="Quanto desta sessão você já percorreu">
+      <div class="meter-track"><div class="meter-fill" id="meterFill"></div><div class="meter-ticks"></div></div>
+      <span class="meter-label"><b id="meterPct">0%</b> da sessão fechada</span>
+    </div>
+    <button class="toggle" id="mineToggle" aria-pressed="false" type="button">★ Destacar só o que é meu</button>
+  </div>
+</div>
+
+<main id="conteudo">
+
+<!-- ================= CAPA ================= -->
+<section class="cover" aria-labelledby="t-capa">
+  <div class="kicker">Brainstorm · modo parceria · sessão completa</div>
+  <h1 id="t-capa">Caderno de Jornada</h1>
+  <p style="font-family:var(--serif);font-size:1.25rem;max-width:46ch;margin:0;position:relative;z-index:1;color:#eef1ff">
+    O nascimento de um app pessoal de estudos para concursos públicos — contado do jeito que ele deve funcionar: edital em árvore, blocos, caderno de erros e uma barra que só anda com progresso de verdade.
+  </p>
+  <div class="label">
+    <dl>
+      <dt>Objetivo</dt><dd>Organizar os estudos para concursos públicos e traçar/cumprir metas</dd>
+      <dt>Uso</dt><dd>Estritamente pessoal, não comercial</dd>
+      <dt>Data</dt><dd>21 de dezembro de 2026</dd>
+      <dt>Fio</dt><dd>“o app precisa me dar sensação de progresso real”</dd>
+    </dl>
+  </div>
+  <div class="cover-stats">
+    <div class="stat gold"><b>41</b><span>contribuições suas ★<br>16 ideias · 11 insights · 7 decisões · 7 direções</span></div>
+    <div class="stat"><b>79</b><span>ideias do coach</span></div>
+    <div class="stat"><b>8</b><span>técnicas em 2 lotes<br>+ convergência MoSCoW</span></div>
+    <div class="stat"><b>7</b><span>itens no MUST da v1</span></div>
+  </div>
+</section>
+
+<!-- ================= Restrições + legenda ================= -->
+<section class="page" aria-labelledby="t-cond">
+  <div class="kicker">Antes da primeira questão</div>
+  <h2 id="t-cond">Condições da prova</h2>
+  <p class="lede">O que estava colado na capa do caderno — as restrições e os contextos que moldaram cada ideia.</p>
+  <div class="postits">
+    <div class="postit"><small>restrição</small>Não tem Mac. A ideia inicial era um app para iPhone.</div>
+    <div class="postit"><small>restrição</small>Uso estritamente pessoal, não comercial.</div>
+    <div class="postit by-user"><small>direção sua</small>Aberto a o app rodar também (ou em vez disso) no computador, se for melhor.</div>
+    <div class="postit by-user"><small>direção sua</small>Vai cursar um preparatório (~3,5 h/dia); conciliar o curso com o material próprio.</div>
+    <div class="postit by-user"><small>direção sua</small>O curso termina tarde e logo depois vem o trabalho — precisa de descanso.</div>
+    <div class="postit by-user"><small>direção sua</small>Trabalha de casa, perto do computador: tudo pode ser feito no PC.</div>
+    <div class="postit by-user"><small>direção sua</small>Já assina o QConcursos, mas não está mantendo a frequência.</div>
+  </div>
+  <h3>Como ler este caderno</h3>
+  <div class="legend">
+    <div class="note mine"><span class="tag">✍ ideia sua</span>caneta azul + marca-texto</div>
+    <div class="note coach"><span class="tag">coach</span>anotação a lápis na margem</div>
+    <div class="note ins"><span class="tag">insight</span>o que a sessão percebeu</div>
+    <div class="note q"><span class="tag">questão aberta</span>dúvida levantada</div>
+  </div>
+  <p class="small muted">Use o botão <b>★ Destacar só o que é meu</b> no topo para apagar o lápis e ver só a sua letra.</p>
+</section>
+
+<!-- ================= SUMÁRIO = EDITAL ================= -->
+<section class="page" aria-labelledby="t-edital">
+  <div class="kicker">Sumário em forma de edital</div>
+  <h2 id="t-edital">O edital desta sessão</h2>
+  <p class="lede">Matéria → assunto. Cada quadradinho se marca sozinho quando você passa por ele — a mesma lógica de “tópico fechado” que o app vai usar.</p>
+  <ul class="tree" id="tree">
+    <li data-group="g1">
+      <div class="mat">Matéria 1 · Lote 1 — Entender quem estuda <span class="mini"><i></i></span></div>
+      <ul>
+        <li data-target="jtbd"><a href="#jtbd"><span class="box"></span>1.1 Job to Be Done</a></li>
+        <li data-target="sombras"><a href="#sombras"><span class="box"></span>1.2 Shadow Work Mining</a></li>
+        <li data-target="pior"><a href="#pior"><span class="box"></span>1.3 Worst Possible Idea</a></li>
+        <li data-target="backcasting"><a href="#backcasting"><span class="box"></span>1.4 Backcasting</a></li>
+      </ul>
+    </li>
+    <li data-group="g2">
+      <div class="mat">Matéria 2 · Lote 2 — Decidir a plataforma <span class="mini"><i></i></span></div>
+      <ul>
+        <li data-target="matriz"><a href="#matriz"><span class="box"></span>2.1 Solution Matrix</a></li>
+        <li data-target="zero"><a href="#zero"><span class="box"></span>2.2 The $0 Mandate</a></li>
+        <li data-target="joia"><a href="#joia"><span class="box"></span>2.3 Kill the Crown Jewel</a></li>
+        <li data-target="sessenta"><a href="#sessenta"><span class="box"></span>2.4 Ship in 60 Minutes</a></li>
+      </ul>
+    </li>
+    <li data-group="g3">
+      <div class="mat">Matéria 3 · Convergência <span class="mini"><i></i></span></div>
+      <ul>
+        <li data-target="moscow"><a href="#moscow"><span class="box"></span>3.1 MoSCoW validado + régua de revisão</a></li>
+        <li data-target="sintese"><a href="#sintese"><span class="box"></span>3.2 Síntese: progresso real</a></li>
+      </ul>
+    </li>
+  </ul>
+</section>
+
+<div class="divider"><span>Lote 1 · Entender quem estuda</span></div>
+
+<!-- ================= 1.1 JTBD ================= -->
+<section class="page" id="jtbd" aria-labelledby="t-jtbd" data-sec>
+  <div class="kicker">1.1 · Job to Be Done · folha de questões</div>
+  <h2 id="t-jtbd">Para que você “contrata” este app?</h2>
+  <p class="lede">Cada pergunta foi respondida por você — de caneta. O coach corrigiu na margem, a lápis, transformando a resposta em mecanismo.</p>
+
+  <div class="scales" role="img" aria-label="Dois trabalhos: quantidade e qualidade">
+    <div class="scale"><b>Quantidade</b><span class="hand">“estudei o bastante?”</span></div>
+    <div class="amp">+</div>
+    <div class="scale"><b>Qualidade</b><span class="hand">“estudei bem?”</span></div>
+  </div>
+  <div class="note ins"><span class="tag">insight</span>Há dois jobs distintos — o app precisa responder aos dois.</div>
+
+  <div class="pair">
+    <div><div class="qnum">QUESTÃO 1 · O QUE É FECHAR O APP BEM?</div>
+      <div class="note mine"><span class="tag">✍ ideia sua</span><p>Ao fechar o app, sentir dever cumprido — que estudei <u>e</u> que o estudo foi satisfatório (quantidade + qualidade).</p></div></div>
+    <div><div class="note coach"><span class="tag">coach</span>Ritual de “fechamento do dia”: o app só declara <b>missão cumprida</b> após um mini-check de qualidade (ex.: 3 perguntas rápidas sobre o que foi estudado), não só horas.</div></div>
+  </div>
+
+  <div class="pair">
+    <div><div class="qnum">QUESTÃO 2 · O QUE É ESTUDO SATISFATÓRIO?</div>
+      <div class="note mine"><span class="tag">✍ ideia sua</span><p>Conseguir resolver questões do conteúdo <b>sem consultar o material</b>.</p></div>
+      <div class="coin-row" aria-hidden="true">
+        <div class="coin gold">1 questão<br>sem consulta</div>
+        <div class="coin old">1 hora<br>no relógio</div>
+      </div>
+    </div>
+    <div>
+      <div class="note coach"><span class="tag">coach</span>Questões resolvidas sem consulta viram a <b>moeda principal</b> do app (não horas); cada sessão termina num bloco de questões.</div>
+      <div class="note coach"><span class="tag">coach</span>Registro com marcação de três níveis → taxa de acerto <b>“limpa”</b> por matéria e assunto.
+        <div class="marks" style="margin-top:.5rem"><span class="mark ok">acertei sem consulta</span><span class="mark mid">acertei consultando</span><span class="mark bad">errei</span></div></div>
+    </div>
+  </div>
+
+  <div class="pair">
+    <div><div class="qnum">QUESTÃO 3 · E NO DIA DE MUITOS ERROS?</div>
+      <div class="note mine"><span class="tag">✍ ideia sua</span><p>O app mostra os assuntos que errei.</p></div></div>
+    <div>
+      <div class="note coach"><span class="tag">coach</span>Caderno de erros automático: assuntos errados entram sozinhos no plano como revisão espaçada — <b>1, 7, 30 dias</b>.</div>
+      <div class="note coach"><span class="tag">coach</span>O plano se reescreve a partir dos erros — <i>o que você erra hoje decide o que estuda amanhã</i>.</div>
+    </div>
+  </div>
+
+  <div class="pair">
+    <div><div class="qnum">QUESTÃO 4 · COMO GARANTIR A REVISÃO?</div>
+      <div class="note mine"><span class="tag">✍ ideia sua</span><p>Agenda já marcada com tempo dedicado aos erros — compromisso pré-agendado em vez de boa intenção.</p></div></div>
+    <div>
+      <div class="note coach"><span class="tag">coach</span>“Pague a dívida primeiro”: toda sessão começa com um bloco fixo (ex.: 20 min) de revisão de erros antes de liberar matéria nova.</div>
+      <div class="note coach"><span class="tag">coach</span>Blocos de revisão exportados para o Calendário do iPhone/Google Agenda com notificação, como compromisso real.</div>
+    </div>
+  </div>
+
+  <div class="pair">
+    <div><div class="qnum">QUESTÃO 5 · ESTOU NO RITMO?</div>
+      <div class="note mine"><span class="tag">✍ ideia sua</span><p>Job mensal: saber se estou no ritmo certo para passar no concurso.</p></div></div>
+    <div>
+      <div class="note coach"><span class="tag">coach</span>“GPS da aprovação”: data da prova + edital + ritmo atual →
+        <div class="gps" aria-hidden="true">no ritmo atual você cobre o edital em X dias — prova em Y<div class="road"></div></div></div>
+      <div class="note coach"><span class="tag">coach</span>Comparar a taxa de acerto limpa por matéria com a nota de corte histórica do cargo/banca, ponderada pelo peso no edital.</div>
+    </div>
+  </div>
+
+  <div class="pair">
+    <div><div class="qnum">QUESTÃO 6 · E QUANDO ATRASAR?</div>
+      <div class="note mine"><span class="tag">✍ ideia sua</span><p>Quando atrasado, o app reorganiza o plano para recuperar o atraso.</p></div></div>
+    <div>
+      <div class="note coach"><span class="tag">coach</span>Cenários de recuperação para escolher: <b>(A)</b> +40 min/dia, <b>(B)</b> cortar assuntos de baixo peso e baixa incidência, <b>(C)</b> mais estudo no fim de semana — você escolhe, o app reescreve.</div>
+      <div class="note coach"><span class="tag">coach</span>Prioridade automática = <b>peso no edital × (1 − taxa de acerto)</b>: ataca primeiro o que mais vale e mais se erra.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 1.2 SOMBRAS ================= -->
+<section class="page" id="sombras" aria-labelledby="t-sombras" data-sec>
+  <div class="kicker">1.2 · Shadow Work Mining · o verso da folha</div>
+  <h2 id="t-sombras">O que acontece quando ninguém está olhando</h2>
+  <p class="lede">Você teve a coragem de nomear as próprias sombras. Cada uma, à esquerda, recebeu uma lanterna do coach.</p>
+
+  <div class="shadow-wrap">
+    <div class="shadow">
+      <div class="dark"><div class="num">SOMBRA 1</div><span class="tag">◆ insight seu</span><p>Falhar um dia torna mais fácil falhar nos seguintes — efeito bola de neve.</p></div>
+      <div class="lamp" aria-hidden="true">🔦</div>
+      <div>
+        <div class="note coach"><span class="tag">coach</span>Regra <b>“nunca falhar dois dias seguidos”</b>: após um dia perdido, o app propõe um <b>dia mínimo</b> (ex.: 15 min + 5 questões) só para quebrar a sequência — sem punir nem zerar tudo.
+          <div class="strip" aria-hidden="true"><span></span><span></span><span></span><span class="off"></span><span class="min"></span><span></span><span></span></div>
+          <div class="strip-cap">ilustração: o buraco vira um degrau baixo, não uma avalanche</div></div>
+        <div class="note coach"><span class="tag">coach</span>Sem streak que zera e humilha: constância tolerante (ex.: “dias estudados nos últimos 14”).</div>
+      </div>
+    </div>
+
+    <div class="shadow">
+      <div class="dark"><div class="num">SOMBRA 2</div><span class="tag">◆ insight seu</span><p>Assunto muito complexo e mal compreendido leva a procrastinar.</p></div>
+      <div class="lamp" aria-hidden="true">🔦</div>
+      <div><div class="note coach"><span class="tag">coach</span>Botão <b>“travei neste assunto”</b>: o app quebra o assunto em pedaços menores e sugere outra via de entrada (vídeo, resumo, questões fáceis primeiro).</div></div>
+    </div>
+
+    <div class="shadow">
+      <div class="dark"><div class="num">SOMBRA 3</div><span class="tag">◆ insight seu</span><p>Fuga ao travar: pega o celular ou vê um filme.</p></div>
+      <div class="lamp" aria-hidden="true">🔦</div>
+      <div>
+        <div class="irony"><b>Ironia:</b> o app mora no mesmo aparelho que é a principal rota de fuga.</div>
+        <div class="note coach"><span class="tag">coach</span>Iniciar o cronômetro ativa um Modo Foco “Estudo” no iPhone (Atalhos/Focus), silenciando distrações.</div>
+        <div class="note coach"><span class="tag">coach</span>Pausa com coleira: ao sair no meio da sessão, uma pausa de 5 min cronometrada que chama de volta.</div>
+        <div class="note coach"><span class="tag">coach</span>Pergunta honesta ao pausar: <b>“travou ou cansou?”</b> — travou leva ao botão de destravar; cansou leva a pausa curta.</div>
+        <div class="note mine"><span class="tag">➜ direção sua</span><p>Aberto a o app rodar também (ou em vez disso) no computador, se for melhor.</p></div>
+        <div class="note coach"><span class="tag">coach</span>Web app instalável (PWA) no iPhone e no computador, com dados sincronizados — contorna a falta de Mac.</div>
+        <div class="note coach"><span class="tag">coach</span>Estudo no computador, controle no celular: o celular vira “controle remoto” e painel.</div>
+      </div>
+    </div>
+
+    <div class="shadow">
+      <div class="dark"><div class="num">SOMBRA 4</div><span class="tag">◆ insight seu</span><p>Depois de fugir, a culpa costuma me trazer de volta aos estudos.</p></div>
+      <div class="lamp" aria-hidden="true">🔦</div>
+      <div><div class="note coach"><span class="tag">coach</span>Volta sem atrito: o app não acrescenta culpa — um toque retoma exatamente de onde parou, com mensagem acolhedora.</div></div>
+    </div>
+
+    <div class="shadow">
+      <div class="dark"><div class="num">SOMBRA 5</div><span class="tag">◆ insight seu</span><p>Autoengano mais provável: contar leitura passiva como estudo e acerto no chute como acerto.</p></div>
+      <div class="lamp" aria-hidden="true">🔦</div>
+      <div>
+        <div class="note coach"><span class="tag">coach</span>Grau de confiança antes do gabarito — <b>certeza / dúvida / chute</b>. Acerto no chute conta como erro e vai para o caderno de erros.</div>
+        <div class="note coach"><span class="tag">coach</span>Cronômetro por tipo de atividade (leitura, resumo, questões, revisão); relatório separa tempo <b>ativo</b> de <b>passivo</b>.</div>
+        <div class="note coach"><span class="tag">coach</span>Leitura só vira estudo “válido” se fechada com questões ou um resumo de 3 linhas de memória.</div>
+      </div>
+    </div>
+
+    <div class="shadow">
+      <div class="dark"><div class="num">SOMBRA 6</div><span class="tag">◆ insight seu</span><p>Verdade incômoda temida: estar estudando menos do que penso.</p></div>
+      <div class="lamp" aria-hidden="true">🔦</div>
+      <div>
+        <div class="note coach"><span class="tag">coach</span>Relatório “percepção vs. realidade”: no fim do dia você chuta quantas horas estudou antes de ver o número real.</div>
+        <div class="note mine"><span class="tag">➜ direção sua</span><p>Vou cursar um preparatório (~3,5 h/dia); o app deve conciliar o curso com o material próprio.</p></div>
+        <div class="note coach"><span class="tag">coach</span>Aulas do curso como blocos fixos da agenda (tempo passivo); estudo próprio encaixado em volta.</div>
+        <div class="note coach"><span class="tag">coach</span>Cada aula gera tarefas: questões e revisão do assunto nas 24 h seguintes.</div>
+        <div class="note coach"><span class="tag">coach</span>Mapa de cobertura: cronograma do curso × edital, mostrando as lacunas para o material próprio.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 1.3 PIOR IDEIA ================= -->
+<section class="page" id="pior" aria-labelledby="t-pior" data-sec>
+  <div class="kicker">1.3 · Worst Possible Idea · caneta vermelha</div>
+  <h2 id="t-pior">Quatro péssimas ideias — todas suas — e o avesso delas</h2>
+  <p class="lede">Você riscou o app dos pesadelos. Cada risco vermelho, virado do avesso, virou um requisito.</p>
+  <div class="note mine ctx"><span class="tag">➜ direção sua</span>O curso termina tarde e logo depois vem o trabalho; precisa de descanso.</div>
+
+  <div class="worst">
+    <div class="bad-card"><span class="stamp">✗ PIOR IDEIA</span><span class="who">★ sua</span><p>App mandar estudar mais 6 h depois do curso.</p></div>
+    <div class="flip" aria-label="inversão">↻<small>INVERSÃO</small></div>
+    <div class="good-card"><span class="tag">✔ ao contrário</span><p>O plano respeita a energia e o descanso.</p></div>
+  </div>
+  <div class="coach-list">
+    <div class="note coach"><span class="tag">coach</span>Orçamento de tempo real: trabalho, curso e sono cadastrados; estudo só nas janelas que sobram.</div>
+    <div class="note coach"><span class="tag">coach</span>Descanso como bloco protegido: depois do curso, o app manda dormir.</div>
+    <div class="note coach"><span class="tag">coach</span>Micro-blocos nas brechas (manhã, almoço, transporte); blocos maiores no fim de semana.</div>
+    <div class="note coach"><span class="tag">coach</span>Meta semanal flexível: o dia difícil é compensado ao longo da semana.</div>
+  </div>
+
+  <div class="worst">
+    <div class="bad-card"><span class="stamp">✗ PIOR IDEIA</span><span class="who">★ sua</span><p>Relatório cheio de gráficos confusos e números sem explicação.</p></div>
+    <div class="flip" aria-label="inversão">↻<small>INVERSÃO</small></div>
+    <div class="good-card"><span class="tag">✔ ao contrário</span><p>Relatório claro e explicado.</p></div>
+  </div>
+  <div class="coach-list">
+    <div class="note coach"><span class="tag">coach</span>Começa com um veredito em uma frase: “Semana boa: no ritmo em 4 de 6 matérias; Constitucional ficou para trás”.</div>
+    <div class="note coach"><span class="tag">coach</span>Só 3 perguntas: quanto estudei (ativo vs passivo), quão bem (acerto limpo), estou no ritmo (GPS).</div>
+    <div class="note coach"><span class="tag">coach</span>Todo número com comparação e significado: “68% — subiu 9 pts; corte é 70%”. Gráficos só se tocar.</div>
+    <div class="note coach"><span class="tag">coach</span>Uma ação no fim: “na próxima semana, priorize X”.</div>
+  </div>
+
+  <div class="worst">
+    <div class="bad-card"><span class="stamp">✗ PIOR IDEIA</span><span class="who">★ sua</span><p>Plano fixo que não muda com atrasos e não distribui matérias por peso e dificuldade.</p></div>
+    <div class="flip" aria-label="inversão">↻<small>INVERSÃO</small></div>
+    <div class="good-card"><span class="tag">✔ ao contrário</span><p>Plano adaptativo, ponderado por peso e dificuldade.</p></div>
+  </div>
+  <div class="coach-list">
+    <div class="note coach"><span class="tag">coach</span>Ciclo de estudos em vez de grade: atraso não “quebra” o plano, só desloca.</div>
+    <div class="note coach"><span class="tag">coach</span>Tempo da matéria ∝ peso × dificuldade pessoal × (1 − acerto limpo), recalibrado pelos acertos.</div>
+    <div class="note coach"><span class="tag">coach</span>Intercalar matéria difícil com fácil na mesma sessão para evitar travar e fugir.</div>
+    <div class="note coach"><span class="tag">coach</span>O plano mostra o porquê: “Estatística hoje: peso alto, seu acerto 45%”.</div>
+  </div>
+
+  <div class="worst">
+    <div class="bad-card"><span class="stamp">✗ PIOR IDEIA</span><span class="who">★ sua</span><p>Cronômetro que esquece de parar, infla as horas e não avisa quando parou.</p></div>
+    <div class="flip" aria-label="inversão">↻<small>INVERSÃO</small></div>
+    <div class="good-card"><span class="tag">✔ ao contrário</span><p>Cronômetro confiável que avisa.</p></div>
+  </div>
+  <div class="coach-list">
+    <div class="note coach"><span class="tag">coach</span>Blocos com fim definido (ex.: 50/10): termina sozinho, nunca roda para sempre.</div>
+    <div class="note coach"><span class="tag">coach</span>Check de presença: sem resposta a “ainda está estudando?”, corta o tempo de volta ao último sinal.</div>
+    <div class="note coach"><span class="tag">coach</span>Sempre visível (tela de bloqueio/widget), com som ou vibração ao parar ou pausar.</div>
+    <div class="note coach"><span class="tag">coach</span>Correção honesta: editar uma sessão é permitido, mas fica marcado como “ajustado”.</div>
+  </div>
+  <div class="note q" style="margin-top:1rem"><span class="tag">questão aberta</span>Web app (PWA) não tem Live Activity/widget na tela de bloqueio do iPhone — pesar na decisão de plataforma. <i>(Ela será respondida no Lote 2.)</i></div>
+</section>
+
+<!-- ================= 1.4 BACKCASTING ================= -->
+<section class="page" id="backcasting" aria-labelledby="t-back" data-sec>
+  <div class="kicker">1.4 · Backcasting · a estrada lida de trás para frente</div>
+  <h2 id="t-back">Do dia da aprovação até o primeiro passo</h2>
+  <p class="lede">Você se imaginou aprovado e olhou para trás. A estrada abaixo começa no fim.</p>
+
+  <div class="road">
+    <div class="stop" data-icon="🏆">
+      <div class="when">Chegada · o dia da aprovação</div>
+      <h4>O que você vai lembrar</h4>
+      <div class="note mine"><span class="tag">✍ ideia sua</span><p>Um gráfico da evolução das horas e dos acertos ao longo da jornada.</p></div>
+      <div class="note coach"><span class="tag">coach</span>Linha do tempo da jornada: horas e acerto limpo com marcos anotados (início do curso, 1º simulado acima do corte, assunto destravado).</div>
+      <div class="note coach"><span class="tag">coach</span>Marcos registrados automaticamente (“primeira vez acima de 70% em Constitucional”) — motivação também no meio do caminho.</div>
+    </div>
+
+    <div class="stop" data-icon="⛰️">
+      <div class="when">No meio · o momento crítico</div>
+      <h4>Quase desistir</h4>
+      <div class="note mine"><span class="tag">◆ insight seu</span><p>O momento de quase desistência: a sensação de não estar sendo produtivo.</p></div>
+      <div class="note mine"><span class="tag">✍ ideia sua</span><p>Nesse momento o app ajuda a traçar metas e a quebrar as partes complexas em partes menores.</p></div>
+      <div class="note coach"><span class="tag">coach</span>Edital em árvore: matéria → assunto → tópico, cada tópico com checkbox e barra — o “grande” vira lista de pequenos.</div>
+      <div class="note coach"><span class="tag">coach</span>Metas em escada, todas concluíveis:</div>
+      <div class="stairs" aria-label="Escada de metas: prova, mês, semana, dia">
+        <div>Meta da prova</div><div>Meta mensal</div><div>Meta semanal</div><div>3 micro-metas do dia</div>
+      </div>
+      <div class="note coach"><span class="tag">coach</span>Espelho de progresso para o dia de desânimo:</div>
+      <div class="mirror"><span class="hand">“há 30 dias você acertava 52% em Português, hoje 67%; já fechou 41 tópicos”</span></div>
+    </div>
+
+    <div class="stop" data-icon="👣">
+      <div class="when">Partida · o primeiro passo decisivo</div>
+      <h4>Cadastrar o terreno</h4>
+      <div class="note mine"><span class="tag">✍ ideia sua</span><p>Primeiro passo: cadastrar o edital, a data da prova e os horários.</p></div>
+      <div class="note coach"><span class="tag">coach</span>Onboarding em 3 passos — e no fim o app já entrega o 1º ciclo:</div>
+      <div class="onboard" aria-label="edital, data da prova, semana-tipo, primeiro ciclo">
+        <span>① edital</span><i>→</i><span>② data da prova</span><i>→</i><span>③ semana-tipo (trabalho, curso, sono)</span><i>→</i><span class="gift">🎁 1º ciclo de estudos</span>
+      </div>
+      <div class="coach-list">
+        <div class="note coach"><span class="tag">coach</span>Colar o texto do edital e converter em árvore (com revisão manual).</div>
+        <div class="note coach"><span class="tag">coach</span>Sem edital publicado: usar o anterior do mesmo cargo e trocar quando sair o novo.</div>
+        <div class="note coach"><span class="tag">coach</span>Importar o cronograma do curso para a agenda e o mapa de cobertura.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"><span>Lote 2 · Decidir a plataforma</span></div>
+<p class="small muted" style="text-align:center;margin-top:-.4rem">Lote 1 concluído — e você escolheu mais um lote, focado na decisão de plataforma.</p>
+
+<!-- ================= 2.1 MATRIZ ================= -->
+<section class="page" id="matriz" aria-labelledby="t-matriz" data-sec>
+  <div class="kicker">2.1 · Solution Matrix · cartão-resposta</div>
+  <h2 id="t-matriz">Onde o app deve morar?</h2>
+  <p class="lede">Quatro alternativas, um gabarito. A bolinha preenchida foi marcada por você.</p>
+
+  <div class="sheet" role="group" aria-label="Cartão-resposta das rotas A a D">
+    <div class="sheet-head"><span>Questão única · plataforma</span><span>Preencha apenas uma alternativa</span></div>
+    <div class="route">
+      <div class="bubble" aria-hidden="true">A</div>
+      <div><h4>Web app instalável (PWA)</h4><p>iPhone + computador.</p>
+        <div class="pros"><span>sem Mac</span><span>sem loja</span><span class="neg">sem widget / Live Activity na tela de bloqueio</span></div></div>
+    </div>
+    <div class="route">
+      <div class="bubble" aria-hidden="true">B</div>
+      <div><h4>Nativo multiplataforma (React Native/Expo ou Flutter) compilado na nuvem</h4>
+        <div class="pros"><span>sem Mac</span><span class="neg">instalar no próprio iPhone exige conta Apple Developer paga (ou TestFlight)</span></div></div>
+    </div>
+    <div class="route">
+      <div class="bubble" aria-hidden="true">C</div>
+      <div><h4>Híbrido</h4><p>Núcleo web (PC + celular) e, depois, casca nativa só para cronômetro/widget/notificações.</p></div>
+    </div>
+    <div class="route chosen">
+      <div class="bubble" aria-label="Alternativa D marcada">D</div>
+      <div><h4>Computador como principal, celular como controle remoto via web</h4>
+        <span class="chosen-flag">★ marcada por você — direção sua</span></div>
+    </div>
+  </div>
+  <p class="small muted">Todas as rotas acima foram propostas pelo coach; a escolha foi sua.</p>
+
+  <h3>Por que D encaixa</h3>
+  <div class="coach-list">
+    <div class="note coach"><span class="tag">coach</span>Casa com “estudar no PC, celular só controle remoto” e reduz a fuga pelo celular.</div>
+    <div class="note coach"><span class="tag">coach</span>Desktop como app web local/servidor próprio (roda no Linux, sem loja); celular acessa a mesma base pelo navegador.</div>
+  </div>
+  <div class="note q"><span class="tag">questão aberta</span>E os micro-blocos longe do PC (almoço, transporte)? O celular precisa fazer mais que controle remoto?</div>
+  <div class="note mine"><span class="tag">➜ direção sua · a resposta</span><p>Trabalho de casa e fico perto do computador — tudo pode ser feito no computador.</p></div>
+  <div class="note ins"><span class="tag">insight</span>Sem brechas longe do PC, o celular vira opcional (no máximo notificações): a restrição “sem Mac” praticamente deixa de existir.</div>
+  <div class="coach-list">
+    <div class="note coach"><span class="tag">coach</span>Cronômetro na barra/bandeja do sistema, com atalho global de teclado.</div>
+    <div class="note coach"><span class="tag">coach</span>Inatividade de teclado/mouse pausa o cronômetro sozinho — check de presença objetivo.</div>
+    <div class="note coach"><span class="tag">coach</span>Bloquear sites/apps de distração no PC durante a sessão — a fuga pro filme também acontece ali.</div>
+    <div class="note coach"><span class="tag">coach</span>Abrir PDFs e links das aulas pelo app, registrando tempo por material e matéria.</div>
+  </div>
+
+  <h3>Seus quatro inegociáveis <span class="small" style="font-family:var(--mono);color:var(--ink);background:var(--hl);padding:.1rem .4rem">✔ decisão sua</span></h3>
+  <div class="stamps">
+    <span class="rstamp">Cronômetro confiável</span>
+    <span class="rstamp">Plano adaptativo pelo edital</span>
+    <span class="rstamp">Registro de questões</span>
+    <span class="rstamp">Relatórios</span>
+  </div>
+  <div class="note ins"><span class="tag">insight</span>Os 4 inegociáveis funcionam igual ou melhor no computador (rota D); nenhum exige iPhone nativo — só B/C precisariam de conta Apple paga.</div>
+</section>
+
+<!-- ================= 2.2 $0 ================= -->
+<section class="page" id="zero" aria-labelledby="t-zero" data-sec>
+  <div class="kicker">2.2 · The $0 Mandate · cupom de R$ 0,00</div>
+  <h2 id="t-zero">E se não pudesse gastar nada?</h2>
+  <p class="lede">A pergunta revelou que o gargalo nunca foi ferramenta.</p>
+
+  <div class="zero-grid">
+    <div class="receipt" aria-label="Cupom: o que já existe de graça">
+      <h4>CUPOM NÃO FISCAL</h4>
+      <div class="c">ESTUDOS · SEM GASTAR NADA</div>
+      <hr>
+      <div class="row mine-row"><span>QConcursos (já assinado) ★</span><span>0,00</span></div>
+      <div class="row"><span>Curso preparatório</span><span>0,00</span></div>
+      <div class="row"><span>Planilha: edital + ciclo</span><span>0,00</span></div>
+      <div class="row mine-row"><span>Regra: Português, RL, Redação ★</span><span>0,00</span></div>
+      <hr>
+      <div class="row"><span>Banco de questões próprio</span><span>NÃO</span></div>
+      <div class="row"><span>Raspar dados</span><span>NÃO</span></div>
+      <hr>
+      <div class="row total"><span>TOTAL</span><span>R$ 0,00</span></div>
+      <hr>
+      <div class="c">o app orquestra · a plataforma executa</div>
+    </div>
+
+    <div>
+      <div class="note mine"><span class="tag">➜ direção sua</span><p>Já assino o QConcursos, mas não estou mantendo a frequência.</p></div>
+      <div class="note ins"><span class="tag">insight</span>O gargalo não é ferramenta — é frequência. O app deve ser o <b>maestro da rotina</b>, não mais um banco de questões.</div>
+      <div class="note mine"><span class="tag">◆ insight seu</span><p>Causa da baixa frequência: não tenho plano de estudos; faço questões de forma aleatória.</p></div>
+      <div class="loop" role="img" aria-label="Ciclo vicioso: sem plano, questões aleatórias, sem sensação de progresso, frequência cai, e volta ao início. O botão Próximo bloco quebra o ciclo.">
+        <svg viewBox="0 0 520 520" aria-hidden="true">
+          <defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#a5231b"/></marker></defs>
+          <circle cx="260" cy="260" r="170" fill="none" stroke="#a5231b" stroke-width="3" stroke-dasharray="10 8"/>
+          <path d="M330 105 A170 170 0 0 1 415 190" fill="none" stroke="#a5231b" stroke-width="3" marker-end="url(#ah)"/>
+          <path d="M415 330 A170 170 0 0 1 330 415" fill="none" stroke="#a5231b" stroke-width="3" marker-end="url(#ah)"/>
+          <path d="M190 415 A170 170 0 0 1 105 330" fill="none" stroke="#a5231b" stroke-width="3" marker-end="url(#ah)"/>
+          <path d="M105 190 A170 170 0 0 1 190 105" fill="none" stroke="#a5231b" stroke-width="3" marker-end="url(#ah)"/>
+          <g><rect x="185" y="62" width="150" height="44" rx="8" fill="#fff" stroke="#3a3f4b" stroke-width="2"/><text x="260" y="90" text-anchor="middle">sem plano</text></g>
+          <g><rect x="360" y="238" width="150" height="44" rx="8" fill="#fff" stroke="#3a3f4b" stroke-width="2"/><text x="435" y="266" text-anchor="middle">questões aleatórias</text></g>
+          <g><rect x="175" y="414" width="170" height="44" rx="8" fill="#fff" stroke="#3a3f4b" stroke-width="2"/><text x="260" y="441" text-anchor="middle">sem sensação de progresso</text></g>
+          <g><rect x="10" y="238" width="150" height="44" rx="8" fill="#fff" stroke="#3a3f4b" stroke-width="2"/><text x="85" y="266" text-anchor="middle">frequência cai</text></g>
+          <g><circle cx="260" cy="260" r="78" fill="#fff1a8" stroke="#1b2f6e" stroke-width="3"/>
+            <text x="260" y="246" text-anchor="middle" style="font-size:15px;fill:#1b2f6e;font-weight:800">Próximo bloco</text>
+            <rect x="215" y="258" width="90" height="30" rx="15" fill="#1b2f6e"/>
+            <text x="260" y="278" text-anchor="middle" style="fill:#fff;font-size:13px;font-weight:700">Começar ▶</text>
+            <text x="260" y="308" text-anchor="middle" style="font-size:12px;fill:#1b2f6e">zero decisão</text></g>
+          <path d="M260 182 L260 120" stroke="#1b2f6e" stroke-width="3"/>
+          <text x="272" y="160" style="font-size:22px;fill:#1b2f6e;font-weight:800">✂</text>
+        </svg>
+      </div>
+      <div class="note ins"><span class="tag">insight</span>Sem plano → questões aleatórias → sem sensação de progresso → frequência cai. O valor central do app é eliminar a decisão <b>“o que estudo agora?”</b></div>
+    </div>
+  </div>
+
+  <div class="coach-list" style="margin-top:1rem">
+    <div class="note coach"><span class="tag">coach</span>Tela inicial com uma única coisa: “Próximo bloco” (matéria, assunto, atividade, duração) e um botão Começar.</div>
+    <div class="note coach"><span class="tag">coach</span>Não reconstruir banco de questões: o app só registra o resultado do bloco em ~10 s (ex.: 20 questões, 14 certas, 3 chutes).</div>
+    <div class="note coach"><span class="tag">coach</span>O plano do dia aponta: “abrir QConcursos: filtro Atos Administrativos, 20 questões”.</div>
+    <div class="note coach"><span class="tag">coach</span>Plano traduzido em filtros/cadernos do QConcursos por assunto, na ordem do ciclo.</div>
+    <div class="note coach"><span class="tag">coach</span>Nada de raspar dados (termos de uso): registro manual rápido ou exportação oficial.</div>
+    <div class="note coach"><span class="tag">coach</span>Versão $0 imediata: planilha com o edital em árvore + ciclo, usada já nesta semana.</div>
+  </div>
+  <div class="note mine" style="margin-top:1rem"><span class="tag">✍ ideia sua</span><p>Regra simples sem app: estudar as matérias básicas — Português, Raciocínio Lógico e Redação.</p></div>
+  <div class="coach-list">
+    <div class="note coach"><span class="tag">coach</span>Plano em duas faixas: “base” (Português, RL) em doses diárias + “específicas” girando no ciclo.</div>
+    <div class="note coach"><span class="tag">coach</span>Redação como atividade própria: 1 por semana, tempo de prova, nota por critérios e evolução.</div>
+    <div class="note coach"><span class="tag">coach</span>Banco de temas de redação prováveis da banca, sorteado semanalmente.</div>
+  </div>
+</section>
+
+<!-- ================= 2.3 JOIA ================= -->
+<section class="page" id="joia" aria-labelledby="t-joia" data-sec>
+  <div class="kicker">2.3 · Kill the Crown Jewel · matar a joia da coroa</div>
+  <h2 id="t-joia">E se o cronômetro morresse?</h2>
+  <p class="lede">O recurso mais “óbvio” de um app de estudos foi para a forca — e a verdadeira joia apareceu.</p>
+  <div class="note mine"><span class="tag">✍ ideia sua</span><p>Sem cronômetro: lançar manualmente as horas estudadas junto com as questões resolvidas.</p></div>
+
+  <div class="versus">
+    <div class="watch" aria-label="Horas estudadas, riscado"><div class="small">antes</div><div class="big">3h12</div><div class="small">estudadas</div></div>
+    <div class="vs">vs</div>
+    <div class="deliver">
+      <span class="tag" style="background:var(--ink);color:#fff">◆ insight seu</span>
+      <div class="row" style="margin-top:.6rem">
+        <div class="k">4<small>blocos concluídos</small></div>
+        <div class="k">2<small>tópicos fechados</small></div>
+        <div class="k">71%<small>de acerto</small></div>
+      </div>
+      <p class="hand" style="color:var(--ink);margin:.7rem 0 0;font-size:1.08rem">“Prefiro ver isso — porque mostra progresso real.”</p>
+    </div>
+  </div>
+
+  <div class="coach-list">
+    <div class="note coach"><span class="tag">coach</span>Registro único de fim de bloco: assunto + tempo aproximado + questões (feitas/certas/chutes) em 10 s.</div>
+    <div class="note coach"><span class="tag">coach</span>Progresso por entrega: “bloco concluído” = assunto + N questões; ritmo = blocos/semana vs blocos necessários até a prova.</div>
+    <div class="note coach"><span class="tag">coach</span>Cronômetro vira apoio; a verdade vem dos tópicos fechados e do acerto limpo.</div>
+    <div class="note coach"><span class="tag">coach</span>Painel do dia centrado em entregas; horas em segundo plano.</div>
+  </div>
+  <div class="mother">
+    <span class="tag" style="background:#e6ebf3;color:#26395f">coach</span><b style="color:var(--ink)">A métrica-mãe, visível em todas as telas</b>
+    <div class="bar" role="img" aria-label="Exemplo: 38% do edital fechado"><i></i></div>
+    <div class="small" style="font-family:var(--mono);margin-top:.3rem;color:var(--ink)">38% do edital fechado <span class="muted">(exemplo da sessão)</span></div>
+  </div>
+</section>
+
+<!-- ================= 2.4 60 MIN ================= -->
+<section class="page" id="sessenta" aria-labelledby="t-60" data-sec>
+  <div class="kicker">2.4 · Ship in 60 Minutes · o protótipo de papel</div>
+  <h2 id="t-60">Se tivesse que funcionar em uma hora</h2>
+  <div class="note mine"><span class="tag">✍ ideia sua</span><p>Em 60 min: o site do QConcursos + um caderno de papel para escrever.</p></div>
+  <div class="note coach"><span class="tag">coach</span>Caderno estruturado — e usado como protótipo real por 2 semanas: o que funcionar vira requisito, o que irritar vira o que o app automatiza.</div>
+
+  <div class="notebook" aria-label="Esboço do caderno de papel estruturado">
+    <div class="nb-page">
+      <h5>1ª página · edital em árvore</h5>
+      <ul>
+        <li class="x">Matéria
+          <ul><li class="x">Assunto
+            <ul><li class="x">tópico</li><li>tópico</li></ul></li>
+            <li>Assunto</li></ul></li>
+        <li>Matéria</li>
+      </ul>
+      <h5 style="margin-top:.8rem">Página semanal</h5>
+      <div>totais da semana ……………</div>
+    </div>
+    <div class="nb-page">
+      <h5>Página diária · uma linha por bloco</h5>
+      <table class="nb-table">
+        <thead><tr><th>matéria</th><th>assunto</th><th>feitas/certas/chutes</th><th>✔</th></tr></thead>
+        <tbody>
+          <tr><td>……</td><td>assunto X</td><td>20 / 14 / 3</td><td>✔</td></tr>
+          <tr><td>……</td><td>……</td><td>… / … / …</td><td></td></tr>
+          <tr><td>……</td><td>……</td><td>… / … / …</td><td></td></tr>
+          <tr><td>……</td><td>……</td><td>… / … / …</td><td></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="pains">
+    <div class="note mine"><span class="tag">◆ insight seu</span><p>Com o caderno, eu falharia primeiro em: <b>esquecer de anotar</b> e <b>ter que somar tudo na mão</b>.</p></div>
+    <div class="note ins"><span class="tag">insight</span>As duas dores definem o núcleo do app: <b>captura sem atrito</b> + <b>soma/relatório automáticos</b>.</div>
+    <div class="note coach"><span class="tag">coach</span>Lembrete no fim de cada bloco previsto: “bloco de RL terminou — registrar?”.</div>
+  </div>
+  <div class="note mine" style="margin-top:1rem"><span class="tag">✔ decisão sua</span><p>Hora de convergir e definir a primeira versão.</p></div>
+</section>
+
+<div class="divider"><span>Convergência</span></div>
+
+<!-- ================= MoSCoW ================= -->
+<section class="page" id="moscow" aria-labelledby="t-moscow" data-sec>
+  <div class="kicker">3.1 · MoSCoW · o boletim da v1 — validado por você</div>
+  <h2 id="t-moscow">O que entra na primeira versão</h2>
+  <p class="lede">O coach propôs; a sessão pausou por tamanho da conversa e foi retomada numa nova janela justamente na validação. Você mexeu em duas peças — e elas mudaram o centro de gravidade do app.</p>
+
+  <div class="board">
+    <div class="col must">
+      <header><b>MUST</b><span>v1 · no computador</span></header>
+      <ul>
+        <li>Onboarding: edital em árvore, data da prova, horários</li>
+        <li>Ciclo em 2 faixas (base Português/RL + específicas), ponderado</li>
+        <li>Tela “Próximo bloco” + Começar</li>
+        <li>Cronômetro de apoio</li>
+        <li>Registro de fim de bloco em 10 s <span class="chg">feitas/certas/chutes · chute = erro · lembrete · questões no QConcursos</span></li>
+        <li class="moved">Caderno de erros com revisão espaçada<span class="why">⬆ SUBIU de SHOULD · decisão sua ★</span></li>
+        <li>Painel de entregas <span class="chg">tópicos fechados, % do edital, acerto limpo</span></li>
+        <li class="ghost">aqui estava o relatório semanal</li>
+      </ul>
+    </div>
+    <div class="col should">
+      <header><b>SHOULD</b><span>v1.1</span></header>
+      <ul>
+        <li class="moved">Relatório semanal (veredito + 3 perguntas + 1 ação)<span class="why">⬇ DESCEU de MUST · decisão sua ★</span></li>
+        <li class="ghost">aqui estava o caderno de erros</li>
+        <li>GPS da aprovação</li>
+        <li>Cenários de recuperação de atraso</li>
+        <li>Dia mínimo + constância tolerante</li>
+        <li>Aulas do curso como blocos fixos gerando revisões</li>
+      </ul>
+    </div>
+    <div class="col could">
+      <header><b>COULD</b><span>se der</span></header>
+      <ul>
+        <li>Redação semanal com nota</li>
+        <li>Linha do tempo com marcos / espelho de progresso</li>
+        <li>Bloqueio de distrações</li>
+        <li>Percepção vs realidade</li>
+        <li>Botão “travei”</li>
+        <li>Mapa de cobertura curso × edital</li>
+        <li>Importação automática do edital</li>
+      </ul>
+    </div>
+    <div class="col wont">
+      <header><b>WON'T</b><span>agora não</span></header>
+      <ul>
+        <li>App nativo iPhone / conta Apple</li>
+        <li>Banco de questões próprio ou raspar QConcursos</li>
+        <li>Nota de corte histórica</li>
+        <li>PDFs dentro do app</li>
+      </ul>
+    </div>
+  </div>
+  <p class="small muted" style="margin-top:.6rem">Quadro validado por você. Os itens partiram da proposta do coach; em amarelo, as duas mudanças que você fez na validação; o tracejado marca onde cada um estava. Na versão final, o cronômetro ficou “de apoio” e o progresso virou “painel de entregas”.</p>
+
+  <!-- régua de revisão -->
+  <div class="review" aria-labelledby="t-regua">
+    <span class="tag" style="background:var(--ink);color:#fff">✔ decisões suas</span>
+    <h3 id="t-regua" style="margin-top:.6rem">A régua da revisão espaçada: 70% e três degraus</h3>
+    <p style="margin:.2rem 0 .3rem">Cada revisão tem dois tempos:</p>
+    <div class="how"><span>① refazer as questões erradas <small class="muted">(filtro de erros no QConcursos)</small></span><i>→</i><span>② questões <b>novas</b> do mesmo assunto</span></div>
+
+    <div class="steps" id="steps">
+      <div class="step" data-i="0"><b>1</b><span>dia</span></div>
+      <div class="gate"><em>→</em>≥ 70%</div>
+      <div class="step" data-i="1"><b>7</b><span>dias</span></div>
+      <div class="gate"><em>→</em>≥ 70%</div>
+      <div class="step" data-i="2"><b>30</b><span>dias</span></div>
+      <div class="gate"><em>→</em>≥ 70%</div>
+      <div class="step grad" data-i="3"><b>🎓 sai do caderno</b><span>assunto dominado</span></div>
+    </div>
+    <div class="back">↺ abaixo de 70% em qualquer degrau: volta para 1 dia</div>
+    <div class="rules">
+      <span>decide: acerto limpo nas questões NOVAS</span>
+      <span>chute = erro</span>
+      <span>acerto nas refeitas não decide</span>
+    </div>
+
+    <div class="sim" aria-label="Simulador da régua">
+      <strong style="color:var(--ink)">Simule um assunto:</strong>
+      <button class="pass" type="button" id="simPass">Revisão com ≥ 70% ✔</button>
+      <button class="fail" type="button" id="simFail">Revisão com &lt; 70% ✗</button>
+      <button class="reset" type="button" id="simReset">Recomeçar</button>
+      <output id="simOut" aria-live="polite">O assunto errado entrou no caderno: próxima revisão em 1 dia.</output>
+    </div>
+  </div>
+</section>
+
+<!-- ================= SÍNTESE ================= -->
+<section class="page climax" id="sintese" aria-labelledby="t-sint" data-sec>
+  <div class="kicker">3.2 · Síntese · a última página do caderno</div>
+  <h2 id="t-sint" class="sr-only">Síntese</h2>
+  <p class="quote">“o app precisa me dar <mark>sensação de progresso <strong>REAL</strong></mark>”</p>
+  <span class="quote-by">◆ seu fio condutor — tudo nesta sessão se pendura nele</span>
+
+  <div class="final-bar" id="finalBar" role="img" aria-label="Edital desta sessão: 100% fechado"><i></i><b>EDITAL DESTA SESSÃO: 100% FECHADO</b></div>
+
+  <h3>Progresso real =</h3>
+  <div class="pillars">
+    <div class="pillar"><b>honesto</b><p>chute = erro, tempo ativo vs passivo e acerto nas questões <i>novas</i> garantem que o progresso não é ilusão — o antídoto ao autoengano.</p></div>
+    <div class="pillar"><b>visível</b><p>% do edital fechado e tópicos dominados, em todas as telas.</p></div>
+    <div class="pillar"><b>sem decisão</b><p>a tela “Próximo bloco” elimina o “o que estudo agora?”.</p></div>
+  </div>
+  <p class="small muted">— leitura do coach sobre o seu fio condutor</p>
+
+  <div class="threads">
+    <div class="thread"><span class="tag">coach · insight</span>
+      <h4>Um elo comum entre três sombras</h4>
+      <div class="three"><span>questões aleatórias</span><span>quase desistência</span><span>bola de neve de dias perdidos</span></div>
+      <p>Todas nascem da falta de progresso percebido. A <b>% do edital fechado + tópicos dominados</b> ataca as três de uma vez.</p></div>
+    <div class="thread"><span class="tag">coach · insight</span>
+      <h4>O erro vira matéria-prima</h4>
+      <p>Com a regra de 70%, cada assunto que sai do caderno após 30 dias é uma <b>vitória mensurável</b> — o erro vira “dever cumprido”, exatamente o sentimento da sua primeira resposta.</p></div>
+    <div class="thread"><span class="tag">coach · insight</span>
+      <h4>Entrada e saída sem atrito</h4>
+      <p>“Próximo bloco” e o registro de 10 s são a mesma ideia: eliminar atrito na <b>entrada</b> e na <b>saída</b> do bloco — onde a constância se perde.</p></div>
+  </div>
+
+  <h3 style="text-align:center;margin-top:2.4rem">Direção final</h3>
+  <div class="cycle" role="img" aria-label="Ciclo da v1: plano, bloco, registro, revisão, progresso, e de volta ao plano. QConcursos executa as questões.">
+    <svg viewBox="0 0 760 300" aria-hidden="true">
+      <defs><marker id="ah2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1b2f6e"/></marker></defs>
+      <g font-weight="700" font-size="16" text-anchor="middle">
+        <rect x="10"  y="60" width="120" height="56" rx="10" fill="#fff" stroke="#1b2f6e" stroke-width="3"/><text x="70"  y="94" fill="#1b2f6e">plano</text>
+        <rect x="160" y="60" width="120" height="56" rx="10" fill="#fff" stroke="#1b2f6e" stroke-width="3"/><text x="220" y="94" fill="#1b2f6e">bloco</text>
+        <rect x="310" y="60" width="120" height="56" rx="10" fill="#fff" stroke="#1b2f6e" stroke-width="3"/><text x="370" y="94" fill="#1b2f6e">registro</text>
+        <rect x="460" y="60" width="120" height="56" rx="10" fill="#fff" stroke="#1b2f6e" stroke-width="3"/><text x="520" y="94" fill="#1b2f6e">revisão</text>
+        <rect x="610" y="60" width="140" height="56" rx="10" fill="#ffe36b" stroke="#1b2f6e" stroke-width="3"/><text x="680" y="94" fill="#1a1a1a">progresso</text>
+      </g>
+      <g stroke="#1b2f6e" stroke-width="3" fill="none">
+        <path d="M130 88 H156" marker-end="url(#ah2)"/><path d="M280 88 H306" marker-end="url(#ah2)"/>
+        <path d="M430 88 H456" marker-end="url(#ah2)"/><path d="M580 88 H606" marker-end="url(#ah2)"/>
+        <path d="M680 116 V170 Q680 190 660 190 H90 Q70 190 70 170 V122" stroke-dasharray="8 6" marker-end="url(#ah2)"/>
+      </g>
+      <text x="380" y="214" text-anchor="middle" font-size="13" fill="#3f4652" font-style="italic">e o ciclo recomeça a partir do que você errou</text>
+      <path d="M220 116 V250" stroke="#1d6436" stroke-width="2.5" stroke-dasharray="4 4"/>
+      <rect x="120" y="250" width="200" height="40" rx="8" fill="#eef6f0" stroke="#1d6436" stroke-width="2.5"/>
+      <text x="220" y="276" text-anchor="middle" font-size="14" font-weight="700" fill="#173b25">QConcursos executa as questões</text>
+      <text x="380" y="30" text-anchor="middle" font-size="15" font-weight="700" fill="#1b2f6e">v1 no computador · o maestro da rotina</text>
+    </svg>
+  </div>
+  <p class="direction">A v1 roda no computador como <b>maestro da rotina</b> — plano → bloco → registro → revisão → progresso — e o QConcursos executa as questões.</p>
+</section>
+
+<!-- ================= Placar de autoria ================= -->
+<section class="page" aria-labelledby="t-placar">
+  <div class="kicker">Contracapa · placar de autoria</div>
+  <h2 id="t-placar">De quem veio o quê</h2>
+  <p class="lede">O coach escreveu muito a lápis — mas o caderno é seu. As direções, as sombras, as piores ideias, a escolha da rota D, os inegociáveis, a régua de 70% e o fio condutor saíram da sua caneta.</p>
+  <div class="tally">
+    <div class="t mine-t"><b>16</b>ideias suas</div>
+    <div class="t mine-t"><b>11</b>insights seus</div>
+    <div class="t mine-t"><b>7</b>decisões suas</div>
+    <div class="t mine-t"><b>7</b>direções suas</div>
+    <div class="t"><b>79</b>ideias do coach</div>
+    <div class="t"><b>5</b>insights do coach</div>
+  </div>
+  <div class="split" role="img" aria-label="Ideias: 16 suas e 79 do coach">
+    <div class="a" style="flex:16">16 ★</div><div class="b" style="flex:79">79 ideias do coach</div>
+  </div>
+  <p class="small muted" style="margin-top:.6rem">Contagem a partir das marcações de autoria registradas na sessão.</p>
+</section>
+
+</main>
+<footer>Caderno de Jornada · brainstorm de 21/12/2026 · app pessoal de estudos para concursos públicos</footer>
+
+<script>
+(function(){
+  // barra "% da sessão fechada"
+  var fill=document.getElementById('meterFill'), pct=document.getElementById('meterPct');
+  function onScroll(){
+    var h=document.documentElement, max=h.scrollHeight-h.clientHeight;
+    var p=max>0?Math.round(Math.min(1,Math.max(0,h.scrollTop/max))*100):100;
+    fill.style.width=p+'%'; pct.textContent=p+'%';
+  }
+  window.addEventListener('scroll',onScroll,{passive:true}); onScroll();
+
+  // destacar só o que é meu
+  var tg=document.getElementById('mineToggle');
+  tg.addEventListener('click',function(){
+    var on=document.body.classList.toggle('only-mine');
+    tg.setAttribute('aria-pressed',on?'true':'false');
+  });
+
+  // sumário-edital: marca tópicos visitados
+  function refreshGroups(){
+    document.querySelectorAll('#tree > li').forEach(function(g){
+      var items=g.querySelectorAll('li[data-target]'), done=g.querySelectorAll('li[data-target].done');
+      g.querySelector('.mini i').style.width=(items.length?done.length/items.length*100:0)+'%';
+    });
+  }
+  function mark(id){
+    var li=document.querySelector('#tree li[data-target="'+id+'"]');
+    if(li && !li.classList.contains('done')){li.classList.add('done');refreshGroups();}
+  }
+  var finalBar=document.getElementById('finalBar');
+  if('IntersectionObserver' in window){
+    var io=new IntersectionObserver(function(es){
+      es.forEach(function(e){ if(e.isIntersecting){ mark(e.target.id); if(e.target.id==='sintese'){finalBar.classList.add('go');} } });
+    },{threshold:0.2});
+    document.querySelectorAll('[data-sec]').forEach(function(s){io.observe(s);});
+  } else {
+    document.querySelectorAll('[data-sec]').forEach(function(s){mark(s.id);}); finalBar.classList.add('go');
+  }
+
+  // simulador da régua 1 → 7 → 30
+  var steps=document.querySelectorAll('#steps .step'), out=document.getElementById('simOut'), pos=0;
+  var labels=['1 dia','7 dias','30 dias'];
+  function render(){
+    steps.forEach(function(s){s.classList.toggle('here',+s.dataset.i===pos);});
+  }
+  document.getElementById('simPass').addEventListener('click',function(){
+    if(pos>=3){out.textContent='Esse assunto já saiu do caderno. Vitória registrada. 🎓';return;}
+    pos++; render();
+    out.textContent = pos===3 ? 'Acerto limpo ≥ 70% nas questões novas após 30 dias: o assunto SAI do caderno — progresso real, mensurável. 🎓'
+                              : 'Acerto limpo ≥ 70% nas questões novas: avança. Próxima revisão em '+labels[pos]+'.';
+  });
+  document.getElementById('simFail').addEventListener('click',function(){
+    if(pos>=3){out.textContent='Esse assunto já saiu do caderno. Use “Recomeçar” para simular outro.';return;}
+    pos=0; render();
+    out.textContent='Abaixo de 70% (lembre: chute conta como erro): volta para 1 dia. Sem drama — o caderno só está fazendo o trabalho dele.';
+  });
+  document.getElementById('simReset').addEventListener('click',function(){
+    pos=0; render(); out.textContent='O assunto errado entrou no caderno: próxima revisão em 1 dia.';
+  });
+  render();
+})();
+</script>
+</body>
+</html>

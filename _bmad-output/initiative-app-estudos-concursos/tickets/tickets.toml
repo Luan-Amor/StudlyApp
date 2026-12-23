@@ -1,0 +1,64 @@
+# Épicos da iniciativa, em ordem de construção. Aprovado pelo usuário em 2026-12-21.
+
+[[epic]]
+id = 1
+slug = "epic-onboarding"
+title = "Cadastrar edital, prova e semana-tipo"
+description = "O usuário cadastra o edital em árvore com pesos, a data da prova e a semana-tipo, no app web local rodando no Linux. Abre o app e entrega a base que o ciclo usa."
+covers = ["CAP-1"]
+
+[[epic]]
+id = 2
+slug = "epic-ciclo-de-estudos"
+title = "Gerar o ciclo de estudos em 2 faixas"
+description = "O app monta e mantém o ciclo (faixa base diária + específicas em rotação) dimensionado pelo tempo livre do dia, priorizado por peso × (1 − acerto limpo); atraso só desloca. Lê o acerto limpo que o registro (épico 4) produz."
+covers = ["CAP-2"]
+after = [{ epic = 1, needs = "edital com pesos e semana-tipo cadastrados, e a decisão de tecnologia e modelo de dados (história 1.1)" }]
+
+[[epic]]
+id = 3
+slug = "epic-proximo-bloco"
+title = "Mostrar o próximo bloco"
+description = "A tela inicial mostra uma única coisa — matéria, assunto, atividade, duração e filtro do QConcursos — e o botão Começar."
+covers = ["CAP-3"]
+after = [{ epic = 2, needs = "o próximo bloco do ciclo" }]
+
+[[epic]]
+id = 4
+slug = "epic-registro-de-bloco"
+title = "Registrar o fim do bloco em 10 segundos"
+description = "Ao fim do bloco previsto o app lembra, e o usuário registra assunto, tempo e questões feitas/certas/chutes em ~10 s; o app calcula acerto limpo, bloco concluído e dias estudados. Alimenta o ciclo (épico 2) e o painel (épico 5)."
+covers = ["CAP-5"]
+okrs = ["OKR-1"]
+after = [{ epic = 3, needs = "bloco iniciado com duração prevista" }]
+
+[[epic]]
+id = 5
+slug = "epic-painel-de-entregas"
+title = "Ver o progresso por entregas"
+description = "O painel mostra blocos concluídos, tópicos fechados e acerto limpo, e a barra \"% do edital fechado\" aparece em todas as telas; horas em segundo plano."
+covers = ["CAP-7"]
+after = [{ epic = 4, needs = "registros de bloco com acerto limpo por tópico" }]
+
+[[epic]]
+id = 6
+slug = "epic-caderno-de-erros"
+title = "Pagar a dívida: caderno de erros com revisão espaçada"
+description = "Erros e chutes entram no caderno; revisões vencidas abrem a sessão e sobem os degraus 1 → 7 → 30 dias pelo acerto nas questões novas, e um tópico fechado que volta ao caderno reabre e derruba a barra."
+covers = ["CAP-6"]
+after = [
+  { epic = 4, needs = "erros e chutes registrados por assunto" },
+  { epic = 2, needs = "ciclo onde as revisões entram no início da sessão" },
+  { epic = 5, needs = "barra do edital que o tópico reaberto faz cair" },
+]
+
+[[epic]]
+id = 7
+slug = "epic-cronometro"
+title = "Cronômetro de apoio"
+description = "Um cronômetro opcional conta o bloco com fim definido, pausa por inatividade, avisa ao parar e já preenche o tempo no registro (épico 4)."
+covers = ["CAP-4"]
+after = [
+  { epic = 3, needs = "botão Começar" },
+  { epic = 4, needs = "campo de tempo do registro" },
+]

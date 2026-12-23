@@ -1,0 +1,168 @@
+---
+topic: App pessoal para iPhone de organização de estudos para concursos públicos (plano de estudos, cronômetro, relatórios, metas) — sem Mac
+goal: 'Uso pessoal: organizar os estudos para concursos públicos e traçar/cumprir metas'
+mode: partner
+created: 2026-12-21T10:40
+status: complete
+---
+
+- (direction) Restrição: não tem Mac; app para iPhone
+- (direction) Uso estritamente pessoal, não comercial
+- (decision) Lote de técnicas: Job to Be Done, Shadow Work Mining, Worst Possible Idea, Backcasting
+- (technique) started Job to Be Done
+- (idea by user) JTBD: ao fechar o app, sentir dever cumprido — que estudou E que o estudo foi satisfatório (quantidade + qualidade)
+- (idea by coach) Ritual de 'fechamento do dia': o app só declara 'missão cumprida' após um mini-check de qualidade (ex.: 3 perguntas rápidas sobre o que foi estudado), não só horas
+- (insight) Há dois jobs distintos: 'estudei o bastante?' (quantidade) e 'estudei bem?' (qualidade) — o app precisa responder aos dois
+- (idea by user) Critério de estudo satisfatório: conseguir resolver questões do conteúdo sem consultar o material
+- (idea by coach) Questões resolvidas sem consulta viram a moeda principal do app (não horas); cada sessão de estudo termina num bloco de questões
+- (idea by coach) Registro de questões com marcação 'acertei sem consulta / acertei consultando / errei' — taxa de acerto 'limpa' por matéria e assunto
+- (idea by user) Em dia de muitos erros, o app mostra os assuntos que errei
+- (idea by coach) Caderno de erros automático: assuntos errados entram sozinhos no plano dos próximos dias como revisão (revisão espaçada: 1, 7, 30 dias)
+- (idea by coach) O plano de estudos se reescreve a partir dos erros — o que você erra hoje decide o que estuda amanhã
+- (idea by user) Agenda já marcada com tempo dedicado aos erros — compromisso pré-agendado em vez de boa intenção
+- (idea by coach) 'Pague a dívida primeiro': toda sessão começa com um bloco fixo (ex.: 20 min) de revisão de erros antes de liberar matéria nova
+- (idea by coach) Blocos de revisão exportados para o Calendário do iPhone/Google Agenda com notificação, como compromisso real
+- (idea by user) Job mensal: saber se estou no ritmo certo para passar no concurso
+- (idea by coach) 'GPS da aprovação': com data da prova + edital (lista de assuntos) + ritmo atual, o app projeta 'no ritmo atual você cobre o edital em X dias — prova em Y'
+- (idea by coach) Comparar taxa de acerto limpa por matéria com a nota de corte histórica do cargo/banca (meta de % por matéria, ponderada pelo peso no edital)
+- (idea by user) Quando atrasado, o app reorganiza o plano para recuperar o atraso
+- (idea by coach) Cenários de recuperação para escolher: (A) +40 min/dia, (B) cortar assuntos de baixo peso e baixa incidência, (C) mais estudo no fim de semana — o usuário escolhe, o app reescreve
+- (idea by coach) Prioridade automática = peso da matéria no edital × (1 − taxa de acerto): ataca primeiro o que mais vale e mais se erra
+- (technique) started Shadow Work Mining
+- (insight by user) Sombra 1: falhar um dia torna mais fácil falhar nos seguintes (efeito bola de neve)
+- (insight by user) Sombra 2: assunto muito complexo e mal compreendido leva a procrastinar
+- (idea by coach) Regra 'nunca falhar dois dias seguidos': após um dia perdido, o app propõe um 'dia mínimo' (ex.: 15 min + 5 questões) só para quebrar a sequência — sem punir nem zerar tudo
+- (idea by coach) Sem streak que zera e humilha: métrica de constância tolerante (ex.: 'dias estudados nos últimos 14')
+- (idea by coach) Botão 'travei neste assunto': o app quebra o assunto em pedaços menores e sugere outra via de entrada (vídeo, resumo, questões fáceis primeiro)
+- (insight by user) Fuga ao travar: pega o celular ou vê um filme
+- (insight) Ironia: o app mora no mesmo aparelho que é a principal rota de fuga
+- (idea by coach) Iniciar o cronômetro ativa automaticamente um Modo Foco 'Estudo' no iPhone (via Atalhos/Focus), silenciando apps de distração
+- (idea by coach) Pausa com coleira: ao sair do app no meio da sessão, oferecer 'pausa de 5 min' cronometrada que chama de volta, em vez de fuga sem fim
+- (idea by coach) Pergunta honesta ao pausar: 'travou ou cansou?' — travou leva ao botão de destravar assunto; cansou leva a pausa curta
+- (direction by user) Aberto a o app rodar também (ou em vez disso) no computador, se for melhor
+- (insight by user) Depois de fugir, a culpa costuma trazê-lo de volta aos estudos
+- (idea by coach) Web app instalável (PWA) que roda no iPhone e no computador com dados sincronizados — contorna a falta de Mac
+- (idea by coach) Estudo no computador, controle no celular: cronômetro/questões no PC, celular vira só 'controle remoto' e painel
+- (idea by coach) Volta sem atrito: como a culpa já traz de volta, o app não acrescenta culpa — um toque retoma exatamente de onde parou, com mensagem acolhedora
+- (insight by user) Autoengano mais provável: contar leitura passiva como estudo e acertos no chute como acerto
+- (idea by coach) Grau de confiança antes de ver o gabarito (certeza / dúvida / chute): acerto no chute conta como erro e vai para o caderno de erros
+- (idea by coach) Cronômetro por tipo de atividade (leitura, resumo, questões, revisão); relatório separa 'tempo ativo' de 'tempo passivo'
+- (idea by coach) Leitura só vira estudo 'válido' se fechada com questões ou um resumo de 3 linhas de memória
+- (insight by user) Verdade incômoda temida: estar estudando menos do que pensa
+- (direction by user) Contexto: vai cursar um preparatório (~3,5 h/dia); o app deve conciliar os estudos do curso com os estudos por material próprio
+- (idea by coach) Relatório 'percepção vs. realidade': no fim do dia você chuta quantas horas estudou antes de ver o número real; o app mostra a diferença
+- (idea by coach) Aulas do curso como blocos fixos da agenda (registrados automaticamente, classificados como tempo passivo); estudo próprio encaixado em volta
+- (idea by coach) Cada aula do curso gera tarefas de estudo próprio: questões e revisão do assunto da aula nas 24 h seguintes
+- (idea by coach) Mapa de cobertura: cruzar o cronograma do curso com o edital para ver o que o curso cobre e as lacunas que o material próprio precisa cobrir
+- (technique) started Worst Possible Idea
+- (direction by user) Contexto: o curso termina tarde e ele trabalha logo depois; precisa de descanso
+- (idea by user) Pior ideia: app mandar estudar mais 6 h depois do curso → inversão: plano respeita a energia e o descanso
+- (idea by coach) Orçamento de tempo real: cadastrar trabalho, curso e sono; o app só planeja estudo próprio nas janelas que sobram, nunca acima do possível
+- (idea by coach) Descanso como bloco protegido do plano: depois do curso o app manda dormir, não estudar
+- (idea by coach) Estudo próprio em micro-blocos nas brechas (manhã, almoço, transporte) e blocos maiores no fim de semana
+- (idea by coach) Meta semanal flexível em vez de meta diária rígida: o dia difícil é compensado ao longo da semana
+- (idea by user) Pior ideia: relatório cheio de gráficos confusos e números sem explicação → inversão: relatório claro e explicado
+- (idea by coach) Relatório semanal começa com um veredito em uma frase ('Semana boa: no ritmo em 4 de 6 matérias; Constitucional ficou para trás')
+- (idea by coach) Relatório responde só 3 perguntas: quanto estudei (ativo vs passivo), quão bem (acerto limpo), estou no ritmo (GPS)
+- (idea by coach) Todo número vem com comparação e significado ('68% — subiu 9 pts; corte é 70%'); gráficos detalhados só se tocar para abrir
+- (idea by coach) Uma ação recomendada no fim do relatório: 'na próxima semana, priorize X'
+- (idea by user) Pior ideia: plano fixo que não muda com atrasos e não distribui matérias por peso e dificuldade → inversão: plano adaptativo ponderado por peso e dificuldade
+- (idea by coach) Ciclo de estudos em vez de grade semanal: sequência rotativa de matérias que continua de onde parou — atraso não 'quebra' o plano, só desloca
+- (idea by coach) Distribuição por fórmula: tempo da matéria ∝ peso no edital × dificuldade pessoal × (1 − acerto limpo); dificuldade autoavaliada e recalibrada pelos acertos
+- (idea by coach) Intercalar matéria difícil com fácil na mesma sessão para evitar travar e fugir
+- (idea by coach) Plano mostra o porquê de cada escolha ('Estatística hoje: peso alto, seu acerto 45%')
+- (idea by user) Pior ideia: cronômetro que esquece de parar, infla as horas e não avisa quando parou → inversão: cronômetro confiável que avisa
+- (idea by coach) Sessões em blocos com fim definido (ex.: 50/10): o cronômetro termina sozinho, nunca roda para sempre
+- (idea by coach) Check de presença: após X min sem interação, 'ainda está estudando?'; sem resposta, corta o tempo de volta ao último sinal
+- (idea by coach) Cronômetro sempre visível (tela de bloqueio/widget) com aviso sonoro ou vibração ao parar ou pausar
+- (idea by coach) Correção honesta depois: editar uma sessão é permitido mas fica marcado como 'ajustado' no relatório
+- (question) Web app (PWA) não tem Live Activity/widget na tela de bloqueio do iPhone como um app nativo — pesar na decisão de plataforma
+- (technique) started Backcasting
+- (idea by user) Lembrança da aprovação: gráfico da evolução das horas e dos acertos ao longo da jornada
+- (idea by coach) Linha do tempo da jornada: gráfico de horas e acerto limpo com marcos anotados (início do curso, 1º simulado acima do corte, assunto destravado)
+- (idea by coach) Marcos registrados automaticamente quando acontecem (ex.: 'primeira vez acima de 70% em Constitucional') — também servem de motivação no meio do caminho
+- (insight by user) Momento crítico de quase desistência: sensação de não estar sendo produtivo
+- (idea by user) Nesse momento o app ajuda a traçar metas e a quebrar as partes complexas em partes menores
+- (idea by coach) Edital em árvore: matéria → assunto → tópico, cada tópico com checkbox e barra de progresso — o 'grande' vira lista de pequenos
+- (idea by coach) Metas em escada: meta da prova → meta mensal → meta semanal → 3 micro-metas do dia, todas concluíveis
+- (idea by coach) Espelho de progresso para o dia de desânimo: 'há 30 dias você acertava 52% em Português, hoje 67%; já fechou 41 tópicos'
+- (idea by user) Primeiro passo decisivo: cadastrar o edital, a data da prova e os horários
+- (idea by coach) Onboarding em 3 passos: edital → data da prova → semana-tipo (trabalho, curso, sono); ao final o app já entrega o 1º ciclo de estudos
+- (idea by coach) Colar o texto do edital e o app converter automaticamente em árvore matéria/assunto/tópico (com revisão manual)
+- (idea by coach) Sem edital publicado ainda: usar o edital anterior do mesmo cargo como base e trocar quando sair o novo
+- (idea by coach) Importar o cronograma do curso preparatório para já marcar as aulas na agenda e no mapa de cobertura
+- (decision) Lote 1 concluído; usuário escolheu mais um lote focado na decisão de plataforma
+- (decision) Lote 2: Solution Matrix, The $0 Mandate, Kill the Crown Jewel, Ship in 60 Minutes
+- (technique) started Solution Matrix
+- (idea by coach) Rota A: web app instalável (PWA) — iPhone + computador, sem Mac, sem loja; limites: sem widget/Live Activity na tela de bloqueio
+- (idea by coach) Rota B: app nativo multiplataforma (React Native/Expo ou Flutter) compilado na nuvem — sem Mac, mas instalar no próprio iPhone exige conta Apple Developer paga (ou TestFlight)
+- (idea by coach) Rota C: híbrido — núcleo web (PC + celular) e, depois, casca nativa só para cronômetro/widget/notificações
+- (idea by coach) Rota D: app de computador (desktop) como principal, celular só como controle remoto via web
+- (direction by user) Preferência de plataforma: Rota D — computador como principal, celular como controle remoto
+- (idea by coach) D casa com 'estudar no PC, celular só controle remoto' e reduz a fuga pelo celular
+- (idea by coach) Desktop como app web local/servidor próprio (roda no Linux sem depender de loja); celular acessa a mesma base pelo navegador para cronômetro e painel
+- (question) Rota D: como ficam os micro-blocos nas brechas longe do PC (almoço, transporte)? O celular precisa fazer mais que controle remoto?
+- (direction by user) Trabalha de casa e fica perto do computador — tudo pode ser feito no computador
+- (insight) Sem brechas longe do PC: o celular vira opcional (no máximo notificações); a restrição 'sem Mac' praticamente deixa de existir
+- (idea by coach) Cronômetro na barra/bandeja do sistema, sempre visível, com atalho global de teclado para iniciar/pausar
+- (idea by coach) Detecção de inatividade pelo próprio sistema (tempo ocioso de teclado/mouse) pausa o cronômetro sozinho — check de presença objetivo
+- (idea by coach) Durante a sessão, bloquear sites/apps de distração no próprio PC (streaming, redes) — a fuga pro filme também acontece no computador
+- (idea by coach) Materiais dentro do app: abrir PDFs e links das aulas pelo app, que registra o tempo por material e matéria automaticamente
+- (decision by user) Inegociáveis: cronômetro confiável, plano adaptativo pelo edital, registro de questões, relatórios
+- (insight) Matriz: os 4 inegociáveis funcionam igual ou melhor no computador (rota D); nenhum exige iPhone nativo — só a rota B/C precisaria de conta Apple paga
+- (technique) started The $0 Mandate
+- (direction by user) Já assina o QConcursos (plataforma de questões), mas não está mantendo a frequência nos estudos
+- (insight) O gargalo não é falta de ferramenta (já tem banco de questões e terá o curso) — é frequência/constância; o app deve ser o maestro da rotina, não mais um banco de questões
+- (idea by coach) Não reconstruir banco de questões: questões ficam no QConcursos; o app só registra o resultado do bloco (ex.: 20 questões, 14 certas, 3 chutes, assunto X) em ~10 segundos
+- (idea by coach) O plano do dia aponta 'abrir QConcursos: filtro Atos Administrativos, 20 questões' — o app orquestra, a plataforma executa
+- (idea by coach) Evitar raspar dados do QConcursos (termos de uso); usar registro manual rápido ou exportação/relatório que a própria plataforma oferecer
+- (insight by user) Causa da baixa frequência: não tem plano de estudos; faz questões de forma aleatória
+- (insight) Cadeia: sem plano → questões aleatórias → sem sensação de progresso → frequência cai. O valor central do app é eliminar a decisão 'o que estudo agora?'
+- (idea by coach) Tela inicial com uma única coisa: 'Próximo bloco' (matéria, assunto, tipo de atividade, duração) e um botão Começar — zero decisão
+- (idea by coach) Plano traduzido em filtros/cadernos do QConcursos por assunto, na ordem do ciclo — questões deixam de ser aleatórias
+- (idea by coach) Versão $0 imediata: planilha com o edital em árvore + ciclo de matérias, usada já nesta semana enquanto o app não existe
+- (idea by user) Regra simples sem app: estudar as matérias básicas — Português, Raciocínio Lógico e Redação
+- (idea by coach) Plano em duas faixas: faixa 'base' (Português, RL) em doses diárias pequenas + faixa 'específicas' girando no ciclo
+- (idea by coach) Redação como atividade própria: 1 redação por semana com tempo de prova cronometrado, nota por critérios e evolução da nota no relatório
+- (idea by coach) Banco de temas de redação prováveis da banca, sorteado semanalmente
+- (technique) started Kill the Crown Jewel
+- (idea by user) Sem cronômetro: lançar manualmente as horas estudadas junto com as questões resolvidas
+- (idea by coach) Registro único de fim de bloco: assunto + tempo aproximado + questões (feitas/certas/chutes) em um formulário de 10 s
+- (idea by coach) Unidade de progresso por entrega, não por tempo: 'bloco concluído' = assunto estudado + N questões feitas; ritmo = blocos/semana vs blocos necessários para cobrir o edital até a prova
+- (idea by coach) Cronômetro vira opcional/apoio; a verdade do progresso vem dos tópicos fechados e do acerto limpo
+- (insight by user) Prefere ver '4 blocos concluídos, 2 tópicos fechados, 71% de acerto' a '3h12 estudadas' — porque mostra progresso real
+- (idea by coach) Painel do dia centrado em entregas (blocos, tópicos fechados, acerto limpo); horas aparecem em segundo plano
+- (idea by coach) Barra do edital inteiro ('38% do edital fechado') como métrica-mãe visível em todas as telas
+- (technique) started Ship in 60 Minutes
+- (idea by user) Em 60 min: usar o site do QConcursos + um caderno de papel para escrever
+- (idea by coach) Caderno estruturado: 1ª página = edital em árvore com quadradinhos; páginas diárias com uma linha por bloco (matéria | assunto | feitas/certas/chutes | ✔); página semanal de totais
+- (idea by coach) Caderno de papel como protótipo real por 2 semanas: o que funcionar vira requisito do app, o que irritar vira o que o app automatiza
+- (insight by user) Com o caderno, falharia primeiro: esquecer de anotar e ter que somar tudo na mão
+- (insight) As duas dores do caderno definem o núcleo do app: captura sem atrito (lembrar/registrar no fim do bloco) + soma/relatório automáticos
+- (idea by coach) Lembrete no fim de cada bloco previsto ('bloco de RL terminou — registrar?') para não esquecer de anotar
+- (decision by user) Usuário pediu convergência para definir a primeira versão
+- (technique) started convergência: MoSCoW (escopo da v1)
+- (decision by coach) Proposta MoSCoW (PENDENTE de validação do usuário) — MUST v1 (computador): onboarding (edital em árvore, data da prova, horários); ciclo em 2 faixas (base Português/RL + específicas) ponderado por peso × acerto; tela 'Próximo bloco' + Começar; cronômetro confiável (blocos com fim, pausa por inatividade, aviso ao parar); registro de fim de bloco em 10 s (questões feitas/certas/chutes, chute = erro, lembrete; questões no QConcursos); progresso por entregas (tópicos fechados, % do edital, acerto limpo); relatório semanal (veredito + 3 perguntas + 1 ação)
+- (decision by coach) Proposta MoSCoW — SHOULD v1.1: caderno de erros com revisão espaçada; GPS da aprovação; cenários de recuperação de atraso; dia mínimo + constância tolerante; aulas do curso como blocos fixos gerando revisões
+- (decision by coach) Proposta MoSCoW — COULD: redação semanal com nota; linha do tempo com marcos/espelho de progresso; bloqueio de distrações; percepção vs realidade; botão 'travei'; mapa de cobertura curso × edital; importação automática do edital
+- (decision by coach) Proposta MoSCoW — WON'T agora: app nativo iPhone/conta Apple; banco de questões próprio ou raspar QConcursos; nota de corte histórica; PDFs dentro do app
+- (direction by user) Sessão pausada por tamanho da conversa; retomar em nova janela a partir da validação do MoSCoW
+- (direction) Sessão retomada em nova janela na validação do MoSCoW
+- (decision by user) MoSCoW: caderno de erros com revisão espaçada sobe de SHOULD para MUST v1
+- (decision by user) MoSCoW: relatório semanal (veredito + 3 perguntas + 1 ação) desce de MUST para SHOULD v1.1
+- (decision by user) Revisão espaçada = refazer as questões erradas (filtro de erros no QConcursos) e depois fazer questões novas do mesmo assunto
+- (decision by user) Regra de avanço da revisão: acerto limpo nas questões novas >= 70% avança (1 -> 7 -> 30 dias, depois sai do caderno); abaixo de 70% volta para 1 dia; chute conta como erro; acerto nas refeitas não decide
+- (decision by user) MoSCoW validado pelo usuário — MUST v1 final: onboarding (edital em árvore, data da prova, horários); ciclo em 2 faixas ponderado; tela 'Próximo bloco'; cronômetro de apoio; registro de fim de bloco em 10 s; caderno de erros com revisão espaçada; painel de entregas
+- (insight by user) Fio condutor: o app precisa dar sensação de progresso REAL
+- (insight by coach) Progresso real = honesto + visível + sem decisão: chute=erro, ativo vs passivo e acerto nas questões novas garantem que o progresso não é ilusão (antídoto ao autoengano)
+- (insight by coach) A falta de progresso percebido é o elo comum de 3 sombras: questões aleatórias, quase desistência e bola de neve de dias perdidos; a % do edital fechado + tópicos dominados ataca as três de uma vez
+- (insight by coach) Caderno de erros com regra de 70% transforma erro em progresso: cada assunto que sai do caderno após 30 dias é uma vitória mensurável — o erro vira matéria-prima de 'dever cumprido'
+- (insight by coach) Tela 'Próximo bloco' e registro de 10 s são a mesma ideia: eliminar atrito na entrada e na saída do bloco, que é onde a constância se perde
+- (insight by coach) Direção final: v1 no computador como maestro da rotina (plano -> bloco -> registro -> revisão -> progresso), QConcursos como executor das questões
+- (decision by user) Tópico 'fechado' = acerto limpo >= 70% nas questões novas do tópico (mesmo critério da revisão)
+- (decision by user) Tópico fechado que volta a ter erros e entra no caderno de erros REABRE — a barra '% do edital fechado' cai até ele voltar a >= 70% nas questões novas
+- (decision by user) N = 20: bloco só conta como concluído (e os 70% só valem) com no mínimo 20 questões novas
+- (decision by user) Revisões do caderno de erros entram como bloco fixo no início da sessão ('pague a dívida primeiro'), antes da matéria nova
+- (decision by user) Bloco de revisão limitado ao tempo disponível do dia; questões por revisão entre 10 e 20, conforme o tempo; revisões que não cabem passam para o dia seguinte com prioridade
+- (decision by user) Peso das matérias vem do edital (informado no cadastro)
+- (decision by user) N revisado: blocos de matéria nova também se ajustam ao tempo disponível — mínimo de 10 a 20 questões (substitui N = 20 fixo)
