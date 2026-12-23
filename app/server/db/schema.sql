@@ -1,6 +1,7 @@
--- Esquema do Studly, versão 1.
+-- Esquema do Studly, versão 2.
 -- Contrato: _bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md
 -- Aplicado na abertura do banco; todo comando é idempotente (IF NOT EXISTS / OR IGNORE).
+-- Coluna nova em tabela que já existe entra também em MIGRACOES (open.ts).
 -- Datas: 'AAAA-MM-DD'. Data e hora: ISO 8601 local, 'AAAA-MM-DDTHH:MM:SS'.
 -- INV-12: nenhuma tabela ou coluna guarda leitura automática do QConcursos;
 -- os resultados entram só por registro manual.
@@ -66,6 +67,14 @@ CREATE TABLE IF NOT EXISTS faixa_horario (
 );
 CREATE INDEX IF NOT EXISTS faixa_horario_dia ON faixa_horario(dia_semana);
 
+-- Limite de estudo de cada dia da semana. Sem linha = ainda não informado.
+CREATE TABLE IF NOT EXISTS limite_dia (
+  -- 0 = domingo ... 6 = sábado.
+  dia_semana  INTEGER PRIMARY KEY CHECK (dia_semana BETWEEN 0 AND 6),
+  -- 0 = dia sem estudo.
+  minutos     INTEGER NOT NULL CHECK (minutos BETWEEN 0 AND 1440)
+);
+
 -- Ciclo de estudos (épico 2) ------------------------------------------------
 
 CREATE TABLE IF NOT EXISTS bloco_planejado (
@@ -79,7 +88,11 @@ CREATE TABLE IF NOT EXISTS bloco_planejado (
   -- Posição no ciclo. INV-9: bloco não feito não sai da sequência.
   ordem        INTEGER NOT NULL,
   estado       TEXT    NOT NULL DEFAULT 'pendente'
-               CHECK (estado IN ('pendente', 'em_andamento', 'feito'))
+               CHECK (estado IN ('pendente', 'em_andamento', 'feito')),
+  -- Dia planejado, 'AAAA-MM-DD' (nulo só em linha anterior à versão 2).
+  dia          TEXT,
+  -- Minutos iniciais de leitura ou resumo; > 0 = assunto novo.
+  leitura_min  INTEGER NOT NULL DEFAULT 0 CHECK (leitura_min >= 0)
 );
 CREATE INDEX IF NOT EXISTS bloco_planejado_ordem ON bloco_planejado(ordem);
 

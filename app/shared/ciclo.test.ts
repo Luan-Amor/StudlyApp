@@ -1,0 +1,156 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  dividirBlocos,
+  dividirDia,
+  especificasNaoCabem,
+  montarCiclo,
+  questoes,
+  type AssuntoCiclo,
+  type BlocoMontado,
+  type MateriaCiclo,
+} from './ciclo.ts';
+
+const HOJE = '2026-12-23'; // quarta-feira
+const assunto = (id: number, x: Partial<AssuntoCiclo> = {}): AssuntoCiclo => ({ id, acerto: 0, visto: false, ...x });
+const M = (id: number, peso: number, faixaBase: boolean, assuntos = [assunto(id * 10)]): MateriaCiclo => ({
+  id,
+  peso,
+  prioridade: peso,
+  faixaBase,
+  assuntos,
+});
+const [PORT, RLM, CONST, ADM, INF] = [1, 2, 3, 4, 5];
+// Fora da ordem de prioridade, para a estreia não sair certa por acaso.
+const EDITAL = [M(INF, 10, false), M(RLM, 10, true), M(ADM, 20, false), M(PORT, 20, true), M(CONST, 40, false)];
+const todoDia = (min: number) => Array<number>(7).fill(min);
+const montar = (min: number, materias = EDITAL) => montarCiclo({ materias, tempos: todoDia(min), hoje: HOJE });
+const doDia = (b: BlocoMontado[], dia = HOJE) => b.filter((x) => x.dia === dia);
+const resumo = (b: BlocoMontado[]) => b.map((x) => [x.faixa, x.duracao, questoes(x.duracao)]);
+const contar = (b: BlocoMontado[], id: number) => b.filter((x) => x.materiaId === id).length;
+
+test('E02-REQ-06/08/10: dia de 4 h', () => {
+  assert.deepEqual(resumo(doDia(montar(240))), [
+    ['base', 36, 12],
+    ['base', 36, 12],
+    ['especifica', 56, 19],
+    ['especifica', 56, 19],
+    ['especifica', 56, 19],
+  ]);
+});
+
+test('E02-REQ-09/10: dia de 1 h', () => {
+  assert.deepEqual(resumo(doDia(montar(60))), [
+    ['base', 18, 10],
+    ['especifica', 42, 14],
+  ]);
+});
+
+test('E02-REQ-07: piso de 15 min', () => {
+  assert.deepEqual(resumo(doDia(montar(40))), [['especifica', 40, 13]]);
+  assert.deepEqual(dividirDia(14, EDITAL), { base: 0, especifica: 0 });
+  assert.deepEqual(dividirDia(10, EDITAL), { base: 0, especifica: 0 });
+  assert.deepEqual(dividirDia(0, EDITAL), { base: 0, especifica: 0 });
+  // As duas partes curtas: a maior leva tudo; no empate, a base.
+  assert.deepEqual(dividirDia(20, EDITAL), { base: 0, especifica: 20 });
+  assert.deepEqual(dividirDia(20, [M(1, 10, true), M(2, 10, false)]), { base: 20, especifica: 0 });
+  assert.deepEqual(dividirDia(20, [M(1, 60, true), M(2, 40, false)]), { base: 20, especifica: 0 });
+  // Só a parte das específicas abaixo do piso.
+  assert.deepEqual(dividirDia(60, [M(1, 60, true), M(2, 10, false)]), { base: 60, especifica: 0 });
+  // Exatamente 15 fica.
+  assert.deepEqual(dividirDia(50, EDITAL), { base: 15, especifica: 35 });
+});
+
+test('E02-REQ-08: menor número de blocos de até 60 min, com diferença de no máximo 1 min', () => {
+  for (let parte = 15; parte <= 1440; parte++) {
+    const b = dividirBlocos(parte);
+    assert.equal(b.length, Math.ceil(parte / 60));
+    assert.equal(b.reduce((x, y) => x + y, 0), parte);
+    assert.ok(Math.max(...b) <= 60 && Math.max(...b) - Math.min(...b) <= 1 && Math.min(...b) >= 15);
+  }
+  assert.deepEqual(dividirBlocos(0), []);
+});
+
+test('E02-REQ-10: questões entre 10 e 20', () => {
+  assert.deepEqual([15, 29, 30, 60].map(questoes), [10, 10, 10, 20]);
+});
+
+test('E02-REQ-06: uma faixa só', () => {
+  const semBase = montar(60, EDITAL.filter((m) => !m.faixaBase));
+  assert.ok(semBase.every((b) => b.faixa === 'especifica' && b.duracao === 60));
+  assert.equal(semBase.length, 7);
+
+  const soBase = montar(60, EDITAL.filter((m) => m.faixaBase));
+  assert.ok(soBase.every((b) => b.faixa === 'base' && b.duracao === 60));
+  assert.equal(new Set(soBase.map((b) => b.dia)).size, 7);
+  assert.equal(especificasNaoCabem(EDITAL.filter((m) => m.faixaBase), todoDia(60)), false);
+});
+
+test('E02-REQ-06/07: específicas que não cabem em dia algum: 7 dias só com a base', () => {
+  const materias = [M(1, 60, true), M(2, 10, false)];
+  const b = montar(60, materias);
+  assert.ok(b.every((x) => x.faixa === 'base'));
+  assert.deepEqual([b[0].dia, b.at(-1)!.dia, b.length], ['2026-12-23', '2026-12-29', 7]);
+  assert.equal(especificasNaoCabem(materias, todoDia(60)), true);
+  // Um dia longo basta para o ciclo ter a específica.
+  const comDomingo = [240, 60, 60, 60, 60, 60, 60];
+  assert.equal(especificasNaoCabem(materias, comDomingo), false);
+  const c = montarCiclo({ materias, tempos: comDomingo, hoje: HOJE });
+  assert.deepEqual(c.filter((x) => x.faixa === 'especifica').map((x) => x.dia), ['2026-12-27']);
+});
+
+test('E02-REQ-11/13: 4 Constitucional, 2 Administrativo, 1 Informática, com estreia nessa ordem e base antes', () => {
+  for (const min of [40, 60, 90, 240, 600]) {
+    const b = montar(min);
+    const esp = b.filter((x) => x.faixa === 'especifica').map((x) => x.materiaId);
+    assert.deepEqual(esp, [CONST, ADM, CONST, INF, CONST, ADM, CONST]);
+    for (const dia of new Set(b.map((x) => x.dia))) {
+      const faixas = doDia(b, dia).map((x) => x.faixa);
+      assert.deepEqual(faixas, [...faixas].sort()); // "base" < "especifica"
+    }
+  }
+});
+
+test('E02-REQ-11/13: prioridades que arredondam igual ainda estreiam por prioridade; empate na ordem do edital', () => {
+  const b = montar(60, [M(1, 10, false), M(2, 10, false), M(3, 11, false)]);
+  assert.deepEqual(b.map((x) => x.materiaId), [3, 1, 2]);
+});
+
+test('E02-REQ-12: seis blocos seguidos da base = 4 Português e 2 Raciocínio Lógico, contínuo entre os dias', () => {
+  const b = montar(60).filter((x) => x.faixa === 'base').slice(0, 6);
+  assert.equal(b.length, 6);
+  assert.equal(b[0].materiaId, PORT);
+  assert.deepEqual([contar(b, PORT), contar(b, RLM)], [4, 2]);
+});
+
+const comAssuntos = (a: AssuntoCiclo[]) => EDITAL.map((m) => (m.id === CONST ? { ...m, assuntos: a } : m));
+const assuntosDe = (b: BlocoMontado[]) => b.filter((x) => x.materiaId === CONST).map((x) => x.assuntoId);
+
+test('E02-REQ-14/15: assuntos 1, 2, 3 e 1; com registros, menor acerto limpo primeiro', () => {
+  assert.deepEqual(assuntosDe(montar(60, comAssuntos([assunto(1), assunto(2), assunto(3)]))), [1, 2, 3, 1]);
+  const comRegistro = [assunto(1, { acerto: 0.8, visto: true }), assunto(2, { acerto: 0.3, visto: true }), assunto(3, { acerto: 0.3, visto: true })];
+  assert.deepEqual(assuntosDe(montar(60, comAssuntos(comRegistro))), [2, 3, 1, 2]);
+});
+
+test('E02-REQ-16: leitura só no primeiro bloco do assunto novo', () => {
+  const b = montar(60).filter((x) => x.materiaId === CONST);
+  assert.deepEqual(b.map((x) => [x.duracao, x.leitura]), [[42, 14], [42, 0], [42, 0], [42, 0]]);
+  const visto = montar(60, comAssuntos([assunto(1, { visto: true })])).filter((x) => x.materiaId === CONST);
+  assert.ok(visto.every((x) => x.leitura === 0));
+});
+
+test('E02-REQ-05: começa hoje, segue o tempo de cada dia da semana e pula dia sem estudo', () => {
+  const tempos = [0, 60, 0, 60, 0, 240, 10]; // qua 1 h, sex 4 h, seg 1 h
+  const b = montarCiclo({ materias: EDITAL, tempos, hoje: HOJE });
+  assert.deepEqual([...new Set(b.map((x) => x.dia))], ['2026-12-23', '2026-12-25', '2026-12-28', '2026-12-30', '2027-01-01']);
+  // Último dia: só o que falta das específicas; a base recebe a dose normal.
+  assert.deepEqual(doDia(b, '2027-01-01').map((x) => [x.faixa, x.duracao]), [['base', 36], ['base', 36], ['especifica', 56]]);
+  // Primeiro dia sem estudo: o ciclo começa no próximo.
+  assert.equal(montarCiclo({ materias: EDITAL, tempos, hoje: '2026-12-24' })[0].dia, '2026-12-25');
+});
+
+test('teto técnico: peso absurdo não trava a montagem', () => {
+  const b = montar(60, [M(1, 1e12, false), M(2, 0.001, false)]);
+  assert.equal(new Set(b.map((x) => x.dia)).size, 366);
+  assert.deepEqual(montar(60, []), []);
+});

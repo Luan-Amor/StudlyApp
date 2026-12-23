@@ -21,6 +21,7 @@ const EXPECTED_TABLES = [
   'cadastro',
   'caderno_erro',
   'faixa_horario',
+  'limite_dia',
   'materia',
   'prova',
   'registro_bloco',

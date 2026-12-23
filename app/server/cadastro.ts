@@ -6,6 +6,9 @@ import {
   faltas,
   dataErro,
   hojeLocal,
+  limiteErro,
+  LIMITE_TEXTO,
+  NOME_DIA,
   pesoErro,
   sobreposicoes,
   textoConflito,
@@ -17,6 +20,7 @@ import {
   type Modo,
   type Topico,
 } from '../shared/cadastro.ts';
+import { garantirCiclo } from './ciclo.ts';
 
 /** Resultado de uma gravação: o cadastro inteiro, ou a lista do que foi recusado (nada gravado). */
 export type Resultado = { ok: true; cadastro: Cadastro } | { ok: false; status: 400 | 422; erros: string[] };
@@ -101,10 +105,14 @@ export function lerCadastro(db: DatabaseSync): Cadastro {
       fim_min: number;
     }[]
   ).map((f) => ({ id: f.id, tipo: f.tipo, dia: f.dia_semana, inicio: f.inicio_min, fim: f.fim_min }));
+  const limites: (number | null)[] = Array(7).fill(null);
+  for (const l of db.prepare('SELECT dia_semana, minutos FROM limite_dia').all() as { dia_semana: number; minutos: number }[]) {
+    limites[l.dia_semana] = l.minutos;
+  }
   const concluido =
     (db.prepare('SELECT concluido_em FROM cadastro WHERE id = 1').get() as { concluido_em: string | null } | undefined)
       ?.concluido_em != null;
-  return { concluido, edital, prova, semana };
+  return { concluido, edital, prova, semana, limites };
 }
 
 // Forma da entrada ----------------------------------------------------------
@@ -168,6 +176,20 @@ function lerSemana(v: unknown): Faixa[] {
   });
 }
 
+/** Sete limites em minutos, por dia_semana (nulo = não informado), e o motivo de cada recusa. */
+function lerLimites(v: unknown): { limites: (number | null)[]; erros: string[] } {
+  const l = lista(v);
+  if (l.length !== 7) throw new Malformado('limites deve ter sete posições');
+  const erros: string[] = [];
+  const limites = l.map((x, dia) => {
+    if (x === null) return null;
+    const e = typeof x === 'number' ? limiteErro(x) : LIMITE_TEXTO;
+    if (e) erros.push(`Limite de ${NOME_DIA[dia]}: ${e}`);
+    return e ? null : (x as number);
+  });
+  return { limites, erros };
+}
+
 function protegido(fn: () => Resultado): Resultado {
   try {
     return fn();
@@ -214,7 +236,7 @@ export function salvarEdital(db: DatabaseSync, corpo: unknown, hoje = hojeLocal(
       });
     });
     if (modo === 'aba') {
-      for (const f of faltas({ edital, prova: null, semana: [] }, hoje, 'edital')) erros.push(f.texto);
+      for (const f of faltas({ edital, prova: null, semana: [], limites: [] }, hoje, 'edital')) erros.push(f.texto);
     }
     if (erros.length) return { ok: false, status: 422, erros: [...new Set(erros)] };
 
@@ -312,21 +334,26 @@ export function salvarProva(db: DatabaseSync, corpo: unknown, hoje = hojeLocal()
 
 // Semana-tipo ---------------------------------------------------------------
 
-/** Substitui todas as faixas, depois de conferir cada uma e as sobreposições. */
+/**
+ * Substitui todas as faixas e os limites, depois de conferir cada um e as sobreposições.
+ * Sem `limites` no corpo, ficam os que já estavam salvos. Se o cadastro já estava concluído
+ * e não tinha ciclo (faltavam os limites), monta o 1º ciclo na mesma transação.
+ */
 export function salvarSemana(db: DatabaseSync, corpo: unknown, hoje = hojeLocal()): Resultado {
   return protegido(() => {
     const b = obj(corpo);
     const modo = modoDe(b.modo);
     const semana = lerSemana(b.semana);
+    const { limites, erros } =
+      b.limites === undefined ? { limites: lerCadastro(db).limites, erros: [] as string[] } : lerLimites(b.limites);
 
-    const erros: string[] = [];
     for (const f of semana) {
       const e = faixaErro(f);
       if (e) erros.push(e);
     }
     if (!erros.length) for (const c of sobreposicoes(semana)) erros.push(textoConflito(c));
     if (!erros.length && modo === 'aba') {
-      for (const f of faltas({ edital: [], prova: null, semana }, hoje, 'semana')) erros.push(f.texto);
+      for (const f of faltas({ edital: [], prova: null, semana, limites }, hoje, 'semana')) erros.push(f.texto);
     }
     if (erros.length) return { ok: false, status: 422, erros: [...new Set(erros)] };
 
@@ -339,6 +366,13 @@ export function salvarSemana(db: DatabaseSync, corpo: unknown, hoje = hojeLocal(
         if (id !== null) usados.add(id);
         ins.run(id, f.tipo, f.dia, f.inicio, f.fim);
       }
+      db.exec('DELETE FROM limite_dia');
+      const insLimite = db.prepare('INSERT INTO limite_dia (dia_semana, minutos) VALUES (?, ?)');
+      limites.forEach((m, dia) => {
+        if (m !== null) insLimite.run(dia, m);
+      });
+      const novo = lerCadastro(db);
+      if (novo.concluido && !faltas(novo, hoje, 'semana').length) garantirCiclo(db, novo, hoje);
     });
     return { ok: true, cadastro: lerCadastro(db) };
   });
@@ -346,11 +380,14 @@ export function salvarSemana(db: DatabaseSync, corpo: unknown, hoje = hojeLocal(
 
 // Conclusão -----------------------------------------------------------------
 
-/** Conclui o cadastro se nada faltar; grava concluido_em. */
+/** Conclui o cadastro se nada faltar: grava concluido_em e o 1º ciclo, ou nenhum dos dois. */
 export function concluir(db: DatabaseSync, hoje = hojeLocal(), agora = new Date()): Resultado {
   const atual = lerCadastro(db);
   const f = faltas(atual, hoje);
   if (f.length) return { ok: false, status: 422, erros: f.map((x) => x.texto) };
-  if (!atual.concluido) db.prepare('UPDATE cadastro SET concluido_em = ? WHERE id = 1').run(agoraLocal(agora));
+  transacao(db, () => {
+    if (!atual.concluido) db.prepare('UPDATE cadastro SET concluido_em = ? WHERE id = 1').run(agoraLocal(agora));
+    garantirCiclo(db, atual, hoje);
+  });
   return { ok: true, cadastro: lerCadastro(db) };
 }

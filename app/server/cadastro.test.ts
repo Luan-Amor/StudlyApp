@@ -4,7 +4,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { start, type Running } from './index.ts';
-import { hojeLocal, type Cadastro, type Materia } from '../shared/cadastro.ts';
+import { hojeLocal, LIMITE_ALTO, LIMITE_NEGATIVO, LIMITE_TEXTO, SEMANA_CURTA, SEMANA_SEM_ESTUDO, type Cadastro, type Materia } from '../shared/cadastro.ts';
 
 const tmp = mkdtempSync(join(tmpdir(), 'studly-cadastro-'));
 after(() => rmSync(tmp, { recursive: true, force: true }));
@@ -33,7 +33,8 @@ function api(base: string) {
     get: () => call('GET', '/api/cadastro'),
     edital: (edital: unknown, modo = 'rascunho') => call('PUT', '/api/cadastro/edital', { modo, edital }),
     prova: (data: string | null, modo = 'rascunho') => call('PUT', '/api/cadastro/prova', { modo, data }),
-    semana: (semana: unknown, modo = 'rascunho') => call('PUT', '/api/cadastro/semana', { modo, semana }),
+    semana: (semana: unknown, modo = 'rascunho', limites?: unknown) =>
+      call('PUT', '/api/cadastro/semana', { modo, semana, limites }),
     concluir: () => call('POST', '/api/cadastro/concluir'),
     raw: call,
   };
@@ -58,13 +59,15 @@ const EDITAL: Materia[] = [
   { nome: 'Raciocínio Lógico', peso: 10, faixaBase: true, assuntos: [{ nome: 'Lógica', topicos: [{ nome: 'Conectivos' }] }] },
 ];
 const SONO_TODOS = [0, 1, 2, 3, 4, 5, 6].map((d) => ({ tipo: 'sono', dia: d, inicio: 1380, fim: 420 }));
+const LIMITES = [0, 60, 90, 60, 60, 60, 240];
+const SEM_LIMITES = Array(7).fill(null);
 
 test('banco novo: cadastro vazio e não concluído', async () => {
   const a = await app();
   try {
     const r = await a.api.get();
     assert.equal(r.status, 200);
-    assert.deepEqual(r.body, { concluido: false, edital: [], prova: null, semana: [] });
+    assert.deepEqual(r.body, { concluido: false, edital: [], prova: null, semana: [], limites: SEM_LIMITES });
   } finally {
     await a.close();
   }
@@ -194,7 +197,7 @@ test('semana: sobreposição recusada (inclusive na madrugada) sem gravar nada; 
     assert.deepEqual(igual.body.erros, ['O início e o fim são iguais. Mude um dos dois.']);
 
     // Aba exige sono nos sete dias; sono de sexta 23–07 cobre o sábado.
-    const semSono = await a.api.semana(SONO_TODOS.filter((f) => f.dia >= 1 && f.dia <= 5), 'aba');
+    const semSono = await a.api.semana(SONO_TODOS.filter((f) => f.dia >= 1 && f.dia <= 5), 'aba', LIMITES);
     assert.equal(semSono.status, 422);
     assert.deepEqual(semSono.body.erros, ['Falta o sono em: domingo.']);
     assert.equal(encosta.body.semana.length, (await a.api.get()).body.semana.length);
@@ -214,12 +217,13 @@ test('concluir incompleto = 422 com as faltas; completo grava e o GET devolve co
       'Direito: falta pelo menos um tópico.',
       'Data da prova: falta informar.',
       'Falta o sono dos sete dias.',
+      'Falta o limite de estudo dos sete dias.',
     ]);
     assert.equal((await a.api.get()).body.concluido, false);
 
     await a.api.edital(EDITAL);
     await a.api.prova(dia(30));
-    await a.api.semana(SONO_TODOS);
+    await a.api.semana(SONO_TODOS, 'rascunho', LIMITES);
     const ok = await a.api.concluir();
     assert.equal(ok.status, 200);
     assert.equal(ok.body.concluido, true);
@@ -238,7 +242,7 @@ test('dados sobrevivem a fechar e reabrir o banco', async () => {
   try {
     await a.api.edital(EDITAL);
     await a.api.prova(dia(10));
-    await a.api.semana(SONO_TODOS);
+    await a.api.semana(SONO_TODOS, 'rascunho', LIMITES);
     antes = (await a.api.get()).body;
   } finally {
     await a.close();
@@ -294,6 +298,43 @@ test('id liberado por exclusão não vai para item novo: Desfazer devolve o anti
     assert.deepEqual(assuntos.find((x) => x.id === removido.id), removido);
     assert.deepEqual(assuntos.find((x) => x.id === novo.id), novo);
     assert.equal(new Set(assuntos.map((x) => x.id)).size, assuntos.length);
+  } finally {
+    await a.close();
+  }
+});
+
+test('E02-REQ-01/02: limites recusados com o motivo da tela, sem gravar nada; semana sem estudo não conclui', async () => {
+  const a = await app();
+  try {
+    await a.api.edital(EDITAL);
+    await a.api.prova(dia(30));
+    assert.deepEqual((await a.api.semana(SONO_TODOS, 'rascunho', LIMITES)).body.limites, LIMITES);
+    const com = (terca: unknown) => LIMITES.map((l, d) => (d === 2 ? terca : l));
+    for (const [v, motivo] of [[-1, LIMITE_NEGATIVO], ['abc', LIMITE_TEXTO], [1500, LIMITE_ALTO]] as const) {
+      const r = await a.api.semana([], 'rascunho', com(v));
+      assert.equal(r.status, 422);
+      assert.deepEqual(r.body.erros, [`Limite de terça: ${motivo}`]);
+    }
+    assert.equal((await a.api.semana(SONO_TODOS, 'rascunho', [60])).status, 400);
+    // Sem limites no corpo, ficam os salvos.
+    assert.deepEqual((await a.api.semana(SONO_TODOS)).body.limites, LIMITES);
+
+    for (const [limites, erro] of [
+      [com(null), 'Falta o limite de estudo em: terça.'],
+      [Array(7).fill(0), SEMANA_SEM_ESTUDO],
+      [Array(7).fill(14), SEMANA_CURTA],
+    ] as const) {
+      const antes = (await a.api.get()).body;
+      const aba = await a.api.semana(SONO_TODOS, 'aba', limites);
+      assert.equal(aba.status, 422);
+      assert.deepEqual(aba.body.erros, [erro]);
+      assert.deepEqual((await a.api.get()).body, antes);
+      await a.api.semana(SONO_TODOS, 'rascunho', limites);
+      const r = await a.api.concluir();
+      assert.equal(r.status, 422);
+      assert.deepEqual(r.body.erros, [erro]);
+      assert.equal((await a.api.get()).body.concluido, false);
+    }
   } finally {
     await a.close();
   }

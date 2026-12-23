@@ -77,3 +77,4 @@ Verify: O usuário deixa passar um dia sem estudar e vê a mesma sequência a pa
 ## Notes
 
 - Verificação extra (risco alto): simular 30 dias com faltas alternadas e conferir que nenhum bloco some nem se repete fora da sequência.
+- Da 2.1: garantirCiclo (app/server/ciclo.ts) só monta quando não há bloco algum; ao refazer na edição, trocar essa regra e conferir que o aviso de específicas que não cabem some quando elas passarem a caber. Ciclo só da base (7 dias) não tem bloco específico, então E02-REQ-23 precisa de outro gatilho de fim para ele.

@@ -30,8 +30,9 @@ O salvamento tem duas regras:
 | --- | --- | --- | --- |
 | Passo 1: Edital | App aberto sem cadastro concluído | Matérias, pesos, faixa base, assuntos e tópicos | E01-REQ-02 a 06 |
 | Passo 2: Data da prova | "Continuar" ou bolinha 2 | Data da prova | E01-REQ-07, 08 |
-| Passo 3: Semana-tipo | "Continuar" ou bolinha 3 | Faixas de trabalho, curso e sono; concluir | E01-REQ-09 a 12 |
-| Tela inicial (provisória) | Conclusão, ou app aberto com cadastro concluído | Espaço do épico 3, com "Editar cadastro" | E01-REQ-12, 14 |
+| Passo 3: Semana-tipo | "Continuar" ou bolinha 3 | Faixas de trabalho, curso e sono; limite de estudo por dia; concluir | E01-REQ-09 a 12, E02-REQ-01 e 02 |
+| Tela inicial (provisória) | Conclusão, ou app aberto com cadastro concluído | Espaço do épico 3, com "Meu ciclo" e "Editar cadastro" | E01-REQ-12, 14, E02-REQ-17 |
+| Meu ciclo | "Meu ciclo" na tela inicial | Blocos pendentes por dia; pede os limites se faltarem | E02-REQ-04, 17, 18 |
 | Seu cadastro | "Editar cadastro" | As mesmas três partes, em abas | E01-REQ-14 |
 | Diálogo "Sair sem salvar?" | Sair de "Seu cadastro" com alteração pendente | Evitar perda | E01-REQ-14 |
 
@@ -92,6 +93,19 @@ As abas da edição usam os mesmos componentes e as mesmas recusas dos passos.
 - Cada dia mostra o total de horas livres.
 - Se o formulário tiver início e fim preenchidos, "Concluir cadastro" e "Salvar" tentam gravar essa faixa primeiro. Se ela for recusada, a tela não avança.
 
+### Limite de estudo por dia
+
+- Um campo de texto por dia, de segunda a domingo, abaixo da semana.
+- Número sem unidade é em horas: `4`, `1,5`, `1h30`, `1:30`. Minutos levam a unidade: `40 min`. `0` é dia sem estudo.
+- O app escreve ao lado o que entendeu: "1 h 30 min", "sem estudo".
+
+### Meu ciclo
+
+- Um painel por dia, com o total de cada faixa. Os blocos da base vêm antes dos específicos.
+- Cada bloco mostra faixa, matéria, assunto, duração e questões. Assunto novo mostra os minutos de leitura ou resumo.
+- Cadastro concluído antes de os limites existirem: a tela mostra os campos de limite e "Salvar limites"; ao salvar, mostra o ciclo.
+- Estados: "Abrindo seu ciclo…"; falha com "Tentar de novo"; aviso quando as específicas não couberam em nenhum dia.
+
 ### Seu cadastro
 
 - Três abas: Edital, Data da prova, Semana-tipo. Uma aba alterada mostra "(não salvo)".
@@ -108,6 +122,7 @@ As abas da edição usam os mesmos componentes e as mesmas recusas dos passos.
 | Data passada | Ao informar a data | Mantém o digitado, marca o campo, escreve o motivo. A última data válida continua salva. | E01-REQ-08 |
 | Horários sobrepostos | Ao adicionar ou alterar | Não grava nada, nem os outros dias marcados. Descreve cada par em conflito e destaca as duas faixas na semana. | E01-REQ-10 |
 | Faixa incompleta, ou início igual ao fim | Ao adicionar ou alterar | Não grava. Escreve o que corrigir. | E01-REQ-09 |
+| Limite inválido (vazio, negativo, texto, mais de 24 h) | Ao sair do campo | Mantém o digitado, marca o campo, escreve o motivo. O último limite válido continua salvo. | E02-REQ-01 |
 | Cadastro incompleto | Em "Concluir cadastro" | Mostra no topo a lista de faltas dos três passos. Cada falta leva ao campo que a resolve. | E01-REQ-11 |
 | Erro na edição | Em "Salvar" | Mesma lista, só com a aba aberta. Nada da aba é gravado. | E01-REQ-14 |
 
@@ -123,7 +138,8 @@ O cadastro está completo com:
 2. peso válido em toda matéria;
 3. pelo menos um tópico em toda matéria;
 4. data de hoje ou futura;
-5. sono em cada um dos sete dias.
+5. sono em cada um dos sete dias;
+6. limite de estudo informado nos sete dias, com pelo menos um dia de 15 min ou mais de estudo.
 
 Um dia tem sono quando qualquer parte de uma faixa de sono cai nele. Exemplo: o sono de sexta, 23:00–07:00, cobre sexta e sábado. Assim, quem dorme sábado só depois da meia-noite não fica bloqueado.
 
@@ -164,6 +180,14 @@ Nenhuma matéria marcada como base não bloqueia: o épico não exige.
 | Exclusão | "“Direito Administrativo” excluída com 2 assuntos e 3 tópicos. Desfazer" | "Tem certeza?" |
 | Dia sem sono | "Falta o sono em: sábado, domingo." | "Semana-tipo incompleta" |
 | Nenhum sono | "Falta o sono dos sete dias." | |
+| Limite vazio | "Informe o limite. Se não vai estudar nesse dia, escreva 0." | "Campo obrigatório" |
+| Limite negativo | "O limite não pode ser negativo. Se não vai estudar nesse dia, escreva 0." | |
+| Limite com texto | "O limite precisa ser um tempo, como 4, 1h30 ou 40 min." | "Formato incorreto" |
+| Limite acima de 24 h | "O limite não pode passar de 24 horas. Para minutos, escreva “40 min”." | |
+| Dia sem limite | "Falta o limite de estudo em: terça." | |
+| Sete limites em zero | "Os sete dias estão sem estudo. Informe um limite maior que zero em pelo menos um dia para o app montar o ciclo." | |
+| Nenhum dia com 15 min | "Nenhum dia chega a 15 min de estudo. Aumente o limite de algum dia ou libere tempo na semana-tipo." | |
+| Específicas não couberam | "As matérias específicas não couberam em nenhum dia: o ciclo ficou só com a base. Aumente o limite de estudo de algum dia em “Editar cadastro”, na aba Semana-tipo." | |
 | Falha ao salvar | "Não consegui salvar. O que você digitou continua nesta tela." | "Erro 500" |
 | Edição salva | "Alterações salvas." | "Sucesso!" |
 

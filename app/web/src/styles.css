@@ -498,6 +498,51 @@ input[aria-invalid='true'] {
   z-index: 2;
 }
 
+/* Limite de estudo por dia */
+.limites {
+  padding: 18px;
+  margin-top: 20px;
+}
+.lim {
+  display: grid;
+  grid-template-columns: 80px 120px 1fr;
+  gap: 12px;
+  align-items: center;
+  padding: 4px 0;
+}
+.lim label {
+  font-weight: 600;
+}
+.lim input {
+  width: 120px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Meu ciclo */
+.num {
+  font-variant-numeric: tabular-nums;
+}
+.dia {
+  padding: 14px 18px;
+  margin-top: 16px;
+}
+.dia .topo {
+  flex-wrap: wrap;
+}
+.blocos {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+}
+.blocos li {
+  display: grid;
+  grid-template-columns: 90px 1fr 290px;
+  gap: 12px;
+  align-items: baseline;
+  border-top: 1px solid var(--line);
+  padding: 10px 0;
+}
+
 /* Seu cadastro, tela inicial */
 .tabs {
   display: flex;
@@ -556,6 +601,10 @@ dialog::backdrop {
   }
   .mrow input.p {
     width: 64px;
+  }
+  .blocos li {
+    grid-template-columns: 1fr;
+    gap: 2px;
   }
   .wrap {
     padding: 16px;

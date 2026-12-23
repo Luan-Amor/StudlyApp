@@ -8,6 +8,15 @@ import {
   faixaErro,
   faltas,
   hojeLocal,
+  LIMITE_ALTO,
+  LIMITE_NEGATIVO,
+  LIMITE_TEXTO,
+  LIMITE_VAZIO,
+  limiteErro,
+  limiteMinutos,
+  SEMANA_CURTA,
+  SEMANA_SEM_ESTUDO,
+  tempoEstudo,
   minutos,
   minutosLivres,
   participacoes,
@@ -137,6 +146,7 @@ test('faltas: matéria sem tópico, peso, data e sono, com alvo de cada uma', ()
     ],
     prova: '2026-12-22',
     semana: [SEG, 2, 3, 4, SEX].map((d) => F('sono', d, '21:00', '23:00')),
+    limites: Array(7).fill('4'),
   };
   const f = faltas(c, hoje);
   assert.deepEqual(
@@ -154,9 +164,50 @@ test('faltas: matéria sem tópico, peso, data e sono, com alvo de cada uma', ()
   assert.deepEqual(f[5].alvo, { aba: 'semana', dias: [SAB, DOM] });
   // Por aba: só a aba pedida.
   assert.deepEqual(faltas(c, hoje, 'prova').map((x) => x.texto), ['Data da prova: a data informada já passou.']);
-  assert.deepEqual(faltas({ edital: [], prova: null, semana: [] }, hoje).map((x) => x.texto), [
+  assert.deepEqual(faltas({ edital: [], prova: null, semana: [], limites: [] }, hoje).map((x) => x.texto), [
     'Edital: cadastre pelo menos uma matéria com um tópico.',
     'Data da prova: falta informar.',
     'Falta o sono dos sete dias.',
+    'Falta o limite de estudo dos sete dias.',
   ]);
+});
+
+test('E02-REQ-01: limite em horas ou minutos; −1, "abc" e 25 h recusados com o motivo', () => {
+  const casos: [string, number][] = [
+    ['4', 240], ['4h', 240], ['1,5', 90], ['1.5 h', 90], ['1h30', 90], ['1 h 30 min', 90], ['1:30', 90],
+    ['40min', 40], ['40 min', 40], ['90 min', 90], ['0', 0], ['24', 1440], ['24:00', 1440],
+  ];
+  for (const [t, min] of casos) {
+    assert.equal(limiteMinutos(t), min, t);
+    assert.equal(limiteErro(t), '', t);
+  }
+  for (const v of ['', '  ', null]) assert.equal(limiteErro(v), LIMITE_VAZIO);
+  for (const v of ['-1', '−1', '-0:30', -1]) assert.equal(limiteErro(v), LIMITE_NEGATIVO, String(v));
+  for (const v of ['abc', '1h75', '1:5', '1,5,2', '4 dias', 1.5, NaN]) assert.equal(limiteErro(v), LIMITE_TEXTO, String(v));
+  for (const v of ['25', '25 h', '24h01', '40', '1441 min', 1441]) assert.equal(limiteErro(v), LIMITE_ALTO, String(v));
+});
+
+test('E02-REQ-02: limite faltando, recusado, tudo zero e semana curta demais, com o campo de cada falta', () => {
+  const sono = [0, 1, 2, 3, 4, 5, 6].map((d) => F('sono', d, '23:00', '07:00'));
+  const f = (limites: (string | number | null)[], semana = sono) =>
+    faltas({ edital: [], prova: null, semana, limites }, '2026-12-23', 'semana');
+  assert.deepEqual(f([60, 60, '', 60, 60, 60, null]), [
+    { texto: 'Falta o limite de estudo em: terça, sábado.', alvo: { aba: 'semana', campo: 'limite', dia: 2 } },
+  ]);
+  assert.deepEqual(f([60, 60, 'abc', 60, 60, 60, 60]), [
+    { texto: 'Limite de terça: o valor informado não é válido.', alvo: { aba: 'semana', campo: 'limite', dia: 2 } },
+  ]);
+  assert.deepEqual(f(Array(7).fill('0')).map((x) => x.texto), [SEMANA_SEM_ESTUDO]);
+  assert.deepEqual(f([0, 14, 14, 0, 14, 14, 14]).map((x) => x.texto), [SEMANA_CURTA]);
+  // Limite alto não adianta sem tempo livre; 15 min em um dia já bastam.
+  const cheia = [0, 1, 2, 3, 4, 5, 6].map((d) => F('sono', d, '00:00', '23:50'));
+  assert.deepEqual(f(Array(7).fill(240), cheia).map((x) => x.texto), [SEMANA_CURTA]);
+  assert.deepEqual(f([0, 15, 0, 0, 0, 0, 0]), []);
+});
+
+test('E02-REQ-03: tempo do dia é o menor entre limite e tempo livre', () => {
+  const semana = [F('sono', SEG, '00:00', '22:00')];
+  assert.equal(tempoEstudo(semana, Array(7).fill(240), SEG), 120);
+  assert.equal(tempoEstudo(semana, Array(7).fill(240), 2), 240);
+  assert.equal(tempoEstudo(semana, Array(7).fill(null), 2), 0);
 });

@@ -4,7 +4,16 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 
 /** Versão do esquema gravada em PRAGMA user_version. */
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
+
+/**
+ * O que schema.sql não alcança num banco que já existe (colunas novas), por versão de chegada.
+ * Só acrescenta: nenhum dado é alterado ou apagado.
+ */
+const MIGRACOES: Record<number, string> = {
+  2: `ALTER TABLE bloco_planejado ADD COLUMN dia TEXT;
+      ALTER TABLE bloco_planejado ADD COLUMN leitura_min INTEGER NOT NULL DEFAULT 0 CHECK (leitura_min >= 0);`,
+};
 
 const SCHEMA_PATH = join(import.meta.dirname, 'schema.sql');
 
@@ -39,6 +48,8 @@ export function openDb(path: string = resolveDbPath()): DatabaseSync {
   db.exec('BEGIN');
   try {
     db.exec(readFileSync(SCHEMA_PATH, 'utf8'));
+    // Versão 0 = arquivo novo: o esquema acima já o criou completo.
+    if (current > 0) for (let v = current + 1; v <= SCHEMA_VERSION; v++) if (MIGRACOES[v]) db.exec(MIGRACOES[v]);
     db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
     db.exec('COMMIT');
   } catch (err) {

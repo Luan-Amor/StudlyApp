@@ -1,80 +1,8 @@
 // E2E da história 1.2 (cadastro do primeiro acesso): linhas "Teste e2e" e "Teste negativo"
 // da Verification, com o servidor de verdade e banco temporário.
-import { test as base, expect, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { DatabaseSync } from 'node:sqlite';
-import { bancoNovo, subir, type Servidor } from './servidor.ts';
-
-interface App {
-  url: string;
-  dbPath: string;
-  /** Para e sobe o servidor no mesmo banco (como fechar e reabrir o app). */
-  reiniciar(antes?: () => void): Promise<void>;
-  ler(): Promise<any>;
-  put(secao: string, corpo: unknown): Promise<void>;
-  /** Preenche o cadastro inteiro pela API (para os testes que começam depois do onboarding). */
-  semear(opts?: { concluir?: boolean }): Promise<void>;
-}
-
-const test = base.extend<{ app: App }>({
-  app: async ({}, use) => {
-    const banco = bancoNovo();
-    let srv: Servidor = await subir(banco.dbPath);
-    const app: App = {
-      get url() {
-        return srv.url;
-      },
-      dbPath: banco.dbPath,
-      async reiniciar(antes) {
-        await srv.parar();
-        antes?.();
-        srv = await subir(banco.dbPath);
-      },
-      ler: async () => (await fetch(`${srv.url}/api/cadastro`)).json(),
-      async put(secao, corpo) {
-        const r = await fetch(`${srv.url}/api/cadastro/${secao}`, {
-          method: 'PUT',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify(corpo),
-        });
-        expect(r.status).toBe(200);
-      },
-      async semear(opts = {}) {
-        await app.put('edital', {
-          modo: 'aba',
-          edital: [
-            {
-              nome: 'Língua Portuguesa',
-              peso: 20,
-              faixaBase: true,
-              assuntos: [{ nome: 'Sintaxe', topicos: [{ nome: 'Concordância' }, { nome: 'Regência' }] }],
-            },
-            { nome: 'Direito Administrativo', peso: 25, faixaBase: false, assuntos: [{ nome: 'Atos', topicos: [{ nome: 'Atributos' }] }] },
-          ],
-        });
-        await app.put('prova', { modo: 'aba', data: dia(90) });
-        await app.put('semana', {
-          modo: 'aba',
-          semana: [0, 1, 2, 3, 4, 5, 6].map((d) => ({ tipo: 'sono', dia: d, inicio: 1380, fim: 420 })),
-        });
-        if (opts.concluir) {
-          const r = await fetch(`${srv.url}/api/cadastro/concluir`, { method: 'POST' });
-          expect(r.status).toBe(200);
-        }
-      },
-    };
-    await use(app);
-    await srv.parar();
-    banco.limpar();
-  },
-});
-
-/** Data local daqui a n dias, 'AAAA-MM-DD'. */
-function dia(n: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() + n);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-const br = (iso: string) => iso.split('-').reverse().join('/');
+import { br, dia, preencherLimites, test } from './app.ts';
 
 const nomeMateria = (p: Page) => p.getByRole('textbox', { name: 'Nome da matéria' });
 const passo = (p: Page, nome: string) => p.getByRole('navigation', { name: 'Passos do cadastro' }).getByRole('button', { name: nome });
@@ -311,6 +239,7 @@ test('E01-REQ-11: conclusão bloqueada com a lista de faltas, foco nela, e cada 
   await app.put('semana', {
     modo: 'rascunho',
     semana: [1, 2, 3, 4, 5].map((d) => ({ tipo: 'sono', dia: d, inicio: 0, fim: 420 })),
+    limites: Array(7).fill(60),
   });
   await page.goto(app.url);
   await expect(page.getByRole('heading', { name: 'O que cai na sua prova?' })).toBeVisible();
@@ -382,6 +311,7 @@ test('E01-REQ-12/13: cadastro completo pela tela conclui na tela inicial; reaber
   await page.getByRole('button', { name: 'Segunda a sexta' }).click();
   await page.locator('#f-inicio').fill('08:00');
   await page.locator('#f-fim').fill('17:00');
+  await preencherLimites(page, '1h30');
   // Concluir tenta gravar a faixa que está no formulário primeiro.
   await page.getByRole('button', { name: 'Concluir cadastro' }).click();
 

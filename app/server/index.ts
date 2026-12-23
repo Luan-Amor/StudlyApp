@@ -4,6 +4,7 @@ import { extname, join, normalize, resolve, sep } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { openDb, resolveDbPath, schemaVersion } from './db/open.ts';
 import { concluir, lerCadastro, salvarEdital, salvarProva, salvarSemana, type Resultado } from './cadastro.ts';
+import { lerCiclo } from './ciclo.ts';
 
 export const DEFAULT_PORT = 5317;
 const HOST = '127.0.0.1';
@@ -137,6 +138,11 @@ export function createHandler(db: DatabaseSync, webDir: string) {
     if (url.pathname.startsWith('/api/')) {
       if (url.pathname === '/api/health' && req.method === 'GET') {
         sendJson(res, 200, { ok: true, schemaVersion: schemaVersion(db) });
+        return;
+      }
+      if (url.pathname === '/api/ciclo') {
+        if (req.method !== 'GET') metodo(res);
+        else sendJson(res, 200, lerCiclo(db, lerCadastro(db)));
         return;
       }
       if (await rotaCadastro(db, req, res, url.pathname)) return;

@@ -18,6 +18,7 @@ import {
   type Tipo,
 } from '../../shared/cadastro.ts';
 import type { Ctx } from './ctx.ts';
+import { Limites } from './Limites.tsx';
 
 export interface FormFaixa {
   tipo: Tipo;
@@ -241,6 +242,7 @@ export function Semana({ ctx, form, setForm, adicionar, excluirFaixa, selecionar
           )}
         </section>
       </div>
+      <Limites ctx={ctx} />
     </>
   );
 }

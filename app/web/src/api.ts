@@ -1,6 +1,9 @@
 // Conversa com o servidor e modelo da tela (história 1.2).
 import {
+  limiteErro,
+  limiteMinutos,
   pesoNumero,
+  tempo,
   type Aba,
   type Cadastro,
   type CadastroRegra,
@@ -8,6 +11,7 @@ import {
   type Materia,
   type Modo,
 } from '../../shared/cadastro.ts';
+import type { Ciclo } from '../../shared/ciclo.ts';
 
 // Modelo da tela ----------------------------------------------------------
 // Cada item tem uma chave local (estável enquanto a tela vive); o id vem do servidor.
@@ -37,6 +41,12 @@ export interface MateriaT {
 export interface FaixaT extends Faixa {
   chave: string;
 }
+export interface LimiteT {
+  /** O que está escrito no campo (pode ser inválido). */
+  texto: string;
+  /** Último limite válido, em minutos (é o que o primeiro acesso grava). */
+  min: number | null;
+}
 export interface Dados {
   edital: MateriaT[];
   /** O que está no campo de data ('' se vazio). */
@@ -44,12 +54,16 @@ export interface Dados {
   /** Última data válida (é o que o primeiro acesso grava). */
   provaValida: string | null;
   semana: FaixaT[];
+  /** Por dia_semana (sete posições). */
+  limites: LimiteT[];
 }
 
 let seq = 0;
 export const novaChave = (): string => `k${++seq}`;
 
 export const pesoParaTexto = (p: number | null): string => (p === null ? '' : String(p).replace('.', ','));
+
+const limiteParaTexto = (min: number | null): string => (min === null ? '' : min === 0 ? '0' : tempo(min));
 
 export function deCadastro(c: Cadastro): Dados {
   return {
@@ -70,18 +84,32 @@ export function deCadastro(c: Cadastro): Dados {
     prova: c.prova ?? '',
     provaValida: c.prova,
     semana: c.semana.map((f) => ({ ...f, chave: novaChave() })),
+    limites: c.limites.map((min) => ({ texto: limiteParaTexto(min), min })),
   };
+}
+
+/** Troca em `para` a seção da aba pela de `de` (salvar e descartar na edição). */
+export function trocarSecao(para: Dados, de: Dados, aba: Aba): void {
+  if (aba === 'edital') para.edital = copia(de.edital);
+  else if (aba === 'prova') {
+    para.prova = de.prova;
+    para.provaValida = de.provaValida;
+  } else {
+    para.semana = copia(de.semana);
+    para.limites = copia(de.limites);
+  }
 }
 
 /** Cópia com chaves novas (para a edição trabalhar sobre o que está salvo). */
 export const copia = <T>(v: T): T => structuredClone(v);
 
-/** O que as regras de shared/cadastro.ts leem: peso e data como estão na tela. */
+/** O que as regras de shared/cadastro.ts leem: peso, data e limites como estão na tela. */
 export function regra(d: Dados): CadastroRegra {
   return {
     edital: d.edital.map((m) => ({ nome: m.nome, peso: m.pesoTexto, assuntos: m.assuntos })),
     prova: d.prova || null,
     semana: d.semana,
+    limites: d.limites.map((l) => l.texto),
   };
 }
 
@@ -99,9 +127,11 @@ export function assinatura(d: Dados, aba: Aba): string {
     );
   }
   if (aba === 'prova') return JSON.stringify(d.prova);
-  return JSON.stringify(
+  return JSON.stringify([
     d.semana.map((f) => [f.tipo, f.dia, f.inicio, f.fim]).sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))),
-  );
+    // "4" e "4 h" são o mesmo limite.
+    d.limites.map((l) => (limiteErro(l.texto) ? l.texto.trim() : limiteMinutos(l.texto))),
+  ]);
 }
 
 /** Chaves paralelas ao edital enviado, para casar os ids devolvidos. */
@@ -170,8 +200,17 @@ export function aplicarIds(edital: MateriaT[], mapa: Map<string, number>): void 
   }
 }
 
-export function semanaParaEnvio(semana: FaixaT[]): Faixa[] {
-  return semana.map(({ tipo, dia, inicio, fim }) => ({ tipo, dia, inicio, fim }));
+export interface SemanaEnvio {
+  semana: Faixa[];
+  limites: (number | null)[];
+}
+
+/** Faixas e limites. Rascunho manda o último limite válido; aba manda o escrito. */
+export function semanaParaEnvio(d: Dados, modo: Modo): SemanaEnvio {
+  return {
+    semana: d.semana.map(({ tipo, dia, inicio, fim }) => ({ tipo, dia, inicio, fim })),
+    limites: d.limites.map((l) => (modo === 'rascunho' ? l.min : limiteMinutos(l.texto))),
+  };
 }
 
 // HTTP --------------------------------------------------------------------
@@ -181,7 +220,9 @@ export type Resposta = { ok: true; cadastro: Cadastro } | { ok: false; erros: st
 /** Falha de rede ou do servidor (não é recusa): a tela mostra "Não consegui salvar". */
 export class FalhaRede extends Error {}
 
-async function chamar(method: string, path: string, body?: unknown): Promise<Resposta> {
+type Bruta = { ok: true; corpo: unknown } | { ok: false; erros: string[] };
+
+async function pedir(method: string, path: string, body?: unknown): Promise<Bruta> {
   const texto = body === undefined ? undefined : JSON.stringify(body);
   let r: Response;
   try {
@@ -200,7 +241,12 @@ async function chamar(method: string, path: string, body?: unknown): Promise<Res
     return { ok: false, erros: j.erros ?? [] };
   }
   if (!r.ok) throw new FalhaRede(`status ${r.status}`);
-  return { ok: true, cadastro: (await r.json()) as Cadastro };
+  return { ok: true, corpo: await r.json() };
+}
+
+async function chamar(method: string, path: string, body?: unknown): Promise<Resposta> {
+  const r = await pedir(method, path, body);
+  return r.ok ? { ok: true, cadastro: r.corpo as Cadastro } : r;
 }
 
 export const api = {
@@ -211,8 +257,13 @@ export const api = {
   },
   edital: (edital: Materia[], modo: Modo) => chamar('PUT', '/api/cadastro/edital', { modo, edital }),
   prova: (data: string | null, modo: Modo) => chamar('PUT', '/api/cadastro/prova', { modo, data }),
-  semana: (semana: Faixa[], modo: Modo) => chamar('PUT', '/api/cadastro/semana', { modo, semana }),
+  semana: (s: SemanaEnvio, modo: Modo) => chamar('PUT', '/api/cadastro/semana', { modo, ...s }),
   concluir: () => chamar('POST', '/api/cadastro/concluir'),
+  ciclo: async (): Promise<Ciclo> => {
+    const r = await pedir('GET', '/api/ciclo');
+    if (!r.ok) throw new FalhaRede('recusado');
+    return r.corpo as Ciclo;
+  },
 };
 
 // Fila de gravação do primeiro acesso ----------------------------------------

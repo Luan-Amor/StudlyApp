@@ -25,6 +25,7 @@ import {
   novaChave,
   regra,
   semanaParaEnvio,
+  trocarSecao,
   type Dados,
   type FaixaT,
   type MateriaT,
@@ -37,6 +38,8 @@ import { Data } from './Data.tsx';
 import { Semana, formVazio, temHorario, type FormFaixa } from './Semana.tsx';
 import { Faltas, type ItemFalta } from './Faltas.tsx';
 import { Inicio } from './Inicio.tsx';
+import { Limites } from './Limites.tsx';
+import { MeuCiclo, type EstadoCiclo } from './MeuCiclo.tsx';
 import { NOMES_ABA, SeuCadastro } from './SeuCadastro.tsx';
 
 type Vista =
@@ -44,10 +47,17 @@ type Vista =
   | { t: 'falha' }
   | { t: 'onboarding'; passo: number }
   | { t: 'inicio' }
+  | { t: 'ciclo' }
   | { t: 'edicao'; aba: number };
 
 const ABAS: Aba[] = ['edital', 'prova', 'semana'];
-const VAZIO: Dados = { edital: [], prova: '', provaValida: null, semana: [] };
+const VAZIO: Dados = {
+  edital: [],
+  prova: '',
+  provaValida: null,
+  semana: [],
+  limites: Array.from({ length: 7 }, () => ({ texto: '', min: null })),
+};
 
 /** Só o item excluído e onde ele estava: o Desfazer o devolve no edital atual, sem desfazer o resto. */
 type Desfazer = { msg: string; indice: number } & (
@@ -77,6 +87,7 @@ export function App() {
   const formRef = useRef<FormFaixa>(form);
   const [falhaSalvar, setFalhaSalvar] = useState(false);
   const [msg, setMsg] = useState('');
+  const [ciclo, setCiclo] = useState<EstadoCiclo>({ t: 'abrindo' });
   const [sairAberto, setSairAberto] = useState(false);
   const [, setTique] = useState(0);
   const foco = useRef<string | null>(null);
@@ -147,11 +158,11 @@ export function App() {
           if (!r.ok) throw new Error(r.erros.join(' '));
           ultimo.current.prova = JSON.stringify(r.cadastro.prova);
         } else {
-          const semana = semanaParaEnvio(d.semana);
-          if (ultimo.current.semana === JSON.stringify(semana)) return;
-          const r = await api.semana(semana, 'rascunho');
+          const envio = semanaParaEnvio(d, 'rascunho');
+          if (ultimo.current.semana === JSON.stringify(envio)) return;
+          const r = await api.semana(envio, 'rascunho');
           if (!r.ok) throw new Error(r.erros.join(' '));
-          ultimo.current.semana = JSON.stringify(semana);
+          ultimo.current.semana = JSON.stringify(envio);
         }
       },
       () => setFalhaSalvar(fila.current!.falhas.size > 0),
@@ -180,7 +191,7 @@ export function App() {
       ultimo.current = {
         edital: JSON.stringify(c.edital),
         prova: JSON.stringify(c.prova),
-        semana: JSON.stringify(semanaParaEnvio(d.semana)),
+        semana: JSON.stringify(semanaParaEnvio(d, 'rascunho')),
       };
       setSel(d.edital[0]?.chave ?? null);
       setVista(c.concluido ? { t: 'inicio' } : { t: 'onboarding', passo: 0 });
@@ -220,7 +231,8 @@ export function App() {
 
   const irFalta = (alvo: Alvo) => {
     // Na edição, uma falta da aba já aberta só leva ao campo: a lista e os erros continuam à vista.
-    const mesmaAba = vista.t === 'edicao' && vista.aba === ABAS.indexOf(alvo.aba);
+    // "Meu ciclo" só tem os campos de limite, então também não sai do lugar.
+    const mesmaAba = vista.t === 'ciclo' || (vista.t === 'edicao' && vista.aba === ABAS.indexOf(alvo.aba));
     if (!mesmaAba) ir(ABAS.indexOf(alvo.aba));
     if (alvo.aba === 'edital') {
       if (alvo.campo === 'materia') return focar('add-materia');
@@ -230,6 +242,8 @@ export function App() {
       focar(alvo.campo === 'peso' ? `peso-${m.chave}` : 'add-assunto');
     } else if (alvo.aba === 'prova') {
       focar('data');
+    } else if ('campo' in alvo) {
+      focar(`limite-${alvo.dia}`);
     } else {
       setForm(() => ({ ...formVazio('sono'), dias: alvo.dias }));
       focar('f-inicio');
@@ -403,10 +417,24 @@ export function App() {
     }
   };
 
-  // Edição: salvar só a aba aberta.
+  /** Abre "Meu ciclo" com o que está gravado. */
+  const abrirCiclo = async () => {
+    limparAvisos();
+    setTocados(new Set());
+    setForm(() => formVazio());
+    setCiclo({ t: 'abrindo' });
+    setVista({ t: 'ciclo' });
+    try {
+      setCiclo({ t: 'pronto', ciclo: await api.ciclo() });
+    } catch {
+      setCiclo({ t: 'falha' });
+    }
+  };
+
+  // Edição: salvar só a aba aberta. Em "Meu ciclo", os limites que faltavam (vão com a semana já salva).
   const salvarAba = async () => {
-    if (vista.t !== 'edicao') return;
-    const aba = ABAS[vista.aba];
+    if (vista.t !== 'edicao' && vista.t !== 'ciclo') return;
+    const aba = vista.t === 'ciclo' ? 'semana' : ABAS[vista.aba];
     setMsg('');
     if (aba === 'semana' && temHorario(formRef.current) && !adicionarFaixa()) return;
     const d = dadosRef.current;
@@ -422,7 +450,7 @@ export function App() {
           ? await api.edital(editalParaEnvio(d.edital, 'aba').edital, 'aba')
           : aba === 'prova'
             ? await api.prova(d.prova || null, 'aba')
-            : await api.semana(semanaParaEnvio(d.semana), 'aba');
+            : await api.semana(semanaParaEnvio(d, 'aba'), 'aba');
       if (!r.ok) {
         setErrosServidor(r.erros);
         setMostrarFaltas(true);
@@ -431,15 +459,13 @@ export function App() {
       }
       const novo = deCadastro(r.cadastro);
       const iSel = d.edital.findIndex((m) => m.chave === sel);
-      editar((x) => {
-        if (aba === 'edital') x.edital = copia(novo.edital);
-        else if (aba === 'prova') {
-          x.prova = novo.prova;
-          x.provaValida = novo.provaValida;
-        } else x.semana = copia(novo.semana);
-      });
+      editar((x) => trocarSecao(x, novo, aba));
       if (aba === 'edital') setSel(novo.edital[Math.max(0, iSel)]?.chave ?? null);
       setSalvo(novo);
+      if (vista.t === 'ciclo') {
+        await abrirCiclo();
+        return;
+      }
       limparAvisos();
       setMsg('Alterações salvas.');
     } catch {
@@ -452,13 +478,7 @@ export function App() {
   const descartar = () => {
     if (vista.t !== 'edicao') return;
     const aba = ABAS[vista.aba];
-    editar((x) => {
-      if (aba === 'edital') x.edital = copia(salvo.edital);
-      else if (aba === 'prova') {
-        x.prova = salvo.prova;
-        x.provaValida = salvo.provaValida;
-      } else x.semana = copia(salvo.semana);
-    });
+    editar((x) => trocarSecao(x, salvo, aba));
     limparAvisos();
     setTocados(new Set());
     setForm(() => formVazio());
@@ -486,7 +506,7 @@ export function App() {
 
   const tentarDeNovo = () => {
     setFalhaSalvar(false);
-    if (vista.t === 'edicao') {
+    if (vista.t !== 'onboarding') {
       void salvarAba();
       return;
     }
@@ -516,12 +536,12 @@ export function App() {
       </main>
     );
   }
-  if (vista.t === 'inicio') return <Inicio aoEditar={entrarEdicao} />;
+  if (vista.t === 'inicio') return <Inicio aoEditar={entrarEdicao} aoCiclo={() => void abrirCiclo()} />;
 
   const edicao = vista.t === 'edicao';
-  const i = edicao ? vista.aba : vista.passo;
+  const i = vista.t === 'edicao' ? vista.aba : vista.t === 'onboarding' ? vista.passo : ABAS.indexOf('semana');
   const ctx: Ctx = {
-    modo: edicao ? 'edicao' : 'onboarding',
+    modo: vista.t === 'onboarding' ? 'onboarding' : 'edicao',
     dados,
     hoje,
     editar,
@@ -535,7 +555,7 @@ export function App() {
   const itens: ItemFalta[] = [];
   if (mostrarFaltas) {
     const vistos = new Set<string>();
-    for (const f of faltas(regra(dados), hoje, edicao ? ABAS[i] : undefined)) {
+    for (const f of faltas(regra(dados), hoje, vista.t === 'onboarding' ? undefined : ABAS[i])) {
       vistos.add(f.texto);
       itens.push(f);
     }
@@ -556,7 +576,7 @@ export function App() {
         </div>
       )}
       {itens.length > 0 && (
-        <Faltas titulo={edicao ? 'Corrija antes de salvar' : 'Falta isto para concluir'} itens={itens} aoIr={irFalta} />
+        <Faltas titulo={vista.t === 'onboarding' ? 'Falta isto para concluir' : 'Corrija antes de salvar'} itens={itens} aoIr={irFalta} />
       )}
       {desfazer && (
         <div className="undo" role="status">
@@ -568,6 +588,27 @@ export function App() {
       )}
     </>
   );
+
+  if (vista.t === 'ciclo') {
+    return (
+      <MeuCiclo
+        estado={ciclo}
+        hoje={hoje}
+        aoVoltar={() => {
+          limparAvisos();
+          setVista({ t: 'inicio' });
+        }}
+        aoTentar={() => void abrirCiclo()}
+        aoSalvarLimites={() => void salvarAba()}
+        limites={
+          <>
+            {avisos}
+            <Limites ctx={ctx} />
+          </>
+        }
+      />
+    );
+  }
 
   const corpo =
     i === 0 ? (

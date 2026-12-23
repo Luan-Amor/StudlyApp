@@ -40,6 +40,8 @@ export interface Cadastro {
   /** 'AAAA-MM-DD' ou nulo. */
   prova: string | null;
   semana: Faixa[];
+  /** Limite de estudo em minutos, por dia_semana (sete posições); nulo enquanto não informado. */
+  limites: (number | null)[];
 }
 
 export type Aba = 'edital' | 'prova' | 'semana';
@@ -78,6 +80,11 @@ export function minutos(texto: string): number | null {
 /** "9 h" ou "9 h 30 min". */
 export function duracao(min: number): string {
   return `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ''}`;
+}
+
+/** "40 min", "9 h" ou "9 h 30 min". */
+export function tempo(min: number): string {
+  return min < 60 ? `${min} min` : duracao(min);
 }
 
 /** "Curso de segunda, 16:00–19:00". */
@@ -215,6 +222,82 @@ export function participacoes(pesos: readonly (string | number | null)[]): (numb
   return validos.map((p) => (p === null || !total ? null : Math.round((p / total) * 100)));
 }
 
+// Limite de estudo por dia ------------------------------------------------
+
+export const LIMITE_VAZIO = 'Informe o limite. Se não vai estudar nesse dia, escreva 0.';
+export const LIMITE_NEGATIVO = 'O limite não pode ser negativo. Se não vai estudar nesse dia, escreva 0.';
+export const LIMITE_TEXTO = 'O limite precisa ser um tempo, como 4, 1h30 ou 40 min.';
+export const LIMITE_ALTO = 'O limite não pode passar de 24 horas. Para minutos, escreva “40 min”.';
+
+/** Menor tempo de estudo que vira bloco, no dia e em cada faixa. */
+export const PISO_MIN = 15;
+
+/**
+ * Limite → minutos. Número já está em minutos; texto sem unidade é em horas
+ * ("4", "1,5", "1h30", "1:30", "40min"). Nulo se vazio; NaN se não for um tempo.
+ */
+export function limiteMinutos(v: string | number | null): number | null {
+  if (v === null || typeof v === 'number') return v;
+  const t = v.trim().toLowerCase().replace('−', '-');
+  if (t === '') return null;
+  const negativo = t.startsWith('-');
+  const s = t.replace(/^[-+]\s*/, '');
+  let min = NaN;
+  let r: RegExpExecArray | null;
+  if ((r = /^(\d+[.,]?\d*|[.,]\d+)\s*(?:h(?:oras?)?)?$/.exec(s))) min = Math.round(Number(r[1].replace(',', '.')) * 60);
+  else if ((r = /^(\d+):([0-5]\d)$/.exec(s) ?? /^(\d+)\s*h(?:oras?)?\s*([0-5]?\d)\s*(?:m(?:in(?:utos?)?)?)?$/.exec(s)))
+    min = Number(r[1]) * 60 + Number(r[2]);
+  else if ((r = /^(\d+)\s*m(?:in(?:utos?)?)?$/.exec(s))) min = Number(r[1]);
+  return negativo && min !== 0 ? -min : min;
+}
+
+/** Motivo da recusa do limite, ou '' se válido. */
+export function limiteErro(v: string | number | null): string {
+  const n = limiteMinutos(v);
+  if (n === null) return LIMITE_VAZIO;
+  if (!Number.isInteger(n)) return LIMITE_TEXTO;
+  if (n < 0) return LIMITE_NEGATIVO;
+  if (n > 1440) return LIMITE_ALTO;
+  return '';
+}
+
+/** Tempo de estudo do dia: o menor entre o limite e o tempo livre. */
+export function tempoEstudo(semana: readonly Faixa[], limites: readonly (number | null)[], dia: number): number {
+  return Math.min(limites[dia] ?? 0, minutosLivres(semana, dia));
+}
+
+export function textoFaltaLimite(dias: readonly number[]): string {
+  if (dias.length === 7) return 'Falta o limite de estudo dos sete dias.';
+  return `Falta o limite de estudo em: ${ordenarDias(dias)
+    .map((d) => NOME_DIA[d])
+    .join(', ')}.`;
+}
+
+export const SEMANA_SEM_ESTUDO =
+  'Os sete dias estão sem estudo. Informe um limite maior que zero em pelo menos um dia para o app montar o ciclo.';
+export const SEMANA_CURTA = `Nenhum dia chega a ${PISO_MIN} min de estudo. Aumente o limite de algum dia ou libere tempo na semana-tipo.`;
+
+/** O que falta nos limites: dias vazios, recusados, ou semana em que nenhum bloco cabe. */
+function faltasLimites(semana: readonly Faixa[], limites: readonly (string | number | null)[]): Falta[] {
+  const out: Falta[] = [];
+  const alvo = (dia: number): Alvo => ({ aba: 'semana', campo: 'limite', dia });
+  const erros = ORDEM_SEMANA.map((dia) => ({ dia, erro: limiteErro(limites[dia] ?? null) }));
+  const vazios = erros.filter((x) => x.erro === LIMITE_VAZIO).map((x) => x.dia);
+  if (vazios.length) out.push({ texto: textoFaltaLimite(vazios), alvo: alvo(vazios[0]) });
+  for (const x of erros) {
+    if (x.erro && x.erro !== LIMITE_VAZIO) {
+      out.push({ texto: `Limite de ${NOME_DIA[x.dia]}: o valor informado não é válido.`, alvo: alvo(x.dia) });
+    }
+  }
+  if (out.length) return out;
+  const min = limites.map(limiteMinutos);
+  if (min.every((m) => m === 0)) return [{ texto: SEMANA_SEM_ESTUDO, alvo: alvo(ORDEM_SEMANA[0]) }];
+  if (ORDEM_SEMANA.every((d) => tempoEstudo(semana, min, d) < PISO_MIN)) {
+    return [{ texto: SEMANA_CURTA, alvo: alvo(ORDEM_SEMANA[0]) }];
+  }
+  return [];
+}
+
 // Data --------------------------------------------------------------------
 
 /** Data local de hoje, 'AAAA-MM-DD'. */
@@ -274,18 +357,21 @@ export type Alvo =
   | { aba: 'edital'; campo: 'materia' }
   | { aba: 'edital'; campo: 'peso' | 'topico'; materia: number }
   | { aba: 'prova' }
-  | { aba: 'semana'; dias: number[] };
+  | { aba: 'semana'; dias: number[] }
+  | { aba: 'semana'; campo: 'limite'; dia: number };
 
 export interface Falta {
   texto: string;
   alvo: Alvo;
 }
 
-/** Forma mínima que as regras de falta leem (a tela passa o peso digitado, o servidor o número). */
+/** Forma mínima que as regras de falta leem (a tela passa peso e limite digitados, o servidor os números). */
 export interface CadastroRegra {
   edital: readonly { nome: string; peso: string | number | null; assuntos: readonly { topicos: readonly unknown[] }[] }[];
   prova: string | null;
   semana: readonly Faixa[];
+  /** Por dia_semana: texto digitado ou minutos. */
+  limites: readonly (string | number | null)[];
 }
 
 /** O que falta para concluir (ou para salvar a aba): textos de Voice and Tone. */
@@ -321,6 +407,7 @@ export function faltas(c: CadastroRegra, hoje: string, aba?: Aba): Falta[] {
   if (!aba || aba === 'semana') {
     const dias = diasSemSono(c.semana);
     if (dias.length) out.push({ texto: textoFaltaSono(dias), alvo: { aba: 'semana', dias } });
+    out.push(...faltasLimites(c.semana, c.limites));
   }
   return out;
 }
