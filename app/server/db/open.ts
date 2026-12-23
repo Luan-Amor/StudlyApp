@@ -1,0 +1,54 @@
+import { DatabaseSync } from 'node:sqlite';
+import { mkdirSync, readFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { dirname, join } from 'node:path';
+
+/** Versão do esquema gravada em PRAGMA user_version. */
+export const SCHEMA_VERSION = 1;
+
+const SCHEMA_PATH = join(import.meta.dirname, 'schema.sql');
+
+/**
+ * Onde fica o arquivo de dados:
+ * STUDLY_DB, se definido; senão $XDG_DATA_HOME/studlyapp/studly.db
+ * (padrão ~/.local/share/studlyapp/studly.db).
+ */
+export function resolveDbPath(env: NodeJS.ProcessEnv = process.env): string {
+  if (env.STUDLY_DB) return env.STUDLY_DB;
+  const dataHome = env.XDG_DATA_HOME || join(homedir(), '.local', 'share');
+  return join(dataHome, 'studlyapp', 'studly.db');
+}
+
+/**
+ * Abre (ou cria vazio) o arquivo de dados e aplica o esquema.
+ * Rodar de novo sobre um banco existente não apaga nada.
+ */
+export function openDb(path: string = resolveDbPath()): DatabaseSync {
+  mkdirSync(dirname(path), { recursive: true });
+  const db = new DatabaseSync(path);
+  db.exec('PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL;');
+
+  const current = (db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version;
+  if (current > SCHEMA_VERSION) {
+    db.close();
+    throw new Error(
+      `O arquivo de dados ${path} é de uma versão mais nova do app (esquema ${current}; este app conhece até ${SCHEMA_VERSION}).`,
+    );
+  }
+
+  db.exec('BEGIN');
+  try {
+    db.exec(readFileSync(SCHEMA_PATH, 'utf8'));
+    db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    db.close();
+    throw err;
+  }
+  return db;
+}
+
+export function schemaVersion(db: DatabaseSync): number {
+  return (db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version;
+}

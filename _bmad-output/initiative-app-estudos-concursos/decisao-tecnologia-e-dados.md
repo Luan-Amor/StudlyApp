@@ -1,0 +1,183 @@
+---
+title: "Decisão: tecnologia e modelo de dados do app"
+status: rascunho
+created: 2026-12-23
+ticket: _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/tickets/story-decidir-tecnologia-e-modelo-de-dados-do-app.md
+covers: [E01-REQ-01]
+invariants: [INV-12]
+schema_version: 1
+---
+
+# Decisão: tecnologia e modelo de dados do app
+
+Backlink: [iniciativa](initiative-app-estudos-concursos.md) · [glossário](glossary.md).
+
+Contrato que os épicos 1 a 7 adotam. O esquema executável é [`app/server/db/schema.sql`](../../app/server/db/schema.sql); se este registro e o esquema divergirem, corrija os dois na mesma mudança.
+
+**Status: rascunho.** Fica final só depois da aprovação do usuário (ver [Aprovação](#aprovação)).
+
+## Tecnologia escolhida
+
+**Opção A — Node 24 + TypeScript no servidor, SQLite embutido do Node (`node:sqlite`), telas em React + Vite.** Escolha do usuário em 2026-12-23.
+
+| Peça | Escolha |
+| --- | --- |
+| Servidor | Node 24, `node:http` puro, sem framework. TypeScript roda direto no Node (remoção de tipos), sem passo de build. |
+| Dados | SQLite pelo módulo `node:sqlite` do próprio Node: um arquivo no computador, sem servidor de banco. |
+| Telas | React + Vite. `npm start` gera as telas e o servidor as serve prontas, junto com `/api/*`. |
+| Testes | `node --test` no servidor, com banco em arquivo temporário. Playwright entra na história 1.2. |
+| Rede | Servidor ouve só em `127.0.0.1`. Nada de nuvem, CDN ou fonte externa: fonte do sistema (DESIGN.md). |
+
+**Motivo:** uma linguagem só (TypeScript) do banco à tela; o Node 24 já está instalado e traz SQLite embutido, então não há serviço nem binário extra para instalar; React + Vite comportam as telas interativas do cadastro (árvore do edital, semana-tipo, abas com "não salvo"); tudo roda com a rede desligada depois do `npm install`.
+
+### Opções descartadas
+
+| Opção | Prós | Contras | Por que não |
+| --- | --- | --- | --- |
+| B — Python/FastAPI + HTMX | Servidor simples; HTMX dispensa build das telas | Duas linguagens (Python + HTML/JS); árvore do edital e abas com estado local ficam trabalhosas em HTMX | O cadastro é interativo demais para HTMX sem JS próprio |
+| C — Só navegador, IndexedDB | Nenhum servidor; abre como página | Dados presos a um perfil de navegador (limpar dados apaga tudo); backup e consultas mais difíceis | Risco de perder os registros que medem o OKR-1 |
+
+## Como iniciar
+
+Requisitos: Linux com Node 24.2 ou mais novo (`import.meta.main`) e npm.
+
+```sh
+cd app
+npm install   # uma vez, com rede
+npm start     # gera as telas e sobe o app
+```
+
+O app abre em **http://localhost:5317**, sem login nem conta. Outra porta: `PORT=5400 npm start`. Se a porta estiver ocupada, o app diz `Porta 5317 ocupada; rode com PORT=<outra>` e sai com erro.
+
+## Onde ficam os dados
+
+- Arquivo `studly.db` em `$XDG_DATA_HOME/studlyapp/` — padrão `~/.local/share/studlyapp/studly.db`.
+- `STUDLY_DB=/caminho/arquivo.db` usa outro arquivo.
+- Se o arquivo não existir, o app o cria vazio com o esquema completo. Reabrir o app reabre o mesmo arquivo; nada é apagado.
+- Backup: com o app fechado, copie `studly.db` junto com `studly.db-wal` e `studly.db-shm`, se existirem (o banco usa WAL; copiar só o `.db` pode perder dados após uma queda).
+- Versão do esquema em `PRAGMA user_version` (hoje `1`). Um arquivo de versão mais nova que o app é recusado com mensagem.
+
+## Modelo de dados
+
+Convenções: `id` inteiro em toda tabela; datas `AAAA-MM-DD`; data e hora ISO 8601 local `AAAA-MM-DDTHH:MM:SS`; minutos como inteiros. Chaves estrangeiras ligadas (`PRAGMA foreign_keys = ON`).
+
+```mermaid
+erDiagram
+  materia ||--o{ assunto : tem
+  assunto ||--o{ topico : tem
+  materia ||--o{ bloco_planejado : "planeja"
+  assunto |o--o{ bloco_planejado : "planeja"
+  bloco_planejado |o--o{ registro_bloco : "registra"
+  assunto ||--o{ registro_bloco : "estudado em"
+  topico |o--o{ registro_bloco : "estudado em"
+  assunto ||--o{ caderno_erro : "entra no"
+```
+
+`prova`, `cadastro` e `faixa_horario` não se ligam às demais.
+
+### Edital: `materia` → `assunto` → `topico` (épico 1)
+
+| Tabela | Campo | Tipo | Regra |
+| --- | --- | --- | --- |
+| materia | nome | texto | obrigatório |
+| materia | peso | real | > 0; nulo enquanto não informado (o primeiro acesso salva campo a campo) |
+| materia | faixa_base | 0/1 | 1 = faixa base (doses diárias); 0 = específica (rotação) |
+| materia | ordem | inteiro | ordem na lista |
+| assunto | materia_id, nome, ordem | — | apagar a matéria apaga os assuntos |
+| topico | assunto_id, nome, ordem | — | apagar o assunto apaga os tópicos |
+
+Tópico com registros não pode ser apagado (`RESTRICT`); a regra de exclusão fica para os épicos 4 e 6 (questão estacionada na iniciativa).
+
+### Data da prova: `prova` (épico 1)
+
+Linha única (`id = 1`). `data` nula enquanto não informada.
+
+### Estado do cadastro: `cadastro` (épico 1)
+
+Linha única (`id = 1`), criada com o banco. `concluido_em` **nulo = cadastro não concluído**: o app abre no passo 1. Preenchido com data e hora quando o usuário conclui o cadastro.
+
+### Semana-tipo: `faixa_horario` (épico 1)
+
+| Campo | Tipo | Regra |
+| --- | --- | --- |
+| tipo | texto | `trabalho`, `curso` ou `sono` |
+| dia_semana | inteiro | 0 = domingo … 6 = sábado; o dia em que a faixa **começa** |
+| inicio_min | inteiro | minutos desde 00:00 (0–1439) |
+| fim_min | inteiro | 0–1439. **`fim_min < inicio_min` = termina no dia seguinte**; `fim_min = inicio_min` é recusado; terminar à meia-noite grava `fim_min = 0` |
+
+Exemplo: sono de sexta 23:00 às 07:00 → `dia_semana = 5, inicio_min = 1380, fim_min = 420`; pertence à sexta e cobre também o sábado (regra "um dia tem sono quando qualquer parte de uma faixa cai nele", EXPERIENCE.md). A tela mostra essa faixa em dois pedaços. Domingo continua na segunda.
+
+Sobreposição e sono obrigatório nos sete dias são regras de negócio da história 1.2, não do esquema.
+
+### Ciclo: `bloco_planejado` (épico 2)
+
+| Campo | Tipo | Regra |
+| --- | --- | --- |
+| faixa | texto | `base` ou `especifica` |
+| materia_id | inteiro | obrigatório |
+| assunto_id | inteiro | opcional |
+| atividade | texto | `questoes`, `resumo`, `revisao`, `leitura`, `aula` |
+| duracao_min | inteiro | > 0 |
+| ordem | inteiro | posição no ciclo; bloco não feito continua na sequência (INV-9) |
+| estado | texto | `pendente`, `em_andamento`, `feito` |
+
+### Registro de fim de bloco: `registro_bloco` (épico 4)
+
+| Campo | Tipo | Regra |
+| --- | --- | --- |
+| bloco_id | inteiro | bloco planejado de origem; opcional |
+| assunto_id | inteiro | obrigatório |
+| topico_id | inteiro | opcional |
+| atividade | texto | mesmas de `bloco_planejado` |
+| tempo_tipo | texto | `ativo` (questões, resumo, revisão) ou `passivo` (leitura, aula); o banco recusa combinação errada (INV-10) |
+| iniciado_em | data e hora | início do bloco |
+| minutos | inteiro | ≥ 0 |
+| refeitas, refeitas_certas | inteiros | questões erradas refeitas na revisão; não decidem nada (INV-3) |
+| novas, novas_certas | inteiros | questões novas; certas ≤ feitas |
+| novas_chutes | inteiro | acertos marcados como chute antes do gabarito (INV-1); ≤ certas |
+| novas_consultadas | inteiro | acertos com consulta (não são acerto limpo, INV-2); chutes + consultadas ≤ certas |
+| ajustado | 0/1 | 1 = tempo informado ou corrigido à mão, sem o cronômetro |
+
+### Caderno de erros: `caderno_erro` (épico 6)
+
+| Campo | Tipo | Regra |
+| --- | --- | --- |
+| assunto_id | inteiro | obrigatório; um assunto fica no caderno no máximo uma vez por vez |
+| degrau | inteiro | 1, 7 ou 30 dias |
+| proxima_revisao | data | quando a revisão vence (vencidas abrem a sessão, INV-8) |
+| entrou_em | data e hora | entrada no caderno |
+| saiu_em | data e hora | nulo = ainda no caderno; preenchido ao sair depois do degrau de 30 dias |
+
+## Termos do glossário no modelo
+
+Os termos calculados não têm coluna: saem dos dados acima, como descrito.
+
+| Termo | Onde fica |
+| --- | --- |
+| Acerto limpo | Calculado de `registro_bloco`: (`novas_certas` − `novas_chutes` − `novas_consultadas`) ÷ `novas`. Só questões novas (INV-3). |
+| Chute | Campo `registro_bloco.novas_chutes`; conta como erro e leva o assunto ao `caderno_erro` (INV-1). |
+| Bloco concluído | Calculado de `registro_bloco`: `novas` ≥ 10 no bloco (INV-5). Abaixo disso não conta nem aplica o limiar. |
+| Ritmo | Calculado de: blocos concluídos por semana (`registro_bloco`) vs. blocos necessários até `prova.data` para cobrir os `topico` ainda não fechados. |
+| Tempo ativo / passivo | Campo `registro_bloco.tempo_tipo` (+ `atividade`, `minutos`). Validade da leitura calculada de `registro_bloco` do mesmo `assunto_id`: uma leitura conta como estudo válido quando existe um registro posterior de `questoes` ou `resumo` desse assunto. A janela exata é decidida no épico 4. |
+| Prioridade | Calculado de: `materia.peso` × (1 − acerto limpo da matéria). |
+| Tópico fechado | Calculado de `registro_bloco` por `topico_id`: acerto limpo ≥ 70% nas novas (INV-4), contando só blocos com `novas` ≥ 10 (INV-5), e o assunto fora do `caderno_erro` aberto (INV-7: reabre ao voltar ao caderno). Alimenta a barra "% do edital fechado". **Ponto em aberto para o épico 4:** o registro de ~10 s (CAP-5) pede só o assunto e `topico_id` é opcional, então nenhum tópico fecha até o épico 4 decidir se o registro pede o tópico ou se o fechamento cai para o assunto. A barra "% do edital fechado" depende dessa decisão. |
+| Revisão | `registro_bloco` com `atividade = 'revisao'`: `refeitas`/`refeitas_certas` e depois `novas`. Só as novas decidem. O filtro de erros do QConcursos é só indicado na tela. |
+| Degraus da revisão | Campo `caderno_erro.degrau` (1 → 7 → 30) + `proxima_revisao` + `saiu_em`. Abaixo de 70% volta a 1 (INV-6). |
+| Faixa base / específicas | Campo `materia.faixa_base` e `bloco_planejado.faixa`. |
+
+Outros termos da iniciativa: edital = `materia`/`assunto`/`topico`; data da prova = `prova`; semana-tipo = `faixa_horario`; ciclo = `bloco_planejado`; **dias estudados (OKR-1)** = calculado de: dias distintos de `registro_bloco.iniciado_em` com pelo menos um bloco concluído, em qualquer janela. Um bloco que cruza a meia-noite conta só no dia em que começou (data de `iniciado_em`).
+
+## Dois modos de salvar (EXPERIENCE.md)
+
+O modelo serve aos dois sem mudança:
+
+- **Primeiro acesso, campo a campo:** cada valor válido vira um `UPDATE`/`INSERT` próprio; colunas que podem faltar durante o cadastro (`materia.peso`, `prova.data`) aceitam nulo, e `cadastro.concluido_em` nulo marca o cadastro como incompleto.
+- **Edição, aba inteira:** "Salvar" grava a aba numa única transação; se algo for recusado, nada da aba é gravado.
+
+## Fora do modelo (INV-12)
+
+Nenhuma tabela ou coluna guarda leitura automática, raspagem ou importação do QConcursos. Os resultados entram só por registro manual em `registro_bloco`. Um teste automático confere isso nos nomes do esquema.
+
+## Aprovação
+
+- [ ] Aprovado pelo usuário em: ____ — ao aprovar, trocar `status: rascunho` por `status: final`.
