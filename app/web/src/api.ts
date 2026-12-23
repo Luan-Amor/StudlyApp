@@ -13,6 +13,7 @@ import {
 } from '../../shared/cadastro.ts';
 import type { Ciclo } from '../../shared/ciclo.ts';
 import type { PedidoComecar, PedidoDesfazer, Proximo } from '../../shared/proximo.ts';
+import type { ErrosRegistro, PedidoRegistro } from '../../shared/registro.ts';
 
 // Modelo da tela ----------------------------------------------------------
 // Cada item tem uma chave local (estável enquanto a tela vive); o id vem do servidor.
@@ -221,7 +222,8 @@ export type Resposta = { ok: true; cadastro: Cadastro } | { ok: false; erros: st
 /** Falha de rede ou do servidor (não é recusa): a tela mostra "Não consegui salvar". */
 export class FalhaRede extends Error {}
 
-type Bruta = { ok: true; corpo: unknown } | { ok: false; erros: string[] };
+/** Recusa (422): `erros` como veio, uma lista ou, no registro, um motivo por campo. */
+type Bruta = { ok: true; corpo: unknown } | { ok: false; erros: unknown };
 
 async function pedir(method: string, path: string, body?: unknown): Promise<Bruta> {
   const texto = body === undefined ? undefined : JSON.stringify(body);
@@ -238,8 +240,8 @@ async function pedir(method: string, path: string, body?: unknown): Promise<Brut
     throw new FalhaRede('sem resposta');
   }
   if (r.status === 422) {
-    const j = (await r.json().catch(() => ({}))) as { erros?: string[] };
-    return { ok: false, erros: j.erros ?? [] };
+    const j = (await r.json().catch(() => ({}))) as { erros?: unknown };
+    return { ok: false, erros: j.erros };
   }
   if (!r.ok) throw new FalhaRede(`status ${r.status}`);
   return { ok: true, corpo: await r.json() };
@@ -247,7 +249,7 @@ async function pedir(method: string, path: string, body?: unknown): Promise<Brut
 
 async function chamar(method: string, path: string, body?: unknown): Promise<Resposta> {
   const r = await pedir(method, path, body);
-  return r.ok ? { ok: true, cadastro: r.corpo as Cadastro } : r;
+  return r.ok ? { ok: true, cadastro: r.corpo as Cadastro } : { ok: false, erros: (r.erros as string[] | undefined) ?? [] };
 }
 
 async function pedirProximo(method: string, path: string, body?: unknown): Promise<Proximo> {
@@ -275,6 +277,11 @@ export const api = {
   comecar: ({ materia, assunto, duracao, leitura }: PedidoComecar) =>
     pedirProximo('POST', '/api/proximo/comecar', { materia, assunto, duracao, leitura }),
   desfazer: (p: PedidoDesfazer) => pedirProximo('POST', '/api/proximo/desfazer', p),
+  /** O estado novo com o resumo, ou o motivo de cada campo recusado. */
+  registrar: async (p: PedidoRegistro): Promise<Proximo | { erros: ErrosRegistro }> => {
+    const r = await pedir('POST', '/api/proximo/registrar', p);
+    return r.ok ? (r.corpo as Proximo) : { erros: (r.erros as ErrosRegistro | undefined) ?? {} };
+  },
 };
 
 // Fila de gravação do primeiro acesso ----------------------------------------

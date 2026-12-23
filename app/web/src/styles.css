@@ -163,7 +163,8 @@ p {
 }
 input[type='text'],
 input[type='date'],
-input[type='time'] {
+input[type='time'],
+select {
   border: 1px solid var(--line-strong);
   border-radius: var(--r);
   background: var(--surface);
@@ -183,7 +184,8 @@ input.quiet:focus {
   background: var(--surface);
   border-color: var(--line-strong);
 }
-input[aria-invalid='true'] {
+input[aria-invalid='true'],
+select[aria-invalid='true'] {
   border: 2px solid var(--danger);
 }
 .err {
@@ -600,6 +602,52 @@ input[aria-invalid='true'] {
 }
 .proximo dd {
   margin: 0 0 12px;
+}
+/* Registro do fim do bloco */
+.registro {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.registro .campo,
+.registro fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0 0 16px;
+  min-width: 0;
+}
+.registro .campo > label,
+.registro legend {
+  display: block;
+  font-weight: 600;
+  padding: 0;
+  margin-bottom: 4px;
+}
+.registro .campo > input {
+  width: 120px;
+  font-variant-numeric: tabular-nums;
+}
+.registro select {
+  max-width: 100%;
+}
+.registro .campo p {
+  margin: 4px 0 0;
+}
+.registro .note {
+  margin: 0 0 16px;
+}
+.acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.resumo {
+  padding: 14px 18px;
+  max-width: 720px;
+  margin-bottom: 16px;
+  overflow-wrap: anywhere;
+}
+.resumo p {
+  margin: 4px 0 0;
 }
 dialog {
   border: 1px solid var(--line-strong);

@@ -3,14 +3,14 @@ title: 'Registrar o fim do bloco'
 type: feature
 ticket: '2'
 created: '2026-12-23'
-status: draft
-baseline_revision: ''
+status: built
+baseline_revision: '085111e69ae2edfe692068278d00d34f9e729366'
 route: full
 route_source: auto
 risk: high
-review: ''
-review_source: ''
-lenses_ran: []
+review: thorough
+review_source: pinned
+lenses_ran: [blind-hunter, edge-case-hunter, verification-gap, intent-alignment]
 review_loop_iteration: 0
 followup_review_recommended: false
 context:
@@ -23,7 +23,14 @@ context:
   - _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/DESIGN.md
   - _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/EXPERIENCE.md
 warnings: [oversized]
-deferred: []
+deferred:
+  - summary: >-
+      Excluir do edital, no mesmo dia, a matéria de um bloco já concluído devolve ao planejamento os minutos dele, e o dia pode passar do limite.
+    evidence: |-
+      A exclusão da matéria apaga também os blocos feitos (cadastro.ts, `semBlocos`; decisão do usuário, D18), e `usadosDe` desconta o concluído só pela duração do bloco. Já era assim antes desta história. Para corrigir, descontar os minutos das sessões concluídas com `bloco_id` nulo.
+    location: >-
+      app/server/ciclo.ts, usadosDe
+    severity: medium
 ---
 
 <intent-contract>
@@ -88,14 +95,14 @@ Caminhos a partir de `app/`.
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `app/shared/registro.ts`, `app/shared/registro.test.ts` -- tipos do pedido (com `soConferir?: boolean`) e do resumo, `conferir` (número ou texto digitado), leitura do tempo, tempo pronto, divisão dos minutos, conta e textos do resumo -- regra única e pura.
-- [ ] `app/shared/proximo.ts` -- `andamento` ganha `topicos` e `semAssunto`; `Proximo` ganha `registro?`; avisos `jaRegistrado` e `registroMudou`.
-- [ ] `app/server/registro.ts`, `app/server/registro.test.ts` -- `registrar` e `diasEstudados`; um teste por linha automática da história, o de cadastros variados e os três casos de `soConferir` da matriz: sessão gravada, não gravada e bloco em andamento.
-- [ ] `app/server/ciclo.ts` -- `usadosDe` soma os minutos das sessões parciais no dia em que começaram.
-- [ ] `app/server/proximo.ts`, `app/server/index.ts` -- estado com tópicos; `POST /api/proximo/registrar` e `GET /api/dias-estudados`.
-- [ ] `app/web/src/api.ts`, `app/web/src/Registro.tsx`, `app/web/src/Inicio.tsx`, `app/web/src/styles.css` -- formulário, rascunho, resumo, busca automática silenciosa, pedido guardado e conferência automática.
-- [ ] `app/e2e/registro.spec.ts`, `app/e2e/proximo.spec.ts` -- linhas e2e da história; trocar os dois testes citados em Never.
-- [ ] `_bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md` -- tópico e contrato do épico 5 (D1), sessão de um ou dois registros (D2), janela da leitura (D20), efeito no ciclo (D8, D21), dias estudados (D11).
+- [x] `app/shared/registro.ts`, `app/shared/registro.test.ts` -- tipos do pedido (com `soConferir?: boolean`) e do resumo, `conferir` (número ou texto digitado), leitura do tempo, tempo pronto, divisão dos minutos, conta e textos do resumo -- regra única e pura.
+- [x] `app/shared/proximo.ts` -- `andamento` ganha `topicos` e `semAssunto`; `Proximo` ganha `registro?`; avisos `jaRegistrado` e `registroMudou`.
+- [x] `app/server/registro.ts`, `app/server/registro.test.ts` -- `registrar` e `diasEstudados`; um teste por linha automática da história, o de cadastros variados e os três casos de `soConferir` da matriz: sessão gravada, não gravada e bloco em andamento.
+- [x] `app/server/ciclo.ts` -- `usadosDe` soma os minutos das sessões parciais no dia em que começaram.
+- [x] `app/server/proximo.ts`, `app/server/index.ts` -- estado com tópicos; `POST /api/proximo/registrar` e `GET /api/dias-estudados`.
+- [x] `app/web/src/api.ts`, `app/web/src/Registro.tsx`, `app/web/src/Inicio.tsx`, `app/web/src/styles.css` -- formulário, rascunho, resumo, busca automática silenciosa, pedido guardado e conferência automática.
+- [x] `app/e2e/registro.spec.ts`, `app/e2e/proximo.spec.ts` -- linhas e2e da história; trocar os dois testes citados em Never.
+- [x] `_bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md` -- tópico e contrato do épico 5 (D1), sessão de um ou dois registros (D2), janela da leitura (D20), efeito no ciclo (D8, D21), dias estudados (D11).
 
 **Acceptance Criteria:**
 - E04-REQ-08: WHEN o usuário, com o foco em "Registrar bloco", teclar Enter, 14, Tab, 10, Tab, 2, Enter, the system shall mostrar o resumo com 57% em até 1 s, em assunto com um tópico, com vários e em bloco com leitura.
@@ -107,11 +114,67 @@ Caminhos a partir de `app/`.
 
 ## Implementation Notes
 
+- `usadosDe` agrupa por `iniciado_em` e `bloco_id`, e não só por `iniciado_em`: dois blocos começados no mesmo segundo não se misturam.
+- `igual` (D29): pedido sem tópico também é igual a um tópico gravado que já saiu do edital, como pede a linha "Repetir sem mudar nada" da história. Limite: quem trocar um tópico por "O assunto todo" depois de a resposta se perder, com o tópico já fora do edital, não vê o aviso.
+- "Desfazer início" marca o pedido guardado como desfeito antes de enviar, porque a resposta do desfazer também pode se perder.
+- Texto que a história não define: a opção do tópico que saiu do edital diz "Tópico retirado do edital".
+- "Tempo de estudo" não usa `inputMode="numeric"`, porque aceita "1h10".
+- `diaMes` foi para `shared/cadastro.ts`, usada também por `textoHorario`.
+- A primeira leva de revisores recebeu um diff vazio, por erro no filtro do comando, e não revisou nada. As quatro lentes foram relançadas do zero com o diff completo (16 arquivos); só essa leva conta.
+
 ## Plan Change Log
 
 - 2026-12-23 (agente, D30): respondida a pergunta que bloqueava o plano. Se a resposta do registro se perdeu e o bloco não está mais em andamento, o app confere sozinho, sem gravar, com `soConferir`, e mostra o resumo ou o aviso. Mudaram a matriz, as tarefas, os critérios e as Design Notes.
+- 2026-12-23 (retomada): as Design Notes agora separam o resumo já na tela, que "Começar" apaga, do resumo trazido depois pela conferência, que fica acima do bloco novo (D30).
 
 ## Review Triage Log
+
+### 2026-12-23 — Review pass
+
+- verdicts: 42 findings — high 0, medium 5, low 22, false 15, maybe-false 0
+- findings:
+  - `[low]` `[reject]` Só o último envio sem resposta fica guardado — limite aceito por escrito na D30.
+  - `[low]` `[reject]` Pedido guardado malformado seria conferido a cada minuto — só o próprio app grava essa chave, por aba; não achei como ela ficaria malformada.
+  - `[low]` `[reject]` A tela espera a conferência, e um pedido sem resposta a prenderia — a D30 manda trocar a tela só depois da conferência; o servidor é local, e nenhum pedido do app tem tempo limite.
+  - `[low]` `[reject]` Sem hora de início, `buscarSessao` pode achar um parcial antigo — limite aceito na D26; bloco sem hora só nasce de gravação direta no banco.
+  - `[low]` `[reject]` Duas sessões do mesmo segundo podem se somar se a matéria de uma foi excluída — exige começar dois blocos no mesmo segundo, o que uma pessoa não faz.
+  - `[medium]` `[defer]` Bloco concluído deixa de gastar o dia quando a matéria é excluída — confirmado em `cadastro.ts` (`semBlocos`); já era assim antes, por decisão do usuário.
+  - `[low]` `[reject]` A marca de desfeito fica se o desfazer falhar — falha de rede não diz se o início foi desfeito; um novo envio limpa a marca. Só importa se outra aba também mudar o bloco.
+  - `[low]` `[reject]` O aviso "não foi salvo" tardio não diz de qual bloco fala — texto e momento definidos na história e na D30.
+  - `[low]` `[reject]` O digitado some quando o bloco mudou — descarte pedido por E04-REQ-14 e pela D15.
+  - `[low]` `[reject]` "O assunto todo" grava o tópico se só restou um — E04-REQ-04 manda gravar o único existente; exige editar o edital com o formulário aberto.
+  - `[false]` `[reject]` "Ele volta para o ciclo" com o ciclo parado — o bloco volta mesmo a pendente na sequência e é planejado ao informar a data ou os limites.
+  - `[low]` `[reject]` 422 sem motivos falha em silêncio — nesta rota o servidor só responde 422 com o motivo de ao menos um campo.
+  - `[low]` `[reject]` Leitura de sessão de 1 min não zera `leitura_min` — a parte de 0 min não é gravada (D29); parcial de 1 min com questões não é uso real.
+  - `[low]` `[reject]` E2e dependem da data real e têm esperas fixas — só falham se a execução cruzar a meia-noite; é o padrão dos e2e que já existiam.
+  - `[low]` `[reject]` Segundo tópico criado antes de repetir gera aviso — é a regra literal da D29; exige resposta perdida e edição do edital no intervalo.
+  - `[low]` `[reject]` Bloco sem hora apagado depois de registrado: "não foi salvo" — limite aceito na D26.
+  - `[low]` `[reject]` Bloco sem hora com parcial antigo mostra esse parcial — limite aceito na D26.
+  - `[low]` `[reject]` Primeiro envio sem resposta é trocado pelo de outro bloco — limite aceito na D30.
+  - `[low]` `[reject]` A busca da virada do dia apaga a mensagem de falha — o formulário segue aberto com "Salvar registro"; só na virada do dia.
+  - `[low]` `[reject]` Rascunho nunca enviado some sem explicação se outra aba mudou o bloco — E04-REQ-14 manda descartar; nenhuma regra pede aviso.
+  - `[low]` `[reject]` 422 com corpo ilegível não mostra motivo — mesmo caso do 422 sem motivos: não ocorre nesta rota.
+  - `[medium]` `[patch]` Nenhum teste pegaria o desconto duplo da leitura de sessão concluída — caso novo com limite de 112 min; com o defeito posto de propósito, só ele falha.
+  - `[medium]` `[patch]` Nenhum teste grava parcial com resumo — o teste do E04-REQ-18 cobre leitura e resumo, com 0 e 5 feitas; com o defeito posto de propósito, ele falha.
+  - `[medium]` `[patch]` Nenhum teste exige a ausência de "Tópico" e "Como você começou?" — o e2e do E04-REQ-08 conta os dois campos nos três blocos.
+  - `[false]` `[reject]` Tópico gravado que saiu do edital não gera aviso — a linha "Repetir sem mudar nada: tópico excluído depois de gravar" pede isso.
+  - `[false]` `[reject]` Começo diferente em sessão de 1 min não gera aviso — a D29 manda não comparar nesse caso.
+  - `[low]` `[reject]` Parcial de 1 min volta com a leitura — mesmo caso da leitura de 1 min, acima.
+  - `[low]` `[reject]` A marca de desfeito vem antes de o desfazer dar certo — mesmo caso da marca de desfeito, acima.
+  - `[false]` `[reject]` Servidor parado é simulado cortando o pedido — para a tela, o efeito é o mesmo.
+  - `[false]` `[reject]` "Outra aba começa outro bloco" usa gravação direta — a outra aba real é usada no desfazer, e o recomeço passa pelas funções do servidor.
+  - `[low]` `[patch]` As recusas não eram conferidas linha a linha direto no servidor — o teste do E04-REQ-07 confere campo e texto exato de cada linha.
+  - `[medium]` `[patch]` Ausência do campo "Tópico" não testada na tela — mesma correção dos campos ausentes, acima.
+  - `[false]` `[reject]` E04-REQ-23 sem teste na tela — a história pede teste automático, que existe; o resumo é desenhado acima de qualquer estado.
+  - `[false]` `[reject]` Linha do assunto retirado sem teste na tela — a história pede teste automático, que existe.
+  - `[false]` `[reject]` E04-REQ-10 em dois testes, e não num fluxo só — o aviso e a hora gravada estão cobertos.
+  - `[false]` `[reject]` Resumo ao ir a "Meu ciclo" não é conferido — o resumo é estado do componente, que sai da tela.
+  - `[false]` `[reject]` Voltar à janela não é testado — usa a mesma função do minuto, que é testada.
+  - `[false]` `[reject]` Foco só conferido em um dos testes da conferência — é o caso com formulário aberto, e a conferência não chama `focar`.
+  - `[false]` `[reject]` INV-12 só conferido no navegador — o diff não acrescenta pedido algum no servidor.
+  - `[false]` `[reject]` Ausência de verde e ícone sem teste — o HTML e o CSS do resumo não têm nenhum dos dois.
+  - `[false]` `[reject]` Os 10 s com uma pessoa não foram medidos — a história diz que é conferência manual e não bloqueia.
+  - `[false]` `[reject]` Teste da virada do dia em `proximo.spec.ts` mudou — E04-REQ-15 troca o comportamento, e o plano autoriza a mudança.
 
 ## Design Notes
 
@@ -128,7 +191,7 @@ Caminhos a partir de `app/`.
 - `onSubmit`, campos de texto com `inputMode="numeric"`. "Salvar registro" e "Voltar" com `onMouseDown` que evita a perda de foco: o motivo que surge ao sair do campo empurraria o botão e perderia o clique.
 - Clique duplo em "Começar" cai em "Registrar bloco": ignorar `detail > 1` também ali.
 - Tópico escolhido que não está mais na lista: manter o campo, com uma opção própria e o motivo, mesmo com menos de dois tópicos.
-- `role="status"` do resumo sempre na tela. A busca automática não apaga o resumo. Ele some quando "Começar" põe um bloco em andamento.
+- `role="status"` do resumo sempre na tela. A busca automática não apaga o resumo. "Começar" que põe um bloco em andamento apaga só o resumo que já estava na tela; o que a conferência trouxer nessa resposta ou depois fica acima do bloco novo já iniciado, até sair da tela, recarregar ou salvar outro registro (D30). O formulário do bloco novo não fecha nem perde o digitado.
 - Bloco sem assunto no banco: o texto próprio entra no lugar da nota e de "Registrar bloco".
 
 **Textos compostos:** zero questões em assunto retirado: "Sem questões novas, não há acerto limpo nem bloco concluído. O tempo ficou registrado. O assunto saiu do edital, então o bloco não volta para o ciclo." Data de início no futuro (relógios diferentes) é tratada como hoje.
@@ -139,3 +202,30 @@ Caminhos a partir de `app/`.
 - `npm test` -- expected: todos passam
 - `npm run typecheck` -- expected: sem erros
 - `npm run test:e2e` -- expected: todos passam
+
+## Auto Run Result
+
+Status: built
+
+**Resumo:** o painel do bloco em andamento registra o resultado, mostra o acerto limpo e se o bloco e o dia contaram, e segue para o próximo. Os registros e a mudança no ciclo são gravados numa só transação. Registro sem resposta é conferido sozinho (D30). `/api/dias-estudados` lista os dias.
+
+**Arquivos:**
+- `app/shared/registro.ts` — validação, tempo, divisão dos minutos e textos do resumo; `app/shared/proximo.ts` e `app/shared/cadastro.ts` — tipos, avisos e `diaMes`
+- `app/server/registro.ts` — `registrar` e `diasEstudados`; `app/server/ciclo.ts` — desconto dos parciais; `app/server/proximo.ts` e `app/server/index.ts` — estado com tópicos e rotas
+- `app/web/src/Registro.tsx` — formulário, rascunho e pedido guardado; `app/web/src/Inicio.tsx` — resumo, busca silenciosa e conferência; `app/web/src/api.ts` e `app/web/src/styles.css` — apoio
+- `app/shared/registro.test.ts`, `app/server/registro.test.ts`, `app/e2e/registro.spec.ts`, `app/e2e/proximo.spec.ts` — testes
+- `decisao-tecnologia-e-dados.md` — D1, D2, D8, D11, D20, D21 e pedido repetido
+
+**Revisão:** 42 achados: 5 corrigidos em 4 correções (3 médias e 1 baixa, todas só de teste), 1 adiado e 36 rejeitados. O motivo de cada rejeição está no Review Triage Log.
+
+**Nova revisão recomendada:** não. As correções médias só acrescentaram testes, sem mudar o código do app, e não deixaram risco a nomear.
+
+**Verificação** (em `app/`, depois das correções):
+- `npm test`: 178 de 178
+- `npm run typecheck`: sem erros
+- `npm run test:e2e`: 71 de 71
+
+**Riscos restantes:**
+- A conferência manual dos 10 segundos (E04-REQ-08) fica para depois da entrega.
+- Alguns e2e usam a data real e podem falhar se a execução cruzar a meia-noite.
+- Excluir a matéria de um bloco concluído no mesmo dia libera os minutos dele (adiado).

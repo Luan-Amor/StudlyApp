@@ -170,16 +170,25 @@ Começar e desfazer o início (história 3.1, `app/server/proximo.ts`). A confer
 | --- | --- | --- |
 | bloco_id | inteiro | bloco planejado de origem; opcional; fica nulo quando o bloco é apagado com a matéria |
 | assunto_id | inteiro | obrigatório |
-| topico_id | inteiro | opcional |
+| topico_id | inteiro | opcional; o tópico escolhido ou o único do assunto; nulo = o assunto todo, ou assunto sem tópico |
 | atividade | texto | mesmas de `bloco_planejado` |
 | tempo_tipo | texto | `ativo` (questões, resumo, revisão) ou `passivo` (leitura, aula); o banco recusa combinação errada (INV-10) |
-| iniciado_em | data e hora | início do bloco |
+| iniciado_em | data e hora | início do bloco; se ele não tem hora, a de salvar o registro |
 | minutos | inteiro | ≥ 0 |
 | refeitas, refeitas_certas | inteiros | questões erradas refeitas na revisão; não decidem nada (INV-3) |
 | novas, novas_certas | inteiros | questões novas; certas ≤ feitas |
 | novas_chutes | inteiro | acertos marcados como chute antes do gabarito (INV-1); ≤ certas |
 | novas_consultadas | inteiro | acertos com consulta (não são acerto limpo, INV-2); chutes + consultadas ≤ certas |
-| ajustado | 0/1 | 1 = tempo informado ou corrigido à mão, sem o cronômetro |
+| ajustado | 0/1 | 1 = tempo informado ou corrigido à mão, sem o cronômetro; o épico 4 grava sempre 1 |
+
+Registrar o fim do bloco (história 4.2, `app/server/registro.ts`; decisões do agente em `tickets/epic-registro-de-bloco/decisoes-autonomas.md`). A conferência, os registros e a mudança no ciclo ficam na mesma transação: grava tudo ou nada.
+
+- **Sessão (D2):** os registros gravados de uma vez, com o mesmo `bloco_id` e o mesmo `iniciado_em`. É um registro, ou dois quando o bloco começou por leitura ou resumo e teve questões: primeiro o de `leitura` ou `resumo`, com zero questões, depois o de `questoes`. O tempo total é dividido na proporção planejada (`leitura_min` ÷ `duracao_min`). Só leitura ou só resumo grava um registro, com o tempo todo.
+- **Tópico (D1):** o registro pede o tópico só se o assunto tem dois ou mais, com "O assunto todo" (nulo) já escolhido.
+- **Concluído (D21):** com 10 ou mais novas, o bloco passa a `feito` e mantém dia, duração, leitura, ordem e início. O tempo do dia continua a usar a duração planejada, não os minutos reais.
+- **Parcial (D8):** com menos de 10 novas, os registros ficam, e o bloco volta a `pendente` como o primeiro da sua faixa; se houve leitura ou resumo, volta com `leitura_min = 0`. Os minutos reais saem do tempo da faixa no dia em que ele começou. Parciais não se somam, mas entram no acerto limpo da prioridade. Bloco de assunto retirado do edital não volta.
+- **Ordem (D21):** os registros entram antes de o ciclo ser posto em dia, então o ciclo seguinte já os vê na prioridade.
+- **Pedido repetido (D15, D26, D29):** a sessão gravada é achada por `iniciado_em`, com `bloco_id` igual ou nulo; em bloco sem hora, pelo último registro com esse `bloco_id`. O app devolve o resumo dela e não grava outra. Com `soConferir`, o pedido só procura a sessão e nunca grava (D30).
 
 ### Caderno de erros: `caderno_erro` (épico 6)
 
@@ -201,14 +210,14 @@ Os termos calculados não têm coluna: saem dos dados acima, como descrito.
 | Chute | Campo `registro_bloco.novas_chutes`; conta como erro e leva o assunto ao `caderno_erro` (INV-1). |
 | Bloco concluído | Calculado de `registro_bloco`: `novas` ≥ 10 no bloco (INV-5). Abaixo disso não conta nem aplica o limiar. |
 | Ritmo | Calculado de: blocos concluídos por semana (`registro_bloco`) vs. blocos necessários até `prova.data` para cobrir os `topico` ainda não fechados. |
-| Tempo ativo / passivo | Campo `registro_bloco.tempo_tipo` (+ `atividade`, `minutos`). Validade da leitura calculada de `registro_bloco` do mesmo `assunto_id`: uma leitura conta como estudo válido quando existe um registro posterior de `questoes` ou `resumo` desse assunto. A janela exata é decidida no épico 4. |
+| Tempo ativo / passivo | Campo `registro_bloco.tempo_tipo` (+ `atividade`, `minutos`). Validade da leitura calculada de `registro_bloco` do mesmo `assunto_id`: uma leitura conta como estudo válido quando existe um registro de `id` maior, desse assunto, de `resumo` ou de `questoes` com `novas` ≥ 1, começado até 7 dias depois da data da leitura, com o 7º dia incluído (agente, D20). Leitura no dia 1: questões no dia 8 validam; no dia 9, não. Nenhuma tela usa esta regra ainda. |
 | Prioridade | Calculado de: `materia.peso` × (1 − acerto limpo da matéria). |
-| Tópico fechado | Calculado de `registro_bloco` por `topico_id`: acerto limpo ≥ 70% nas novas (INV-4), contando só blocos com `novas` ≥ 10 (INV-5), e o assunto fora do `caderno_erro` aberto (INV-7: reabre ao voltar ao caderno). Alimenta a barra "% do edital fechado". **Ponto em aberto para o épico 4:** o registro de ~10 s (CAP-5) pede só o assunto e `topico_id` é opcional, então nenhum tópico fecha até o épico 4 decidir se o registro pede o tópico ou se o fechamento cai para o assunto. A barra "% do edital fechado" depende dessa decisão. |
+| Tópico fechado | Calculado de `registro_bloco`: acerto limpo ≥ 70% nas novas (INV-4), contando só blocos com `novas` ≥ 10 (INV-5), e o assunto fora do `caderno_erro` aberto (INV-7: reabre ao voltar ao caderno). Alimenta a barra "% do edital fechado". **Contrato para o épico 5 (agente, D1):** as questões de um tópico são as dos registros com o `topico_id` dele mais as dos registros do assunto dele com `topico_id` nulo, sempre com `novas` ≥ 10. Exemplo: assunto com 3 tópicos, "O assunto todo", 14 novas e 10 limpas (71%): as questões contam para os três. |
 | Revisão | `registro_bloco` com `atividade = 'revisao'`: `refeitas`/`refeitas_certas` e depois `novas`. Só as novas decidem. O filtro de erros do QConcursos é só indicado na tela. |
 | Degraus da revisão | Campo `caderno_erro.degrau` (1 → 7 → 30) + `proxima_revisao` + `saiu_em`. Abaixo de 70% volta a 1 (INV-6). |
 | Faixa base / específicas | Campo `materia.faixa_base` e `bloco_planejado.faixa`. |
 
-Outros termos da iniciativa: edital = `materia`/`assunto`/`topico`; data da prova = `prova`; semana-tipo = `faixa_horario`; limite de estudo por dia = `limite_dia`; ciclo = `ciclo` e `bloco_planejado`; **dias estudados (OKR-1)** = calculado de: dias distintos de `registro_bloco.iniciado_em` com pelo menos um bloco concluído, em qualquer janela. Um bloco que cruza a meia-noite conta só no dia em que começou (data de `iniciado_em`).
+Outros termos da iniciativa: edital = `materia`/`assunto`/`topico`; data da prova = `prova`; semana-tipo = `faixa_horario`; limite de estudo por dia = `limite_dia`; ciclo = `ciclo` e `bloco_planejado`; **dias estudados (OKR-1)** = calculado de: dias distintos de `registro_bloco.iniciado_em` com pelo menos um bloco concluído, em qualquer janela. Um bloco que cruza a meia-noite conta só no dia em que começou (data de `iniciado_em`). Concluído = registro com `novas` ≥ 10; os extremos da janela contam. Registro de assunto retirado do edital também conta. Confere-se em `GET /api/dias-estudados?de=AAAA-MM-DD&ate=AAAA-MM-DD`, que devolve `total` e `dias` (D11).
 
 ## Dois modos de salvar (EXPERIENCE.md)
 

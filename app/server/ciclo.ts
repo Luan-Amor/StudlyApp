@@ -17,6 +17,7 @@ import {
   type MateriaCiclo,
   type Partes,
 } from '../shared/ciclo.ts';
+import { NOVAS_MIN } from '../shared/registro.ts';
 
 interface CicloAtual {
   id: number;
@@ -85,17 +86,32 @@ function materiasDe(db: DatabaseSync, c: Cadastro, ciclo: CicloAtual): MateriaCi
   }));
 }
 
-/** Minutos de hoje em diante já usados por blocos feitos ou em andamento, por dia. */
+/**
+ * Minutos de hoje em diante já usados, por dia: a duração planejada dos blocos feitos ou em andamento
+ * e os minutos das sessões com menos de 10 questões novas, no dia em que começaram. A sessão são os
+ * registros do mesmo bloco com o mesmo início (o de leitura tem 0 novas). A faixa é a do bloco; se ele
+ * foi apagado, a da matéria.
+ */
 function usadosDe(db: DatabaseSync, hoje: string): Map<string, Partes> {
   const usados = new Map<string, Partes>();
   for (const r of db
     .prepare(
       `SELECT dia, faixa, SUM(duracao_min) AS min FROM bloco_planejado
-        WHERE estado <> 'pendente' AND dia >= ? GROUP BY dia, faixa`,
+        WHERE estado <> 'pendente' AND dia >= ? GROUP BY dia, faixa
+       UNION ALL
+       SELECT dia, faixa, SUM(min) AS min FROM (
+         SELECT substr(r.iniciado_em, 1, 10) AS dia, SUM(r.minutos) AS min,
+                COALESCE(MAX(b.faixa), CASE MAX(m.faixa_base) WHEN 1 THEN 'base' ELSE 'especifica' END) AS faixa
+           FROM registro_bloco r
+           JOIN assunto a ON a.id = r.assunto_id
+           JOIN materia m ON m.id = a.materia_id
+           LEFT JOIN bloco_planejado b ON b.id = r.bloco_id
+          WHERE r.iniciado_em >= ? GROUP BY r.iniciado_em, r.bloco_id HAVING MAX(r.novas) < ?)
+        GROUP BY dia, faixa`,
     )
-    .all(hoje) as { dia: string; faixa: FaixaCiclo; min: number }[]) {
+    .all(hoje, hoje, NOVAS_MIN) as { dia: string; faixa: FaixaCiclo; min: number }[]) {
     const p = usados.get(r.dia) ?? { base: 0, especifica: 0 };
-    p[r.faixa] = r.min;
+    p[r.faixa] += r.min;
     usados.set(r.dia, p);
   }
   return usados;

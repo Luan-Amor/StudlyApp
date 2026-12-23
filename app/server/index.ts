@@ -7,6 +7,7 @@ import { openDb, resolveDbPath, schemaVersion, transacao } from './db/open.ts';
 import { concluir, lerCadastro, salvarEdital, salvarProva, salvarSemana, type Resultado } from './cadastro.ts';
 import { atualizarCiclo, lerCiclo } from './ciclo.ts';
 import { comecar, desfazer, proximoEmDia } from './proximo.ts';
+import { diasEstudados, registrar } from './registro.ts';
 
 export const DEFAULT_PORT = 5317;
 const HOST = '127.0.0.1';
@@ -142,9 +143,10 @@ function cicloEmDia(db: DatabaseSync) {
 const ACOES = {
   '/api/proximo/comecar': comecar,
   '/api/proximo/desfazer': desfazer,
+  '/api/proximo/registrar': registrar,
 } as const;
 
-/** Rotas /api/proximo*, que devolvem todas o estado da tela inicial; false se a rota for outra. */
+/** Rotas /api/proximo*, que devolvem o estado da tela inicial ou, em Registrar, o motivo de cada campo recusado; false se a rota for outra. */
 async function rotaProximo(db: DatabaseSync, req: IncomingMessage, res: ServerResponse, path: string): Promise<boolean> {
   if (path === '/api/proximo') {
     if (req.method !== 'GET') return metodo(res);
@@ -155,7 +157,7 @@ async function rotaProximo(db: DatabaseSync, req: IncomingMessage, res: ServerRe
     if (req.method !== 'POST') return metodo(res);
     const corpo = await lerJson(req);
     const r = corpo.ok ? ACOES[path as keyof typeof ACOES](db, corpo.valor, new Date()) : null;
-    if (r) sendJson(res, 200, r);
+    if (r) sendJson(res, 'erros' in r ? 422 : 200, r);
     else sendJson(res, 400, { erros: ['corpo inválido'] });
     return true;
   }
@@ -178,6 +180,13 @@ export function createHandler(db: DatabaseSync, webDir: string) {
       if (url.pathname === '/api/ciclo') {
         if (req.method !== 'GET') metodo(res);
         else sendJson(res, 200, cicloEmDia(db));
+        return;
+      }
+      if (url.pathname === '/api/dias-estudados') {
+        const dias = diasEstudados(db, url.searchParams.get('de'), url.searchParams.get('ate'));
+        if (req.method !== 'GET') metodo(res);
+        else if (dias) sendJson(res, 200, dias);
+        else sendJson(res, 400, { erros: ['janela inválida: use ?de=AAAA-MM-DD&ate=AAAA-MM-DD'] });
         return;
       }
       if (await rotaProximo(db, req, res, url.pathname)) return;

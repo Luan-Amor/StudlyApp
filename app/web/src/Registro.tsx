@@ -1,0 +1,281 @@
+import { useLayoutEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react';
+import type { BlocoProximo, TopicoBloco } from '../../shared/proximo.ts';
+import {
+  CAMPOS,
+  conferir,
+  tempoPronto,
+  textoConta,
+  TOPICO_SAIU,
+  type Campo,
+  type Comeco,
+  type ErrosRegistro,
+  type PedidoRegistro,
+} from '../../shared/registro.ts';
+
+// O que sobrevive à recarga --------------------------------------------------
+// Fica em sessionStorage, que é de uma aba só. Sem ele, o app funciona sem guardar.
+
+/** O bloco a que o rascunho ou o pedido pertence. A hora vai junto: o id de um bloco apagado pode voltar em outro. */
+export interface DoBloco {
+  id: number;
+  iniciadoEm: string | null;
+}
+type CampoTexto = 'feitas' | 'certas' | 'chute' | 'consulta';
+export interface Rascunho extends DoBloco, Record<CampoTexto, string> {
+  aberto: boolean;
+  /** Nulo enquanto segue o relógio. */
+  tempo: string | null;
+  comeco: Comeco;
+  topico: number | null;
+}
+/** O último registro enviado, até o app saber se foi gravado (D30). */
+export interface Enviado {
+  pedido: PedidoRegistro;
+  /** O usuário acionou "Desfazer início" depois do envio. */
+  desfeito?: boolean;
+}
+
+const RASCUNHO = 'studly.registro.rascunho';
+const ENVIADO = 'studly.registro.enviado';
+
+function ler<T>(chave: string, vale: (v: any) => boolean): T | null {
+  try {
+    const v = JSON.parse(sessionStorage.getItem(chave) ?? 'null');
+    return v && vale(v) ? v : null;
+  } catch {
+    return null;
+  }
+}
+function guardar(chave: string, valor: unknown): void {
+  try {
+    sessionStorage.setItem(chave, JSON.stringify(valor));
+  } catch {
+    // Sem onde guardar: só se perde na recarga.
+  }
+}
+/** Apaga só se o que está guardado é desse bloco. */
+function apagar(chave: string, guardado: DoBloco | undefined, p: DoBloco): void {
+  if (guardado?.id !== p.id || guardado.iniciadoEm !== p.iniciadoEm) return;
+  try {
+    sessionStorage.removeItem(chave);
+  } catch {
+    // Nada guardado.
+  }
+}
+
+export const rascunhoVazio = (id: number, iniciadoEm: string | null): Rascunho => ({
+  id,
+  iniciadoEm,
+  aberto: false,
+  feitas: '',
+  certas: '',
+  chute: '',
+  consulta: '0',
+  tempo: null,
+  comeco: 'leitura',
+  topico: null,
+});
+export const lerRascunho = () =>
+  ler<Rascunho>(RASCUNHO, (v) => [v.feitas, v.certas, v.chute, v.consulta].every((x) => typeof x === 'string'));
+export const guardarRascunho = (r: Rascunho) => guardar(RASCUNHO, r);
+export const apagarRascunho = (p: DoBloco) => apagar(RASCUNHO, lerRascunho() ?? undefined, p);
+
+export const lerEnviado = () => ler<Enviado>(ENVIADO, (v) => typeof v.pedido?.id === 'number');
+export const guardarEnviado = (e: Enviado) => guardar(ENVIADO, e);
+export const apagarEnviado = (p: DoBloco) => apagar(ENVIADO, lerEnviado()?.pedido, p);
+/** Antes de desfazer: a resposta também pode se perder. */
+export function marcarDesfeito(p: DoBloco): void {
+  const e = lerEnviado();
+  if (e && e.pedido.id === p.id && e.pedido.iniciadoEm === p.iniciadoEm) guardarEnviado({ ...e, desfeito: true });
+}
+
+// Formulário -----------------------------------------------------------------
+
+const idDe = (campo: Campo) => `registro-${campo}`;
+export const ID_FEITAS = idDe('feitas');
+
+const NUMEROS: { campo: CampoTexto; rotulo: string; ajuda: string }[] = [
+  { campo: 'feitas', rotulo: 'Questões feitas', ajuda: 'Só as novas.' },
+  { campo: 'certas', rotulo: 'Certas', ajuda: 'Todas as que você acertou, inclusive no chute ou com consulta.' },
+  { campo: 'chute', rotulo: 'Certas no chute', ajuda: 'Acertos sem certeza, marcados antes do gabarito. Contam como erro.' },
+  {
+    campo: 'consulta',
+    rotulo: 'Certas com consulta',
+    ajuda: 'Acertos olhando o material. Não entram no acerto limpo. Se foi chute e consulta, conte só em um.',
+  },
+];
+const COMECOS: { valor: Comeco; rotulo: string }[] = [
+  { valor: 'leitura', rotulo: 'Leitura (passivo)' },
+  { valor: 'resumo', rotulo: 'Resumo de memória (ativo)' },
+  { valor: 'direto', rotulo: 'Direto nas questões' },
+];
+
+interface Props {
+  bloco: BlocoProximo;
+  topicos: TopicoBloco[];
+  agora: Date;
+  rascunho: Rascunho;
+  enviando: boolean;
+  aoMudar(r: Rascunho): void;
+  /** Devolve os motivos se o servidor recusar algum campo. */
+  aoSalvar(p: PedidoRegistro, botao: HTMLElement | null): Promise<ErrosRegistro | null>;
+  aoVoltar(e: MouseEvent): void;
+}
+
+/** O resultado do bloco em andamento, no painel dele. */
+export function Registro({ bloco, topicos, agora, rascunho: r, enviando, aoMudar, aoSalvar, aoVoltar }: Props) {
+  /** Campos em que o motivo já aparece: os que o usuário deixou, ou todos depois de tentar salvar. */
+  const [tocados, setTocados] = useState<ReadonlySet<Campo>>(new Set());
+  /** Recusa que só o servidor sabia dar; some quando o campo muda. */
+  const [doServidor, setDoServidor] = useState<ErrosRegistro>({});
+  const [recusas, setRecusas] = useState(0);
+  const form = useRef<HTMLFormElement>(null);
+  const botao = useRef<HTMLButtonElement>(null);
+
+  const topicoSaiu = r.topico !== null && !topicos.some((t) => t.id === r.topico);
+  /** Depois de avisar que o tópico saiu, o campo não some debaixo do usuário quando ele escolhe outro. */
+  const mantemTopico = useRef(false);
+  mantemTopico.current ||= topicoSaiu;
+
+  const tempo = r.tempo ?? String(tempoPronto(r.iniciadoEm, bloco.duracao, agora));
+  const comeco = bloco.leitura ? r.comeco : 'direto';
+  const conferido = conferir({ ...r, tempo });
+  const erros: ErrosRegistro = {
+    ...doServidor,
+    ...(conferido.ok ? {} : conferido.erros),
+    ...(topicoSaiu ? { topico: TOPICO_SAIU } : {}),
+  };
+  const erroDe = (campo: Campo) => (tocados.has(campo) || campo === 'topico' ? (erros[campo] ?? '') : '');
+
+  useLayoutEffect(() => {
+    if (recusas) form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [recusas]);
+  const recusar = () => {
+    setTocados(new Set(CAMPOS));
+    setRecusas((n) => n + 1);
+  };
+
+  const mudar = (campo: Campo, parte: Partial<Rascunho>) => {
+    setDoServidor(({ [campo]: _, ...resto }) => resto);
+    aoMudar({ ...r, ...parte });
+  };
+
+  const salvar = async (e: FormEvent) => {
+    e.preventDefault();
+    if (enviando) return;
+    if (Object.keys(erros).length) return recusar();
+    // O tempo mostrado fica fixo a partir do envio, mesmo que ele falhe (D29).
+    aoMudar({ ...r, tempo });
+    const { id, iniciadoEm, feitas, certas, chute, consulta, topico } = r;
+    const pedido: PedidoRegistro = { id, iniciadoEm, feitas, certas, chute, consulta, tempo, topico };
+    if (bloco.leitura) pedido.comeco = comeco;
+    const recusa = await aoSalvar(pedido, botao.current);
+    if (!recusa) return;
+    setDoServidor(recusa);
+    recusar();
+  };
+
+  const campo = (nome: Campo, rotulo: string, ajuda: string, controle: (props: object) => ReactNode, extra?: ReactNode) => {
+    const [id, erro] = [idDe(nome), erroDe(nome)];
+    return (
+      <div className="campo" key={nome}>
+        <label htmlFor={id}>{rotulo}</label>
+        {controle({
+          id,
+          'aria-invalid': !!erro,
+          'aria-describedby': `e-${id} a-${id}`,
+          onBlur: (e: { currentTarget: Element }) => {
+            // Trocar de janela também tira o foco, mas o usuário não saiu do campo.
+            if (document.activeElement !== e.currentTarget) setTocados((s) => new Set(s).add(nome));
+          },
+        })}
+        <p id={`e-${id}`} className="err">
+          {erro}
+        </p>
+        <p id={`a-${id}`} className="small muted">
+          {ajuda}
+        </p>
+        {extra}
+      </div>
+    );
+  };
+  const texto = (nome: CampoTexto | 'tempo', valor: string) => (props: object) => (
+    <input
+      type="text"
+      inputMode={nome === 'tempo' ? undefined : 'numeric'}
+      autoComplete="off"
+      value={valor}
+      onChange={(e) => mudar(nome, { [nome]: e.target.value })}
+      {...props}
+    />
+  );
+  const conta = textoConta(bloco, comeco, r.feitas, tempo);
+  // Clicar tira o foco do campo; o motivo que aparece ali empurraria o botão, e o clique se perderia.
+  const segurarFoco = (e: MouseEvent) => e.preventDefault();
+
+  return (
+    <form className="registro" ref={form} noValidate aria-label="Registro do bloco" onSubmit={(e) => void salvar(e)}>
+      {r.iniciadoEm === null && <p className="note">Este bloco está sem hora de início. O registro vai contar para hoje.</p>}
+      {NUMEROS.map((n) => campo(n.campo, n.rotulo, n.ajuda, texto(n.campo, r[n.campo])))}
+      {campo(
+        'tempo',
+        'Tempo de estudo',
+        'Em minutos, como 42, ou 1h10.',
+        texto('tempo', tempo),
+        conta && <p className="small num">{conta}</p>,
+      )}
+      {bloco.leitura > 0 && (
+        <fieldset>
+          <legend>Como você começou?</legend>
+          <div className="chips">
+            {COMECOS.map((c) => (
+              <label key={c.valor}>
+                <input
+                  type="radio"
+                  name="comeco"
+                  checked={comeco === c.valor}
+                  onChange={() => aoMudar({ ...r, comeco: c.valor })}
+                />
+                {c.rotulo}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
+      {(topicos.length > 1 || mantemTopico.current) &&
+        campo('topico', 'Tópico', 'Mude só se as questões foram de um tópico.', (props) => (
+          <select
+            value={r.topico ?? ''}
+            onChange={(e) => mudar('topico', { topico: e.target.value ? Number(e.target.value) : null })}
+            {...props}
+          >
+            <option value="">O assunto todo</option>
+            {topicos.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.nome}
+              </option>
+            ))}
+            {topicoSaiu && <option value={r.topico!}>Tópico retirado do edital</option>}
+          </select>
+        ))}
+      <div className="acoes">
+        <button
+          type="submit"
+          ref={botao}
+          className="btn pri"
+          disabled={enviando}
+          onMouseDown={segurarFoco}
+          onClick={(e) => {
+            // Segundo clique de um clique duplo.
+            if (e.detail > 1) e.preventDefault();
+          }}
+        >
+          Salvar registro
+        </button>
+        <button type="button" className="btn" disabled={enviando} onMouseDown={segurarFoco} onClick={aoVoltar}>
+          Voltar
+        </button>
+      </div>
+    </form>
+  );
+}

@@ -349,6 +349,12 @@ export function diaPorExtenso(data: string): string {
   return new Date(a, m - 1, d, 12).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
 }
 
+/** "24 de dezembro". */
+export function diaMes(data: string): string {
+  const [a, m, d] = data.split('-').map(Number);
+  return new Date(a, m - 1, d, 12).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' });
+}
+
 /** "sábado, 12 de junho de 2027: faltam 171 dias". */
 export function dataPorExtenso(data: string, hoje: string): string {
   const [a, m, d] = data.split('-').map(Number);

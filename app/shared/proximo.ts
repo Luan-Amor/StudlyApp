@@ -1,13 +1,23 @@
 // Próximo bloco (história 3.1): o que a tela inicial recebe e envia, e os textos que dependem do
 // bloco e da hora. Tudo puro: quem chama informa "agora".
-import { agoraLocal, diaPorExtenso, diasAte, hojeLocal } from './cadastro.ts';
+import { agoraLocal, diaMes, diaPorExtenso, diasAte, hojeLocal } from './cadastro.ts';
 import type { BlocoCiclo } from './ciclo.ts';
+import type { Resumo } from './registro.ts';
 
 export type BlocoProximo = Pick<BlocoCiclo, 'id' | 'materia' | 'assunto' | 'duracao' | 'questoes' | 'leitura'>;
 
+export interface TopicoBloco {
+  id: number;
+  nome: string;
+}
+
 export type EstadoProximo =
-  /** `iniciadoEm` nulo = em andamento sem hora gravada. */
-  | { t: 'andamento'; bloco: BlocoProximo; iniciadoEm: string | null }
+  /**
+   * `iniciadoEm` nulo = em andamento sem hora gravada. `topicos` são os do assunto, na ordem do edital;
+   * nenhum se o assunto foi retirado. `semAssunto` = o bloco não tem assunto nem no banco, e por isso
+   * não pode ser registrado.
+   */
+  | { t: 'andamento'; bloco: BlocoProximo; iniciadoEm: string | null; topicos: TopicoBloco[]; semAssunto: boolean }
   | { t: 'faltamLimites' }
   | { t: 'provaPassada' }
   | { t: 'bloco'; bloco: BlocoProximo; dia: string }
@@ -15,13 +25,15 @@ export type EstadoProximo =
   | { t: 'nadaAteProva' }
   | { t: 'nenhum' };
 
-/** Por que Começar ou Desfazer não gravou nada. */
-export type AvisoProximo = 'proximoMudou' | 'outroEmAndamento' | 'andamentoMudou';
+/** Por que Começar, Desfazer ou Registrar não gravou nada. */
+export type AvisoProximo = 'proximoMudou' | 'outroEmAndamento' | 'andamentoMudou' | 'jaRegistrado' | 'registroMudou';
 
-/** Resposta das três rotas /api/proximo*. */
+/** Resposta das rotas /api/proximo*. */
 export interface Proximo {
   estado: EstadoProximo;
   aviso?: AvisoProximo;
+  /** A sessão registrada por este pedido, ou a que já estava gravada. */
+  registro?: Resumo;
 }
 
 /** O que a tela mostrava ao acionar Começar. */
@@ -61,7 +73,7 @@ export function textoHorario(iniciadoEm: string, duracao: number, agora: Date): 
 
   const dias = diasAte(hojeLocal(agora), data);
   if (dias <= 0) return `Começou às ${hora}. Fim previsto: ${horaFim}${fim.slice(0, 10) > data ? ' do dia seguinte' : ''}.`;
-  const quando = dias === 1 ? 'ontem' : `em ${new Date(a, m - 1, d, 12).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' })}`;
+  const quando = dias === 1 ? 'ontem' : `em ${diaMes(data)}`;
   const passou = agoraLocal(agora).slice(0, 16) > fim;
   return `Começou ${quando}, às ${hora}.${passou ? '' : ` Fim previsto: ${horaFim}.`}`;
 }

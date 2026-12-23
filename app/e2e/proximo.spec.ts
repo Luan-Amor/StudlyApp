@@ -303,18 +303,23 @@ test('E03-REQ-10: resposta atrasada da virada do dia não repõe o bloco já com
   await expect(botao(page, 'Desfazer início')).toBeEnabled();
 });
 
-test('E03-REQ-10/17: a busca da virada do dia falha: mensagem de falha ao abrir, e "Tentar de novo" recupera', async ({ page, app }) => {
+test('E03-REQ-10/17: a busca da virada do dia falha: a tela fica como está, sem mensagem, e se recupera sozinha (E04-REQ-15)', async ({ page, app }) => {
   await app.semear({ concluir: true });
   await page.clock.install({ time: ontem(23, 58, 30) });
   await page.goto(app.url);
   await expect(painel(page)).toContainText('Sintaxe');
   let falhar = true;
   await page.route('**/api/proximo', (r) => (falhar ? r.abort() : r.continue()));
+  const falhou = page.waitForEvent('requestfailed');
   await page.clock.fastForward(120_000);
-  await expect(aviso(page)).toContainText(`Não consegui abrir seu próximo bloco. ${FALHA}`);
-  await expect(painel(page)).toHaveCount(0);
+  await falhou;
+  await page.waitForTimeout(200);
+  await expect(aviso(page)).toHaveCount(0);
+  await expect(painel(page)).toContainText('Sintaxe');
   falhar = false;
-  await botao(page, 'Tentar de novo').click();
+  const busca = page.waitForResponse('**/api/proximo');
+  await page.clock.fastForward(60_000);
+  await (await busca).finished();
   await expect(painel(page)).toContainText('Sintaxe');
   await expect(botao(page, 'Começar')).toBeEnabled();
 });
@@ -346,10 +351,8 @@ test('E03-REQ-11/15/16: começa com um clique, fecha e reabre, vê o mesmo iníc
   await botao(page, 'Começar').click();
   await expect(titulo(page)).toHaveText('Bloco em andamento');
   await expect(botao(page, 'Começar')).toHaveCount(0);
-  await expect(page.locator('.btn.pri')).toHaveCount(0);
-  await expect(painel(page)).toContainText(
-    'O registro do fim do bloco chega em uma próxima versão. Por enquanto, este bloco fica em andamento até você desfazer o início.',
-  );
+  await expect(page.locator('.btn.pri')).toHaveText(['Registrar bloco']);
+  await expect(painel(page)).toContainText('Quando terminar, registre o resultado. Leva uns 10 segundos.');
   const horario = await painel(page).getByText(/^Começou às/).innerText();
   const [inicio] = emAndamento(app);
   expect(horario).toContain(`Começou às ${inicio.iniciado_em.slice(11, 16)}. Fim previsto: `);

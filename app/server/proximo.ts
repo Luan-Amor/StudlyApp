@@ -1,4 +1,4 @@
-// Tela inicial (história 3.1): lê o próximo bloco, começa e desfaz o início.
+// Tela inicial (história 3.1): lê o próximo bloco, começa e desfaz o início. Registrar fica em registro.ts.
 // Cada pedido põe o ciclo em dia, confere e grava na mesma transação, com um só "agora".
 import type { DatabaseSync } from 'node:sqlite';
 import { agoraLocal, hojeLocal, type Cadastro } from '../shared/cadastro.ts';
@@ -8,31 +8,41 @@ import { lerCadastro } from './cadastro.ts';
 import { atualizarCiclo, devolverBloco, lerCiclo } from './ciclo.ts';
 import { transacao } from './db/open.ts';
 
-type EmAndamento = Extract<EstadoProximo, { t: 'andamento' }>;
+interface EmAndamento {
+  estado: Extract<EstadoProximo, { t: 'andamento' }>;
+  /** O do banco, mesmo que retirado do edital. */
+  assuntoId: number | null;
+}
 
 /**
  * O bloco em andamento; se houver mais de um, por gravação direta, o de menor ordem. O assunto
  * retirado do edital vem nulo: o vínculo continua no banco, mas a tela não mostra o nome.
  */
-function emAndamento(db: DatabaseSync): EmAndamento | undefined {
+export function emAndamento(db: DatabaseSync, c: Cadastro): EmAndamento | undefined {
   const r = db
     .prepare(
-      `SELECT b.id, m.nome AS materia, a.nome AS assunto, b.duracao_min AS duracao, b.leitura_min AS leitura, b.iniciado_em AS iniciadoEm
+      `SELECT b.id, m.nome AS materia, a.nome AS assunto, b.duracao_min AS duracao, b.leitura_min AS leitura, b.iniciado_em AS iniciadoEm,
+              b.assunto_id AS assuntoId
          FROM bloco_planejado b
          JOIN materia m ON m.id = b.materia_id
          LEFT JOIN assunto a ON a.id = b.assunto_id AND a.retirado_em IS NULL
         WHERE b.estado = 'em_andamento'
         ORDER BY b.ordem, b.id LIMIT 1`,
     )
-    .get() as (PedidoComecar & PedidoDesfazer) | undefined;
+    .get() as (PedidoComecar & PedidoDesfazer & { assuntoId: number | null }) | undefined;
   if (!r) return undefined;
-  const { iniciadoEm, ...b } = r;
-  return { t: 'andamento', bloco: { ...b, questoes: questoes(b.duracao) }, iniciadoEm };
+  const { iniciadoEm, assuntoId, ...b } = r;
+  const assunto = c.edital.flatMap((m) => m.assuntos).find((a) => a.id === assuntoId);
+  const topicos = (assunto?.topicos ?? []).map((t) => ({ id: t.id!, nome: t.nome }));
+  return {
+    estado: { t: 'andamento', bloco: { ...b, questoes: questoes(b.duracao) }, iniciadoEm, topicos, semAssunto: assuntoId === null },
+    assuntoId,
+  };
 }
 
-function lerEstado(db: DatabaseSync, c: Cadastro, hoje: string): EstadoProximo {
-  const atual = emAndamento(db);
-  if (atual) return atual;
+export function lerEstado(db: DatabaseSync, c: Cadastro, hoje: string): EstadoProximo {
+  const atual = emAndamento(db, c);
+  if (atual) return atual.estado;
   const ciclo = lerCiclo(db, c, hoje);
   if (ciclo.faltamLimites) return { t: 'faltamLimites' };
   if (ciclo.provaPassada) return { t: 'provaPassada' };
@@ -53,8 +63,8 @@ export function proximoEmDia(db: DatabaseSync, agora: Date): Proximo {
   });
 }
 
-const objeto = (v: unknown) => (typeof v === 'object' && v !== null ? v : {}) as Record<string, unknown>;
-const textoOuNulo = (v: unknown) => v === null || typeof v === 'string';
+export const objeto = (v: unknown) => (typeof v === 'object' && v !== null ? v : {}) as Record<string, unknown>;
+export const textoOuNulo = (v: unknown) => v === null || typeof v === 'string';
 
 function ehComecar(v: unknown): v is PedidoComecar {
   const p = objeto(v);
@@ -94,7 +104,7 @@ export function desfazer(db: DatabaseSync, pedido: unknown, agora: Date): Proxim
   return transacao(db, () => {
     const c = lerCadastro(db);
     const hoje = hojeLocal(agora);
-    const atual = emAndamento(db);
+    const atual = emAndamento(db, c)?.estado;
     const mesmo = atual?.bloco.id === pedido.id && atual.iniciadoEm === pedido.iniciadoEm;
     if (mesmo) devolverBloco(db, pedido.id, c, hoje);
     else atualizarCiclo(db, c, hoje);
