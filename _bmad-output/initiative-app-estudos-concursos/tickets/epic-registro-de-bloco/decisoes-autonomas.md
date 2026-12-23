@@ -369,3 +369,55 @@ Termos usados abaixo:
 - Descartadas: manter a barra depois de salvar — muda a EXPERIENCE.md, some mesmo assim ao trocar de aba e exige religar o item, porque as chaves da tela mudam ao salvar; lista de itens retirados — tela nova, fora do escopo; religar pelo nome — contraria a D18 e pode juntar históricos de itens diferentes.
 - Fontes: app/web/src/App.tsx:217-223 e 447-486 (`limparAvisos`, `salvarAba`); app/server/cadastro.ts (`salvarEdital`, `existe`); EXPERIENCE.md:78; D18; pesquisa da história 4.1 (Não encontrado). O caminho de duas abas foi medido no protótipo da pesquisa; o da resposta perdida foi só lido no código.
 - Para trocar: nova história com uma lista de itens retirados e "Devolver ao edital", que salva o edital com o id antigo; o banco não muda.
+
+## D26 — Pedido repetido de bloco sem hora de início
+- Data: 2026-12-23 · Marcação: segura · Ticket: story-registrar-o-fim-do-bloco
+- Pergunta: Se o registro foi gravado, a resposta se perdeu e o usuário salva de novo, vale mostrar o resumo gravado (E04-REQ-11) ou "O registro não foi salvo" (D15)?
+- Decisão: Vale o resumo gravado. Troca só a última linha da D15 ("Bloco sem hora de início já registrado: cai no caso anterior").
+  - Primeiro, como sempre: se o bloco do pedido está em andamento, com o mesmo id e sem hora, é registro novo.
+  - Senão, com `iniciadoEm` nulo no pedido, o servidor procura o registro de maior id com `bloco_id` igual ao do pedido; a sessão é a dele. Achou: não grava outra e devolve o resumo dela, com o aviso da D29 se for o caso. Não achou: "O bloco em andamento mudou…", sem gravar.
+  - Com hora no pedido, a busca continua a da D15.
+  - Exemplo: bloco sem hora, 12 feitas, salvo; o mesmo pedido de novo → uma sessão só, resumo do registro e nenhum aviso. O mesmo com 5 feitas, em que o bloco voltou a pendente.
+- Motivo: Dizer que não salvou o que foi salvo é falso e contraria o REQ-11. O vínculo pelo bloco basta: quando um bloco é apagado, o `bloco_id` dos registros dele fica nulo, então um id reaproveitado não acha registro antigo.
+- Descartadas: manter o aviso da D15 — falso; texto neutro — não cumpre o REQ-11 e deixa a dúvida; gravar a hora no bloco — contraria a D6.
+- Fontes: E04-REQ-11; D6; D15; app/server/db/schema.sql:122 (`ON DELETE SET NULL`); app/server/db/open.ts:48 (`foreign_keys = ON`). O id reaproveitado sem vínculo foi conferido em 2026-12-23, com banco em memória.
+- Para trocar: só a busca no servidor. Limites aceitos, todos só em bloco sem hora, que nasce de gravação direta no banco: se o bloco já tinha um parcial antigo e outra aba desfez o início, aparece o resumo desse parcial; se o bloco foi apagado depois de registrado, aparece "O bloco em andamento mudou…".
+
+## D27 — Conta dos minutos com zero questões
+- Data: 2026-12-23 · Marcação: segura · Ticket: story-registrar-o-fim-do-bloco
+- Pergunta: Com leitura ou resumo e 0 questões feitas, o que a conta abaixo do tempo mostra?
+- Decisão: A conta mostra só as partes que serão gravadas.
+  - "Questões feitas" igual a 0: "Leitura: 42 min." ou "Resumo: 42 min.", com o tempo todo.
+  - "Questões feitas" vazio, inválido ou maior que 0: as duas partes, "Leitura: 14 min. Questões: 28 min."
+  - Sem conta: "Direto nas questões"; tempo inválido; ou parte inicial de 0 min, que só ocorre com total de 1 min e questões.
+  - A tela e o servidor usam a mesma função de divisão.
+- Motivo: A conta existe para mostrar o que será gravado, e a D2 já manda gravar um registro com o tempo todo.
+- Descartadas: esconder a conta — o usuário não saberia que o tempo todo vira leitura; manter as duas partes — mostra o que não será gravado.
+- Fontes: D2; E04-REQ-06; INV-10; app/shared/ciclo.ts:276-279 (leitura = um terço da duração)
+- Para trocar: só o texto da tela.
+
+## D28 — Assunto retirado na linha do resumo
+- Data: 2026-12-23 · Marcação: segura · Ticket: story-registrar-o-fim-do-bloco
+- Pergunta: Se o assunto saiu do edital, o que a linha "Raciocínio Lógico, Porcentagem" mostra?
+- Decisão: "Raciocínio Lógico, assunto retirado do edital", concluído ou parcial. O nome do assunto não aparece.
+  - Vale também no pedido repetido, conforme o edital no momento da resposta.
+  - Se a matéria também saiu, só possível em pedido repetido: "Matéria retirada do edital". No parcial, segue "O assunto saiu do edital, então o bloco não volta para o ciclo."
+- Motivo: A D18 não deixa item retirado aparecer, e o painel do bloco em andamento já mostra esse texto no lugar do nome. O usuário reconhece o bloco que acabou de ver.
+- Descartadas: o nome — contraria a D18; só a matéria — no bloco concluído nada diria por que o assunto sumiu.
+- Fontes: D18; D4; D4 do épico 3; app/web/src/Inicio.tsx:233; app/server/proximo.ts (`emAndamento`)
+- Para trocar: só o texto da tela.
+
+## D29 — Nova tentativa depois de resposta perdida
+- Data: 2026-12-23 · Marcação: segura · Ticket: story-registrar-o-fim-do-bloco
+- Pergunta: Como evitar "Vale o primeiro registro" para quem não mudou nada? O que entra na comparação?
+- Decisão: O tempo para de seguir o relógio no primeiro envio, e a comparação usa tudo o que o usuário informa.
+  - **Congelar:** ao enviar o pedido ao servidor, o tempo mostrado vira valor digitado e vai assim para o rascunho, antes de a resposta chegar. Fica fixo depois de falha, recusa do servidor, "Voltar" ou recarga; o usuário ainda pode mudá-lo. Recusa feita só na tela não envia nada e não congela.
+  - **Comparar, no servidor, com a sessão gravada:** feitas, certas, chute, consulta, tempo total (soma dos minutos da sessão), "Como você começou?" e tópico. Qualquer diferença mostra o aviso; tudo igual, só o resumo. Vazio que vale 0 é igual a 0, e "1h" é igual a "60".
+  - "Como você começou?" se lê da sessão: tem `leitura`, tem `resumo` ou só `questoes`. Campo ausente equivale a "Direto nas questões". Não se compara em sessão só de `questoes` com 1 min no total, porque a parte inicial foi arredondada para 0.
+  - Tópico: compara-se o id. Pedido sem tópico também é igual a um tópico gravado que seja o único do assunto no edital.
+  - A sessão é procurada antes de conferir se o tópico ainda está no edital: o pedido repetido não é recusado por isso.
+  - Exemplo: bloco de 42 min começado às 14:05; envio às 14:35 com 30 min, gravado, resposta perdida. Nova tentativa às 14:40: manda 30, um registro só, sem aviso. Se o usuário trocar 30 por 35 ou "O assunto todo" por um tópico: aviso.
+- Motivo: Quem salvou já terminou, então o tempo do primeiro envio é o mais certo também quando nada foi gravado. Com ele fixo, toda diferença é mudança do usuário, e ele precisa saber que ela não valeu.
+- Descartadas: comparar só as questões — esconderia do usuário uma mudança de tempo, tópico ou começo que não valeu, e, se nada foi gravado, o tempo ainda cresceria a cada tentativa; comparar na tela com o último envio — outra aba não tem esse envio.
+- Fontes: E04-REQ-05, 11, 13 e 14; D1; D2; D5; D15; D16; app/shared/ciclo.ts:276-279
+- Para trocar: tirar campos da comparação ou o congelamento; nenhum dado gravado muda.
