@@ -30,9 +30,14 @@ Abra **http://localhost:5317** no navegador. Para parar: `Ctrl+C`.
 
 ```sh
 cd app
-npm test           # testes do servidor (node --test)
+npm test           # testes do servidor, das regras do cadastro e da API (node --test)
 npm run typecheck  # checagem de tipos
 npm run build      # só gera as telas em app/dist/web
+npm run test:e2e   # gera as telas e roda os testes ponta a ponta no navegador (Playwright)
 ```
+
+Os testes ponta a ponta usam o **Google Chrome instalado no sistema** (`/usr/bin/google-chrome`, canal `chrome` do Playwright); nenhum navegador é baixado. Cada teste sobe o servidor de verdade com um banco temporário, então seus dados em `~/.local/share/studlyapp` não são tocados.
+
+As regras do cadastro (peso, data, sobreposição de horários, faltas para concluir) ficam em `app/shared/cadastro.ts` e valem igual para a tela e para o servidor.
 
 Tecnologia e modelo de dados: [decisao-tecnologia-e-dados.md](_bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md).

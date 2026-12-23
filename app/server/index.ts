@@ -3,6 +3,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { openDb, resolveDbPath, schemaVersion } from './db/open.ts';
+import { concluir, lerCadastro, salvarEdital, salvarProva, salvarSemana, type Resultado } from './cadastro.ts';
 
 export const DEFAULT_PORT = 5317;
 const HOST = '127.0.0.1';
@@ -68,6 +69,68 @@ async function serveStatic(webDir: string, urlPath: string, res: ServerResponse)
   }
 }
 
+const MAX_CORPO = 2 * 1024 * 1024;
+
+/** Lê o corpo JSON; undefined se vier malformado ou grande demais. */
+async function lerJson(req: IncomingMessage): Promise<{ ok: true; valor: unknown } | { ok: false }> {
+  const partes: Buffer[] = [];
+  let total = 0;
+  for await (const p of req) {
+    total += (p as Buffer).length;
+    if (total > MAX_CORPO) return { ok: false };
+    partes.push(p as Buffer);
+  }
+  const texto = Buffer.concat(partes).toString('utf8');
+  if (texto.trim() === '') return { ok: true, valor: {} };
+  try {
+    return { ok: true, valor: JSON.parse(texto) };
+  } catch {
+    return { ok: false };
+  }
+}
+
+function responder(res: ServerResponse, r: Resultado): void {
+  if (r.ok) sendJson(res, 200, r.cadastro);
+  else sendJson(res, r.status, { erros: r.erros });
+}
+
+const SECOES = {
+  '/api/cadastro/edital': salvarEdital,
+  '/api/cadastro/prova': salvarProva,
+  '/api/cadastro/semana': salvarSemana,
+} as const;
+
+/** Rotas /api/cadastro*; false se a rota não for do cadastro. */
+async function rotaCadastro(db: DatabaseSync, req: IncomingMessage, res: ServerResponse, path: string): Promise<boolean> {
+  if (path === '/api/cadastro') {
+    if (req.method !== 'GET') return metodo(res);
+    sendJson(res, 200, lerCadastro(db));
+    return true;
+  }
+  if (path === '/api/cadastro/concluir') {
+    if (req.method !== 'POST') return metodo(res);
+    await lerJson(req);
+    responder(res, concluir(db));
+    return true;
+  }
+  if (Object.hasOwn(SECOES, path)) {
+    if (req.method !== 'PUT') return metodo(res);
+    const corpo = await lerJson(req);
+    if (!corpo.ok) {
+      sendJson(res, 400, { erros: ['corpo JSON inválido'] });
+      return true;
+    }
+    responder(res, SECOES[path as keyof typeof SECOES](db, corpo.valor));
+    return true;
+  }
+  return false;
+}
+
+function metodo(res: ServerResponse): true {
+  sendJson(res, 405, { error: 'método não permitido' });
+  return true;
+}
+
 export function createHandler(db: DatabaseSync, webDir: string) {
   return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     const url = new URL(req.url ?? '/', 'http://localhost');
@@ -76,6 +139,7 @@ export function createHandler(db: DatabaseSync, webDir: string) {
         sendJson(res, 200, { ok: true, schemaVersion: schemaVersion(db) });
         return;
       }
+      if (await rotaCadastro(db, req, res, url.pathname)) return;
       sendJson(res, 404, { error: 'não encontrado' });
       return;
     }

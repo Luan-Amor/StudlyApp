@@ -12,14 +12,16 @@
     "start": "npm run build --silent && node --disable-warning=ExperimentalWarning server/index.ts",
     "serve": "node --disable-warning=ExperimentalWarning server/index.ts",
     "dev:web": "vite",
-    "test": "node --test --test-reporter=spec \"server/**/*.test.ts\"",
-    "typecheck": "tsc --noEmit"
+    "test": "node --disable-warning=ExperimentalWarning --test --test-reporter=spec \"server/**/*.test.ts\" \"shared/**/*.test.ts\"",
+    "typecheck": "tsc --noEmit",
+    "test:e2e": "vite build && playwright test"
   },
   "dependencies": {
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@types/node": "^24.10.0",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
