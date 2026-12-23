@@ -571,13 +571,31 @@ input[aria-invalid='true'] {
   align-items: center;
   gap: 12px;
 }
-.home {
-  border: 2px dashed var(--line-strong);
-  padding: 56px 24px;
-  text-align: center;
-  border-radius: var(--r);
+.inicio {
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.inicio h1 {
+  margin: 0;
+}
+.inicio + .note {
+  margin: 0 0 16px;
+}
+.proximo {
+  padding: 18px;
+  max-width: 720px;
+}
+.proximo dl {
+  border-top: 1px solid var(--line);
+  margin: 0 0 16px;
+  padding-top: 12px;
+}
+.proximo dt {
   color: var(--muted);
-  margin-top: 24px;
+  font-size: 14px;
+}
+.proximo dd {
+  margin: 0 0 12px;
 }
 dialog {
   border: 1px solid var(--line-strong);

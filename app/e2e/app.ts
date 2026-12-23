@@ -1,5 +1,6 @@
 // App de verdade com banco temporário, para os testes ponta a ponta.
 import { test as base, expect, type Page } from '@playwright/test';
+import { DatabaseSync } from 'node:sqlite';
 import { bancoNovo, subir, type Servidor } from './servidor.ts';
 
 export interface App {
@@ -74,6 +75,14 @@ export function dia(n: number): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 export const br = (iso: string) => iso.split('-').reverse().join('/');
+
+/** Mexe no banco com o app fechado (o passar dos dias e o bloco feito ainda não têm tela). */
+export const noBanco = (app: App, sql: string) =>
+  app.reiniciar(() => {
+    const db = new DatabaseSync(app.dbPath);
+    db.exec(sql);
+    db.close();
+  });
 
 /** Escreve o mesmo limite nos sete dias (Semana-tipo ou "Meu ciclo"). */
 export async function preencherLimites(p: Page, valor: string): Promise<void> {

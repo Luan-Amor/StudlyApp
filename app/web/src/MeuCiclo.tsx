@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { diasAte, tempo } from '../../shared/cadastro.ts';
+import { diaPorExtenso, diasAte, tempo } from '../../shared/cadastro.ts';
 import type { BlocoCiclo, Ciclo, FaixaCiclo } from '../../shared/ciclo.ts';
 
 export type EstadoCiclo = { t: 'abrindo' } | { t: 'falha' } | { t: 'pronto'; ciclo: Ciclo };
@@ -8,8 +8,7 @@ const NOME_FAIXA: Record<FaixaCiclo, string> = { base: 'Base', especifica: 'Espe
 
 /** "Hoje, quarta-feira, 23 de dezembro". */
 function tituloDia(dia: string, hoje: string): string {
-  const [a, m, d] = dia.split('-').map(Number);
-  const texto = new Date(a, m - 1, d, 12).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+  const texto = diaPorExtenso(dia);
   const n = diasAte(dia, hoje);
   if (n === 0) return `Hoje, ${texto}`;
   if (n === 1) return `Amanhã, ${texto}`;

@@ -305,6 +305,12 @@ export function hojeLocal(d: Date = new Date()): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+/** Data e hora locais, 'AAAA-MM-DDTHH:MM:SS'. */
+export function agoraLocal(d: Date = new Date()): string {
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${hojeLocal(d)}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+
 export function dataValida(s: string): boolean {
   const r = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
   if (!r) return false;
@@ -335,6 +341,12 @@ export function diasAte(data: string, hoje: string): number {
     return Date.UTC(a, m - 1, d);
   };
   return Math.round((ms(data) - ms(hoje)) / 86_400_000);
+}
+
+/** "quinta-feira, 24 de dezembro". */
+export function diaPorExtenso(data: string): string {
+  const [a, m, d] = data.split('-').map(Number);
+  return new Date(a, m - 1, d, 12).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
 }
 
 /** "sábado, 12 de junho de 2027: faltam 171 dias". */

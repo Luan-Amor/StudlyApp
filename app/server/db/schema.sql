@@ -1,4 +1,4 @@
--- Esquema do Studly, versão 3.
+-- Esquema do Studly, versão 4.
 -- Contrato: _bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md
 -- Aplicado na abertura do banco; todo comando é idempotente (IF NOT EXISTS / OR IGNORE).
 -- Coluna nova em tabela que já existe entra também em MIGRACOES (open.ts).
@@ -102,7 +102,10 @@ CREATE TABLE IF NOT EXISTS bloco_planejado (
   -- Minutos iniciais de leitura ou resumo; > 0 = assunto novo.
   leitura_min  INTEGER NOT NULL DEFAULT 0 CHECK (leitura_min >= 0),
   -- Ciclo a que o bloco pertence. Bloco da base que sobra passa para o ciclo seguinte.
-  ciclo_id     INTEGER REFERENCES ciclo(id)
+  ciclo_id     INTEGER REFERENCES ciclo(id),
+  -- Início do bloco, data e hora local. Nulo enquanto pendente, e em bloco posto
+  -- em andamento sem a hora: o app não inventa uma.
+  iniciado_em  TEXT
 );
 CREATE INDEX IF NOT EXISTS bloco_planejado_ordem ON bloco_planejado(ordem);
 

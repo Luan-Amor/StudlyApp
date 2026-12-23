@@ -7,6 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { openDb, SCHEMA_VERSION, schemaVersion, transacao } from './db/open.ts';
 import { concluir, lerCadastro, salvarEdital, salvarProva, salvarSemana } from './cadastro.ts';
 import { atualizarCiclo, lerCiclo } from './ciclo.ts';
+import { proximoEmDia } from './proximo.ts';
 import type { Ciclo } from '../shared/ciclo.ts';
 import { start } from './index.ts';
 
@@ -518,6 +519,48 @@ test('E02-REQ-22: banco v2 migra sem mudar cadastro nem blocos, e o ciclo contin
     assert.ok(tudo(db).every((b) => b.ciclo_id === 1));
     const c = ciclo(db);
     assert.deepEqual(c.blocos.filter((b) => b.faixa === 'especifica').map((b) => [b.id, b.dia, b.leitura]), [[6, HOJE, 13]]);
+  } finally {
+    db.close();
+  }
+});
+
+test('E03-REQ-18: banco v3 com os três estados e registros migra sem mudar nada; em andamento fica sem hora', () => {
+  const path = novo();
+  const v3 = new DatabaseSync(path);
+  v3.exec(readFileSync(join(import.meta.dirname, 'db', 'schema-v3.fixture.sql'), 'utf8'));
+  v3.exec(`
+    PRAGMA user_version = 3;
+    INSERT INTO materia (id, nome, peso, faixa_base, ordem) VALUES (1, 'Português', 20, 1, 1), (2, 'Constitucional', 40, 0, 2);
+    INSERT INTO assunto (id, materia_id, nome, ordem) VALUES (1, 1, 'Sintaxe', 1), (2, 2, 'Direitos', 1);
+    INSERT INTO topico (id, assunto_id, nome, ordem) VALUES (1, 1, 'Crase', 1), (2, 2, 'Remédios', 1);
+    INSERT INTO prova (id, data) VALUES (1, '2027-06-12');
+    UPDATE cadastro SET concluido_em = '2026-12-20T10:00:00';
+    INSERT INTO faixa_horario (tipo, dia_semana, inicio_min, fim_min)
+      VALUES ('sono',0,1380,420),('sono',1,1380,420),('sono',2,1380,420),('sono',3,1380,420),
+             ('sono',4,1380,420),('sono',5,1380,420),('sono',6,1380,420);
+    INSERT INTO limite_dia VALUES (0,60),(1,60),(2,60),(3,60),(4,60),(5,60),(6,60);
+    INSERT INTO ciclo (id, registro_ate) VALUES (1, 0), (2, 3);
+    INSERT INTO bloco_planejado (id, faixa, materia_id, assunto_id, atividade, duracao_min, ordem, estado, dia, leitura_min, ciclo_id)
+      VALUES (4, 'base', 1, 1, 'questoes', 20, 1, 'feito', '2026-12-22', 7, 1),
+             (6, 'especifica', 2, 2, 'questoes', 40, 2, 'em_andamento', '2026-12-23', 13, 2),
+             (7, 'base', 1, 1, 'questoes', 20, 3, 'pendente', '2026-12-23', 0, 2);
+    INSERT INTO registro_bloco (id, bloco_id, assunto_id, atividade, tempo_tipo, iniciado_em, minutos, novas, novas_certas)
+      VALUES (3, 4, 1, 'questoes', 'ativo', '2026-12-22T08:00:00', 20, 10, 7);
+  `);
+  const tabelas = (d: DatabaseSync) => [
+    ...retrato(d),
+    ...['limite_dia', 'ciclo'].map((t) => d.prepare(`SELECT * FROM ${t} ORDER BY 1`).all().map((r) => ({ ...r }))),
+  ];
+  const [antes, blocos] = [tabelas(v3), tudo(v3)];
+  v3.close();
+  const db = openDb(path);
+  try {
+    assert.equal(schemaVersion(db), 4);
+    assert.deepEqual(tabelas(db), antes);
+    assert.deepEqual(tudo(db), blocos.map((b) => ({ ...b, iniciado_em: null })));
+    const { estado } = proximoEmDia(db, new Date(2026, 11, 23, 9));
+    assert.ok(estado.t === 'andamento');
+    assert.deepEqual([estado.bloco.id, estado.iniciadoEm], [6, null]);
   } finally {
     db.close();
   }

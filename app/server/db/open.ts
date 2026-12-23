@@ -4,7 +4,7 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 
 /** Versão do esquema gravada em PRAGMA user_version. */
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 /**
  * O que schema.sql não alcança num banco que já existe (colunas novas), por versão de chegada.
@@ -18,6 +18,7 @@ const MIGRACOES: Record<number, string> = {
       INSERT INTO ciclo (id, registro_ate)
         SELECT 1, COALESCE((SELECT MAX(id) FROM registro_bloco), 0) WHERE EXISTS (SELECT 1 FROM bloco_planejado);
       UPDATE bloco_planejado SET ciclo_id = 1;`,
+  4: 'ALTER TABLE bloco_planejado ADD COLUMN iniciado_em TEXT;',
 };
 
 const SCHEMA_PATH = join(import.meta.dirname, 'schema.sql');

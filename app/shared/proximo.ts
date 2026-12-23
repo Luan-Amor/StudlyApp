@@ -1,0 +1,67 @@
+// Próximo bloco (história 3.1): o que a tela inicial recebe e envia, e os textos que dependem do
+// bloco e da hora. Tudo puro: quem chama informa "agora".
+import { agoraLocal, diaPorExtenso, diasAte, hojeLocal } from './cadastro.ts';
+import type { BlocoCiclo } from './ciclo.ts';
+
+export type BlocoProximo = Pick<BlocoCiclo, 'id' | 'materia' | 'assunto' | 'duracao' | 'questoes' | 'leitura'>;
+
+export type EstadoProximo =
+  /** `iniciadoEm` nulo = em andamento sem hora gravada. */
+  | { t: 'andamento'; bloco: BlocoProximo; iniciadoEm: string | null }
+  | { t: 'faltamLimites' }
+  | { t: 'provaPassada' }
+  | { t: 'bloco'; bloco: BlocoProximo; dia: string }
+  /** Há blocos na sequência, mas nenhum cabe até a data da prova. */
+  | { t: 'nadaAteProva' }
+  | { t: 'nenhum' };
+
+/** Por que Começar ou Desfazer não gravou nada. */
+export type AvisoProximo = 'proximoMudou' | 'outroEmAndamento' | 'andamentoMudou';
+
+/** Resposta das três rotas /api/proximo*. */
+export interface Proximo {
+  estado: EstadoProximo;
+  aviso?: AvisoProximo;
+}
+
+/** O que a tela mostrava ao acionar Começar. */
+export type PedidoComecar = Pick<BlocoProximo, 'materia' | 'assunto' | 'duracao' | 'leitura'>;
+/** O bloco em andamento que a tela mostrava ao acionar "Desfazer início". */
+export interface PedidoDesfazer {
+  id: number;
+  iniciadoEm: string | null;
+}
+
+/** O que é ativo e o que é passivo no bloco (INV-10). O ciclo só grava blocos de questões. */
+export function textoAtividade(b: Pick<BlocoProximo, 'duracao' | 'leitura'>): string {
+  if (!b.leitura) return 'Questões (ativo)';
+  return `Leitura (passivo) ou resumo (ativo) por ${b.leitura} min; depois, questões (ativo) por ${b.duracao - b.leitura} min`;
+}
+
+/** Filtro para o usuário montar no QConcursos: só texto (INV-12). */
+export function textoFiltro(b: Pick<BlocoProximo, 'materia' | 'assunto' | 'questoes'>): string {
+  return `${b.assunto ?? b.materia}, ${b.questoes} questões`;
+}
+
+/** Aviso de bloco de outro dia, ou '' se é de hoje. */
+export function textoOutroDia(dia: string, hoje: string): string {
+  const n = diasAte(dia, hoje);
+  if (n <= 0) return '';
+  return `Nada pendente para hoje. Este bloco é de ${n === 1 ? 'amanhã, ' : ''}${diaPorExtenso(dia)}. Se quiser, adiante.`;
+}
+
+/** "Começou às 14:05. Fim previsto: 15:01.", conforme o dia de `agora`. */
+export function textoHorario(iniciadoEm: string, duracao: number, agora: Date): string {
+  const [data, hora] = [iniciadoEm.slice(0, 10), iniciadoEm.slice(11, 16)];
+  const [a, m, d] = data.split('-').map(Number);
+  const [h, min] = hora.split(':').map(Number);
+  // Em minutos: os segundos do início não contam.
+  const fim = agoraLocal(new Date(a, m - 1, d, h, min + duracao)).slice(0, 16);
+  const horaFim = fim.slice(11);
+
+  const dias = diasAte(hojeLocal(agora), data);
+  if (dias <= 0) return `Começou às ${hora}. Fim previsto: ${horaFim}${fim.slice(0, 10) > data ? ' do dia seguinte' : ''}.`;
+  const quando = dias === 1 ? 'ontem' : `em ${new Date(a, m - 1, d, 12).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' })}`;
+  const passou = agoraLocal(agora).slice(0, 16) > fim;
+  return `Começou ${quando}, às ${hora}.${passou ? '' : ` Fim previsto: ${horaFim}.`}`;
+}

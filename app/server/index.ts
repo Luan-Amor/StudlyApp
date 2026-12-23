@@ -6,6 +6,7 @@ import { hojeLocal } from '../shared/cadastro.ts';
 import { openDb, resolveDbPath, schemaVersion, transacao } from './db/open.ts';
 import { concluir, lerCadastro, salvarEdital, salvarProva, salvarSemana, type Resultado } from './cadastro.ts';
 import { atualizarCiclo, lerCiclo } from './ciclo.ts';
+import { comecar, desfazer, proximoEmDia } from './proximo.ts';
 
 export const DEFAULT_PORT = 5317;
 const HOST = '127.0.0.1';
@@ -138,6 +139,29 @@ function cicloEmDia(db: DatabaseSync) {
   });
 }
 
+const ACOES = {
+  '/api/proximo/comecar': comecar,
+  '/api/proximo/desfazer': desfazer,
+} as const;
+
+/** Rotas /api/proximo*, que devolvem todas o estado da tela inicial; false se a rota for outra. */
+async function rotaProximo(db: DatabaseSync, req: IncomingMessage, res: ServerResponse, path: string): Promise<boolean> {
+  if (path === '/api/proximo') {
+    if (req.method !== 'GET') return metodo(res);
+    sendJson(res, 200, proximoEmDia(db, new Date()));
+    return true;
+  }
+  if (Object.hasOwn(ACOES, path)) {
+    if (req.method !== 'POST') return metodo(res);
+    const corpo = await lerJson(req);
+    const r = corpo.ok ? ACOES[path as keyof typeof ACOES](db, corpo.valor, new Date()) : null;
+    if (r) sendJson(res, 200, r);
+    else sendJson(res, 400, { erros: ['corpo inválido'] });
+    return true;
+  }
+  return false;
+}
+
 function metodo(res: ServerResponse): true {
   sendJson(res, 405, { error: 'método não permitido' });
   return true;
@@ -156,6 +180,7 @@ export function createHandler(db: DatabaseSync, webDir: string) {
         else sendJson(res, 200, cicloEmDia(db));
         return;
       }
+      if (await rotaProximo(db, req, res, url.pathname)) return;
       if (await rotaCadastro(db, req, res, url.pathname)) return;
       sendJson(res, 404, { error: 'não encontrado' });
       return;

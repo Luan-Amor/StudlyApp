@@ -40,6 +40,7 @@ import { Faltas, type ItemFalta } from './Faltas.tsx';
 import { Inicio } from './Inicio.tsx';
 import { Limites } from './Limites.tsx';
 import { MeuCiclo, type EstadoCiclo } from './MeuCiclo.tsx';
+import { useRelogio } from './relogio.ts';
 import { NOMES_ABA, SeuCadastro } from './SeuCadastro.tsx';
 
 type Vista =
@@ -100,23 +101,11 @@ export function App() {
   const hoje = hojeLocal();
   /** Dia em que "Meu ciclo" foi buscado. */
   const diaDoCiclo = useRef(hoje);
-  const virarDia = useRef(() => {});
-  virarDia.current = () => {
-    if (vista.t === 'ciclo' && ciclo.t === 'pronto' && diaDoCiclo.current !== hojeLocal()) void abrirCiclo();
-  };
 
-  // "Meu ciclo" aberto quando o dia vira: busca de novo.
-  useEffect(() => {
-    const ver = () => virarDia.current();
-    const t = setInterval(ver, 60_000);
-    window.addEventListener('focus', ver);
-    document.addEventListener('visibilitychange', ver);
-    return () => {
-      clearInterval(t);
-      window.removeEventListener('focus', ver);
-      document.removeEventListener('visibilitychange', ver);
-    };
-  }, []);
+  // "Meu ciclo" aberto quando o dia vira: busca de novo. A tela inicial cuida da dela.
+  useRelogio(() => {
+    if (vista.t === 'ciclo' && ciclo.t === 'pronto' && diaDoCiclo.current !== hojeLocal()) void abrirCiclo();
+  });
 
   const editar = useCallback((fn: (d: Dados) => void) => {
     const n = copia(dadosRef.current);

@@ -3,7 +3,7 @@ import { expect, type Page } from '@playwright/test';
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { dia, preencherLimites, test, type App } from './app.ts';
+import { dia, noBanco, preencherLimites, test, type App } from './app.ts';
 
 const semanaTipo = (p: Page) =>
   p.getByRole('navigation', { name: 'Passos do cadastro' }).getByRole('button', { name: 'Semana-tipo' });
@@ -80,8 +80,9 @@ test('E02-REQ-05/17/18: concluir pela tela; o link abre "Meu ciclo" com as duas 
   await semanaTipo(page).click();
   await preencherLimites(page, '1');
   await page.getByRole('button', { name: 'Concluir cadastro' }).click();
-  await expect(page.getByRole('heading', { name: 'Tela inicial' })).toBeVisible();
-  await expect(page.locator('.home')).toContainText('Próximo bloco');
+  await expect(page.getByRole('heading', { name: 'Próximo bloco' })).toBeVisible();
+  await expect(page.locator('.proximo')).toContainText('Língua Portuguesa');
+  await expect(page.getByRole('button', { name: 'Começar' })).toBeEnabled();
   await page.getByRole('button', { name: 'Meu ciclo' }).click();
   await expect(page.getByRole('heading', { name: 'Meu ciclo' })).toBeVisible();
 
@@ -99,7 +100,7 @@ test('E02-REQ-05/17/18: concluir pela tela; o link abre "Meu ciclo" com as duas 
     await expect(itens.nth(1)).toContainText(t);
   }
   await page.getByRole('button', { name: 'Voltar à tela inicial' }).click();
-  await expect(page.getByRole('heading', { name: 'Tela inicial' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Próximo bloco' })).toBeVisible();
 });
 
 test('E02-REQ-04: banco v1 concluído: "Meu ciclo" pede os limites e, ao salvar, mostra o ciclo', async ({ page, app }) => {
@@ -195,13 +196,6 @@ test('"Meu ciclo": falha ao abrir oferece "Tentar de novo"; específicas que nã
 
 // História 2.2 --------------------------------------------------------------
 
-/** Mexe no banco com o app fechado (os estados do bloco e o passar dos dias ainda não têm tela). */
-const noBanco = (app: App, sql: string) =>
-  app.reiniciar(() => {
-    const db = new DatabaseSync(app.dbPath);
-    db.exec(sql);
-    db.close();
-  });
 const abrirCiclo = async (page: Page, app: App) => {
   await page.goto(app.url);
   await page.getByRole('button', { name: 'Meu ciclo' }).click();

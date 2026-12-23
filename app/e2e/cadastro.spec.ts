@@ -315,17 +315,17 @@ test('E01-REQ-12/13: cadastro completo pela tela conclui na tela inicial; reaber
   // Concluir tenta gravar a faixa que está no formulário primeiro.
   await page.getByRole('button', { name: 'Concluir cadastro' }).click();
 
-  await expect(page.getByRole('heading', { name: 'Tela inicial' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Próximo bloco' })).toBeVisible();
   const c = await app.ler();
   expect(c.concluido).toBe(true);
   expect(c.semana.filter((f: any) => f.tipo === 'trabalho').length).toBe(5);
   expect(c.edital[0].assuntos[0].topicos.map((t: any) => t.nome)).toEqual(['Interpretação de textos']);
 
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Tela inicial' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Próximo bloco' })).toBeVisible();
   await app.reiniciar();
   await page.goto(app.url);
-  await expect(page.getByRole('heading', { name: 'Tela inicial' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Próximo bloco' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Editar cadastro' })).toBeVisible();
 });
 
@@ -444,7 +444,7 @@ test('E01-REQ-14: sair com aba alterada pergunta antes; "Continuar editando" man
 
   await page.getByRole('button', { name: 'Voltar à tela inicial' }).click();
   await dlg.getByRole('button', { name: 'Sair sem salvar' }).click();
-  await expect(page.getByRole('heading', { name: 'Tela inicial' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Próximo bloco' })).toBeVisible();
   const c = await app.ler();
   expect(c.edital[0].nome).toBe('Língua Portuguesa');
   expect(c.prova).toBe(dia(90));
@@ -461,7 +461,7 @@ test('data salva que venceu: abre a tela inicial e a aba Data da prova mostra a 
     db.close();
   });
   await page.goto(app.url);
-  await expect(page.getByRole('heading', { name: 'Tela inicial' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Próximo bloco' })).toBeVisible();
   await page.getByRole('button', { name: 'Editar cadastro' }).click();
   await page.getByRole('tab', { name: 'Data da prova' }).click();
   await expect(page.locator('#e-data')).toHaveText(`Essa data já passou (${br(dia(-3))}). Informe a data de hoje ou uma data futura.`);

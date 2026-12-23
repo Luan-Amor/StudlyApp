@@ -2,6 +2,7 @@
 // As regras vêm de shared/cadastro.ts, as mesmas da tela: o servidor recusa o que a tela recusa.
 import type { DatabaseSync } from 'node:sqlite';
 import {
+  agoraLocal,
   faixaErro,
   faltas,
   dataErro,
@@ -28,11 +29,6 @@ export type Resultado = { ok: true; cadastro: Cadastro } | { ok: false; status: 
 
 /** Entrada que não tem a forma esperada (corpo malformado). */
 class Malformado extends Error {}
-
-function agoraLocal(d: Date = new Date()): string {
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${hojeLocal(d)}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
-}
 
 interface Marcas {
   materia: number;

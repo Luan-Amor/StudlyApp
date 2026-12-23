@@ -12,6 +12,7 @@ import {
   type Modo,
 } from '../../shared/cadastro.ts';
 import type { Ciclo } from '../../shared/ciclo.ts';
+import type { PedidoComecar, PedidoDesfazer, Proximo } from '../../shared/proximo.ts';
 
 // Modelo da tela ----------------------------------------------------------
 // Cada item tem uma chave local (estável enquanto a tela vive); o id vem do servidor.
@@ -249,6 +250,12 @@ async function chamar(method: string, path: string, body?: unknown): Promise<Res
   return r.ok ? { ok: true, cadastro: r.corpo as Cadastro } : r;
 }
 
+async function pedirProximo(method: string, path: string, body?: unknown): Promise<Proximo> {
+  const r = await pedir(method, path, body);
+  if (!r.ok) throw new FalhaRede('recusado');
+  return r.corpo as Proximo;
+}
+
 export const api = {
   ler: async (): Promise<Cadastro> => {
     const r = await chamar('GET', '/api/cadastro');
@@ -264,6 +271,10 @@ export const api = {
     if (!r.ok) throw new FalhaRede('recusado');
     return r.corpo as Ciclo;
   },
+  proximo: () => pedirProximo('GET', '/api/proximo'),
+  comecar: ({ materia, assunto, duracao, leitura }: PedidoComecar) =>
+    pedirProximo('POST', '/api/proximo/comecar', { materia, assunto, duracao, leitura }),
+  desfazer: (p: PedidoDesfazer) => pedirProximo('POST', '/api/proximo/desfazer', p),
 };
 
 // Fila de gravação do primeiro acesso ----------------------------------------
