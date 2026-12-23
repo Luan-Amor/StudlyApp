@@ -13,6 +13,9 @@
 - source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-proximo-bloco/tickets/story-comecar-o-proximo-bloco-plan.md`
   summary: Decidir no épico 4 como registrar o primeiro terço do bloco com leitura inicial (leitura, passivo, ou resumo, ativo), separado das questões (INV-10).
   evidence: O bloco guarda uma só atividade, questoes, e registro_bloco aceita um só tempo_tipo por registro (decisao-tecnologia-e-dados.md, tabelas bloco_planejado e registro_bloco; F4 da retrospectiva do épico 3, 2026-12-23).
+- source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-proximo-bloco/tickets/bug-duracao-quebra-em-duas-linhas-no-proximo-bloco-plan.md`
+  summary: Em "Meu ciclo", quebrar palavras muito longas de matéria e assunto para não passarem da borda.
+  evidence: Uma palavra de 67 letras sem espaço passa da borda e, em 375 px, a página rola 324 px para o lado; o ticket 3.2 corrigiu só a tela inicial (app/web/src/MeuCiclo.tsx; F11 da retrospectiva do épico 3, 2026-12-23).
 
 ## Deferred from: code review of story-manter-o-ciclo-em-dia-plan (2026-12-23)
 
