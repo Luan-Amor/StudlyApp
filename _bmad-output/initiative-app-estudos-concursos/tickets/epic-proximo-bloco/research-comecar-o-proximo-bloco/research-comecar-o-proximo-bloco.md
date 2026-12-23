@@ -87,7 +87,7 @@ Outros casos lidos ou medidos:
 - `temposDe` e `comPeso` (`server/ciclo.ts:29-30`) são privados; `dividirDia` já é exportada. Pôr a conferência do Desfazer em `ciclo.ts` evita exportar os dois.
 - `web/src/MeuCiclo.tsx:10`: `tituloDia` já produz "quinta-feira, 24 de dezembro" (medido em Node 24 e Chrome).
 - `web/src/App.tsx:101-119`: `virarDia` só vale para a vista `ciclo`. `App.tsx:562` monta `Inicio`.
-- `web/src/styles.css:573`: `.home` é da tela provisória. `.panel`, `.btn.pri`, `.link` e `.note` já existem.
+- `web/src/styles.css:574`: `.home` é da tela provisória. `.panel`, `.btn.pri`, `.link` e `.note` já existem.
 - `decisao-tecnologia-e-dados.md`: `schema_version`, "hoje `3`" e a tabela de `bloco_planejado` mudam junto.
 
 ### Testes que cobrem a área
