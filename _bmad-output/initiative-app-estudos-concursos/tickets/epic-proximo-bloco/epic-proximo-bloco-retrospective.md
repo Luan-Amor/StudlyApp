@@ -8,6 +8,8 @@ headless: true
 
 # Retrospectiva: Mostrar o próximo bloco
 
+> **Estado final:** o ticket 3.2 resolveu F1 e F2. O veredito final está em [Segunda revisão](#segunda-revisão). As seções antes dela são o registro da primeira revisão, sem alteração.
+
 ## Epic summary
 
 - **Épico:** [epic-proximo-bloco.md](epic-proximo-bloco.md) (épico 3, CAP-3). Uma história: 3.1, [Começar o próximo bloco](tickets/story-comecar-o-proximo-bloco.md), em `built` (construída, ainda não dada como concluída). Nenhuma história inacabada.
@@ -107,3 +109,70 @@ INV-11 (barra "% do edital fechado") **não** é dado como cumprido: por D19, fi
 - O veredito é da máquina, sem decisão humana.
 - Os itens de ação são propostas; nada foi corrigido e nenhum status mudou.
 - As três lentes rodaram em subagentes. Reproduzi F1, F3, F5 e os quatro casos de F2; F6 a F10 foram conferidos por leitura do código ou do plano.
+
+## Segunda revisão
+
+Feita em 2026-12-23, depois da rodada de correção. Olhou só o que mudou: ticket 3.2, [Duração quebra em duas linhas no próximo bloco](tickets/bug-duracao-quebra-em-duas-linhas-no-proximo-bloco.md).
+
+### Escopo e evidência
+
+- **Tickets:** 3.1 e 3.2, os dois em `built`. Nenhum inacabado.
+- **Faixa:** `d5f7404..ffc5f5a`, um commit. Em `app/`, mudaram só `styles.css` (4 linhas), `proximo.spec.ts` e `proximo.test.ts`. Regras, rotas, textos, banco e `Inicio.tsx` são os mesmos da primeira revisão.
+- **`tickets.py trace`:** limpo. 18 de 18 requisitos cobertos, os dois planos ligados, INV-11 estacionado.
+- **Não repetido:** começar e desfazer em cadastros aleatórios, migração, rotas e conferência de D1 a D22, porque esse código não mudou.
+- **Evidência ausente:** registros das sessões de construção.
+- **Lentes:** adversarial, casos de borda e lacunas de verificação aplicadas pelo próprio revisor, em sequência e sem subagentes, porque a mudança é pequena. É um escopo mais estreito que o da primeira revisão. A lente adversarial pede dez achados; só há os dois abaixo.
+
+### Achados da primeira revisão
+
+| Achado | Estado | Evidência |
+| --- | --- | --- |
+| F1, duração em duas linhas | Resolvido | [styles.css:587](../../../../app/web/src/styles.css) e `:589`. No app, duração em uma linha e nada além da borda em todos os casos |
+| F2, quatro regras sem teste | Resolvido | Numa cópia, alterei cada regra, uma por vez: o teste de BUG-05, BUG-06, BUG-07 e BUG-08 falhou no caso dele |
+| F3, falha na virada do dia | Aberto, adiado | [deferred-work.md](../../deferred-work.md) |
+| F4, tempo passivo e ativo no mesmo bloco | Aberto, para o épico 4 | [deferred-work.md](../../deferred-work.md) |
+| F5 a F10 | Aceitos, sem mudança | Primeira revisão |
+
+### Achados novos
+
+- **F11 — Em "Meu ciclo", uma palavra muito longa passa da borda.** [MeuCiclo.tsx](../../../../app/web/src/MeuCiclo.tsx). Visto em 375 px, com matéria e assunto de 67 letras sem espaço: a página rola 324 px para o lado. A tela é do épico 2, o ticket 3.2 a deixou fora e não houve regressão. Disposição: defer. Ainda não está em `deferred-work.md`.
+- **F12 — Os e2e de F1 medem só a duração "1 h".** [proximo.spec.ts:379](../../../../app/e2e/proximo.spec.ts). Com "45 min", conferi à mão e está certo. Disposição: accept.
+
+### Comportamento
+
+App real, Chrome via Playwright, `STUDLY_DB` temporário e porta 5999, encerrado no fim.
+
+- **Casos A a D do ticket**, mais A e B com bloco de 45 min e um com matéria e assunto longos juntos: 42 medidas, em 1280, 375 e 320 px, antes e depois de Começar. Todas com duração em uma linha e sem sobra no painel ou na página. Nenhuma palavra comum foi partida.
+- **Fluxo:** Começar e Desfazer início funcionaram nos sete casos. Nenhum erro na página e nenhum pedido a endereço externo.
+- **Aparência:** cinco capturas do painel abertas e olhadas: texto completo, duração à direita, um botão.
+- **Sem a correção de estilo**, numa cópia: os quatro testes novos falham, como BUG-04 pede.
+- **Suítes:** `npm run typecheck` sem erro; `npm test` 124 de 124; `npm run test:e2e` 43 de 43, nenhum pulado. Nada regrediu.
+
+Não verificado: Firefox, Safari, leitor de tela, virada real da meia-noite e o banco real do usuário.
+
+### Itens de ação
+
+| Item da primeira revisão | Resultado |
+| --- | --- |
+| 1. Impedir que a duração quebre (F1) | Feito em `ffc5f5a` |
+| 2. Fechar as lacunas de teste (F2) | Feito em `ffc5f5a` |
+| 3. Levar F4 ao épico 4 | Anotado em `deferred-work.md`; falta decidir |
+| 4. Decidir F3 | Anotado em `deferred-work.md`; falta decidir |
+| 5. Abrir capturas e testar nomes longos | Feito no 3.2, segundo o plano (16 capturas). Não vi mudança no processo |
+
+Item novo: **6. Anotar F11 em `deferred-work.md`.** Responsável: orquestrador. Proposto, não aplicado.
+
+Registros de decisão: nenhum proposto.
+
+### Veredito final
+
+**accepted-with-open-items**, com critérios declarados. Os itens de `Done when` seguem atendidos, F1 e F2 estão resolvidos, não há regressão nem defeito a corrigir agora. Ficam abertos:
+
+- F3, F4 e F11, adiados.
+- INV-11, pendente do épico 5 (D19); **não** é dado como cumprido.
+- D5 e D7, à espera da confirmação do usuário.
+
+### Suposições
+
+- O veredito é da máquina, sem decisão humana.
+- Nada foi corrigido e nenhum status mudou.
