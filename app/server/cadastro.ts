@@ -20,7 +20,8 @@ import {
   type Modo,
   type Topico,
 } from '../shared/cadastro.ts';
-import { garantirCiclo } from './ciclo.ts';
+import { atualizarCiclo, refazerCiclo } from './ciclo.ts';
+import { transacao } from './db/open.ts';
 
 /** Resultado de uma gravação: o cadastro inteiro, ou a lista do que foi recusado (nada gravado). */
 export type Resultado = { ok: true; cadastro: Cadastro } | { ok: false; status: 400 | 422; erros: string[] };
@@ -49,18 +50,6 @@ function marcas(db: DatabaseSync): Marcas {
     MARCAS.set(db, m);
   }
   return m;
-}
-
-function transacao<T>(db: DatabaseSync, fn: () => T): T {
-  db.exec('BEGIN IMMEDIATE');
-  try {
-    const r = fn();
-    db.exec('COMMIT');
-    return r;
-  } catch (err) {
-    db.exec('ROLLBACK');
-    throw err;
-  }
 }
 
 // Leitura -----------------------------------------------------------------
@@ -203,7 +192,8 @@ function protegido(fn: () => Resultado): Resultado {
 
 /**
  * Grava o edital inteiro: atualiza por id, insere o que vem sem id (ou com id que não existe mais,
- * caso do Desfazer) e exclui o que não veio. Tudo numa transação.
+ * caso do Desfazer) e exclui o que não veio. Com o cadastro concluído, refaz os blocos pendentes.
+ * Tudo numa transação.
  */
 export function salvarEdital(db: DatabaseSync, corpo: unknown, hoje = hojeLocal()): Resultado {
   return protegido(() => {
@@ -241,6 +231,7 @@ export function salvarEdital(db: DatabaseSync, corpo: unknown, hoje = hojeLocal(
     if (erros.length) return { ok: false, status: 422, erros: [...new Set(erros)] };
 
     transacao(db, () => {
+      const antes = lerCadastro(db);
       const existe = (tabela: string, id: number) =>
         db.prepare(`SELECT 1 FROM ${tabela} WHERE id = ?`).get(id) !== undefined;
       const manter = { materia: [] as number[], assunto: [] as number[], topico: [] as number[] };
@@ -310,6 +301,7 @@ export function salvarEdital(db: DatabaseSync, corpo: unknown, hoje = hojeLocal(
       excluirAusentes('topico', manter.topico);
       excluirAusentes('assunto', manter.assunto);
       excluirAusentes('materia', manter.materia);
+      refazerCiclo(db, antes, lerCadastro(db), hoje);
     });
     return { ok: true, cadastro: lerCadastro(db) };
   });
@@ -327,7 +319,10 @@ export function salvarProva(db: DatabaseSync, corpo: unknown, hoje = hojeLocal()
       const e = dataErro(data, hoje);
       if (e) return { ok: false, status: 422, erros: [e] };
     }
-    db.prepare('INSERT INTO prova (id, data) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data').run(data);
+    transacao(db, () => {
+      db.prepare('INSERT INTO prova (id, data) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data').run(data);
+      atualizarCiclo(db, lerCadastro(db), hoje, true);
+    });
     return { ok: true, cadastro: lerCadastro(db) };
   });
 }
@@ -336,8 +331,8 @@ export function salvarProva(db: DatabaseSync, corpo: unknown, hoje = hojeLocal()
 
 /**
  * Substitui todas as faixas e os limites, depois de conferir cada um e as sobreposições.
- * Sem `limites` no corpo, ficam os que já estavam salvos. Se o cadastro já estava concluído
- * e não tinha ciclo (faltavam os limites), monta o 1º ciclo na mesma transação.
+ * Sem `limites` no corpo, ficam os que já estavam salvos. Se o cadastro já estava concluído,
+ * refaz os blocos pendentes (ou monta o 1º ciclo, se faltavam os limites) na mesma transação.
  */
 export function salvarSemana(db: DatabaseSync, corpo: unknown, hoje = hojeLocal()): Resultado {
   return protegido(() => {
@@ -358,6 +353,7 @@ export function salvarSemana(db: DatabaseSync, corpo: unknown, hoje = hojeLocal(
     if (erros.length) return { ok: false, status: 422, erros: [...new Set(erros)] };
 
     transacao(db, () => {
+      const antes = lerCadastro(db);
       db.exec('DELETE FROM faixa_horario');
       const ins = db.prepare('INSERT INTO faixa_horario (id, tipo, dia_semana, inicio_min, fim_min) VALUES (?, ?, ?, ?, ?)');
       const usados = new Set<number>();
@@ -371,8 +367,7 @@ export function salvarSemana(db: DatabaseSync, corpo: unknown, hoje = hojeLocal(
       limites.forEach((m, dia) => {
         if (m !== null) insLimite.run(dia, m);
       });
-      const novo = lerCadastro(db);
-      if (novo.concluido && !faltas(novo, hoje, 'semana').length) garantirCiclo(db, novo, hoje);
+      refazerCiclo(db, antes, lerCadastro(db), hoje);
     });
     return { ok: true, cadastro: lerCadastro(db) };
   });
@@ -387,7 +382,7 @@ export function concluir(db: DatabaseSync, hoje = hojeLocal(), agora = new Date(
   if (f.length) return { ok: false, status: 422, erros: f.map((x) => x.texto) };
   transacao(db, () => {
     if (!atual.concluido) db.prepare('UPDATE cadastro SET concluido_em = ? WHERE id = 1').run(agoraLocal(agora));
-    garantirCiclo(db, atual, hoje);
+    atualizarCiclo(db, lerCadastro(db), hoje);
   });
   return { ok: true, cadastro: lerCadastro(db) };
 }

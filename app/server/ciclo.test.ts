@@ -4,9 +4,10 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { openDb, schemaVersion } from './db/open.ts';
+import { openDb, SCHEMA_VERSION, schemaVersion, transacao } from './db/open.ts';
 import { concluir, lerCadastro, salvarEdital, salvarProva, salvarSemana } from './cadastro.ts';
-import { lerCiclo } from './ciclo.ts';
+import { atualizarCiclo, lerCiclo } from './ciclo.ts';
+import type { Ciclo } from '../shared/ciclo.ts';
 import { start } from './index.ts';
 
 const tmp = mkdtempSync(join(tmpdir(), 'studly-ciclo-'));
@@ -30,14 +31,22 @@ const EDITAL = [
 ];
 const SONO = [0, 1, 2, 3, 4, 5, 6].map((d) => ({ tipo: 'sono', dia: d, inicio: 1380, fim: 420 }));
 const HORA = Array(7).fill(60);
+const VAZIO = { faltamLimites: true, provaPassada: false, especificasNaoCabem: false, nadaAteProva: false, blocos: [] };
 
 function semear(db: DatabaseSync, edital: unknown = EDITAL, limites: unknown = HORA, semana: unknown = SONO) {
   assert.ok(salvarEdital(db, { modo: 'aba', edital }, HOJE).ok);
   assert.ok(salvarProva(db, { modo: 'aba', data: '2027-06-12' }, HOJE).ok);
   assert.ok(salvarSemana(db, { modo: 'rascunho', semana, limites }, HOJE).ok);
 }
-const ciclo = (db: DatabaseSync) => lerCiclo(db, lerCadastro(db));
+/** O que GET /api/ciclo faz, com data simulada. */
+const ciclo = (db: DatabaseSync, hoje = HOJE) =>
+  transacao(db, () => {
+    atualizarCiclo(db, lerCadastro(db), hoje);
+    return lerCiclo(db, lerCadastro(db), hoje);
+  });
 const blocosNoBanco = (db: DatabaseSync) => (db.prepare('SELECT COUNT(*) AS n FROM bloco_planejado').get() as { n: number }).n;
+
+const minutosEm = (c: Ciclo, dia: string) => c.blocos.filter((b) => b.dia === dia).reduce((n, b) => n + b.duracao, 0);
 
 /** Banco criado pelo esquema antigo de verdade, com cadastro concluído. */
 function bancoV1(): string {
@@ -68,9 +77,9 @@ test('E02-REQ-04: banco v1 migra sem tocar nos dados; salvar os limites que falt
   antigo.close();
 
   let db = openDb(path);
-  assert.equal(schemaVersion(db), 2);
+  assert.equal(schemaVersion(db), SCHEMA_VERSION);
   assert.deepEqual(retrato(db), antes);
-  assert.deepEqual(ciclo(db), { faltamLimites: true, especificasNaoCabem: false, blocos: [] });
+  assert.deepEqual(ciclo(db), VAZIO);
   db.close();
 
   // Reabrir não migra de novo.
@@ -91,9 +100,11 @@ test('E02-REQ-04: banco v1 migra sem tocar nos dados; salvar os limites que falt
     assert.equal(c.blocos[0].dia, HOJE);
     assert.deepEqual(new Set(c.blocos.map((b) => b.faixa)), new Set(['base', 'especifica']));
 
-    // Salvar a semana de novo não refaz o ciclo (história 2.2).
-    assert.ok(salvarSemana(db, { modo: 'aba', semana, limites: Array(7).fill(240) }, HOJE).ok);
+    // Salvar igual não muda nada; mudar os limites refaz os pendentes (E02-REQ-21).
+    assert.ok(salvarSemana(db, { modo: 'aba', semana, limites: HORA }, HOJE).ok);
     assert.deepEqual(ciclo(db), c);
+    assert.ok(salvarSemana(db, { modo: 'aba', semana, limites: Array(7).fill(240) }, HOJE).ok);
+    assert.ok(minutosEm(ciclo(db), HOJE) > 60);
   } finally {
     db.close();
   }
@@ -185,12 +196,17 @@ test('E02-REQ-06/07: aviso só quando há específicas que não couberam', () =>
       assert.equal(c.especificasNaoCabem, aviso);
       assert.equal(c.blocos.length, 7);
       assert.ok(c.blocos.every((b) => b.faixa === 'base'));
-      // Aumentar os limites não refaz o ciclo, então os blocos e o aviso ficam.
-      assert.ok(salvarSemana(db, { modo: 'aba', semana: SONO, limites: Array(7).fill(600) }, HOJE).ok);
-      assert.deepEqual(ciclo(db), c);
-      // Blocos feitos também contam.
-      db.prepare("UPDATE bloco_planejado SET estado = 'feito'").run();
-      assert.deepEqual(ciclo(db), { ...c, blocos: [] });
+      // E02-REQ-23: o ciclo só da base continua até o último bloco; depois vem o seguinte.
+      db.prepare("UPDATE bloco_planejado SET estado = 'feito' WHERE id <> ?").run(c.blocos[6].id);
+      assert.deepEqual(ciclo(db).blocos.map((b) => b.id), [c.blocos[6].id]);
+      db.exec("UPDATE bloco_planejado SET estado = 'feito'");
+      const seguinte = ciclo(db, '2026-12-30');
+      assert.deepEqual([seguinte.blocos.length, seguinte.blocos[0].dia, seguinte.especificasNaoCabem], [7, '2026-12-30', aviso]);
+      // E02-REQ-21: com mais tempo, as específicas passam a caber e o aviso some.
+      assert.ok(salvarSemana(db, { modo: 'aba', semana: SONO, limites: Array(7).fill(600) }, '2026-12-30').ok);
+      const maior = ciclo(db, '2026-12-30');
+      assert.equal(maior.especificasNaoCabem, false);
+      assert.equal(maior.blocos.some((b) => b.faixa === 'especifica'), aviso);
     } finally {
       db.close();
     }
@@ -211,7 +227,8 @@ test('E02-REQ-14/16: registros decidem o assunto (sem chute nem consulta) e tira
     reg.run(ids[2], 4, 0, 0); // 40%
     assert.ok(concluir(db, HOJE).ok);
     const b = ciclo(db).blocos.filter((x) => x.materia === 'Constitucional');
-    assert.deepEqual(b.map((x) => [x.assunto, x.leitura]), [['A2', 0], ['A3', 0], ['A1', 0], ['A2', 0]]);
+    // Prioridade 40 × (1 − 40%) = 24, contra 10 da Informática: 2 blocos (E02-REQ-24).
+    assert.deepEqual(b.map((x) => [x.assunto, x.leitura]), [['A2', 0], ['A3', 0]]);
   } finally {
     db.close();
   }
@@ -221,9 +238,324 @@ test('GET /api/ciclo responde o ciclo; outro método = 405', async () => {
   const app = await start({ port: 0, dbPath: novo(), webDir: tmp });
   try {
     const url = `http://127.0.0.1:${app.port}/api/ciclo`;
-    assert.deepEqual(await (await fetch(url)).json(), { faltamLimites: true, especificasNaoCabem: false, blocos: [] });
+    assert.deepEqual(await (await fetch(url)).json(), VAZIO);
     assert.equal((await fetch(url, { method: 'POST' })).status, 405);
   } finally {
     await app.close();
+  }
+});
+
+// História 2.2: o ciclo ao longo do tempo ------------------------------------
+
+const maisDias = (n: number) => new Date(Date.parse(`${HOJE}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+/** Banco com o cadastro concluído em HOJE. */
+function concluido(edital: unknown = EDITAL, limites: unknown = HORA): DatabaseSync {
+  const db = openDb(novo());
+  semear(db, edital, limites);
+  assert.ok(concluir(db, HOJE).ok);
+  return db;
+}
+const seq = (c: Ciclo, faixa: string) => c.blocos.filter((b) => b.faixa === faixa).map((b) => b.id);
+const nomes = (c: Ciclo, faixa: string) => c.blocos.filter((b) => b.faixa === faixa).map((b) => `${b.materia}/${b.assunto}`);
+const marcar = (db: DatabaseSync, id: number, estado = 'feito') =>
+  db.prepare('UPDATE bloco_planejado SET estado = ? WHERE id = ?').run(estado, id);
+const naoPendentes = (db: DatabaseSync) =>
+  db.prepare("SELECT * FROM bloco_planejado WHERE estado <> 'pendente' ORDER BY id").all().map((r) => ({ ...r }));
+const tudo = (db: DatabaseSync) => db.prepare('SELECT * FROM bloco_planejado ORDER BY id').all().map((r) => ({ ...r }));
+function registrar(db: DatabaseSync, nome: string, novas: number, certas: number, chutes = 0, consultadas = 0) {
+  const { id } = db.prepare('SELECT a.id FROM assunto a JOIN materia m ON m.id = a.materia_id WHERE m.nome = ? LIMIT 1').get(nome) as { id: number };
+  db.prepare(
+    `INSERT INTO registro_bloco (assunto_id, atividade, tempo_tipo, iniciado_em, minutos, novas, novas_certas, novas_chutes, novas_consultadas)
+     VALUES (?, 'questoes', 'ativo', '2026-12-23T08:00:00', 30, ?, ?, ?, ?)`,
+  ).run(id, novas, certas, chutes, consultadas);
+}
+const comPesos = (db: DatabaseSync, pesos: Record<string, number>) =>
+  lerCadastro(db).edital.map((m) => ({ ...m, peso: pesos[m.nome] ?? m.peso }));
+
+test('E02-REQ-19 / INV-9: três dias perdidos deslocam o ciclo na mesma sequência; reabrir não muda nada', () => {
+  const db = concluido();
+  try {
+    const antes = ciclo(db);
+    const depois = ciclo(db, maisDias(3));
+    assert.equal(depois.blocos[0].dia, maisDias(3));
+    for (const f of ['base', 'especifica']) assert.deepEqual(seq(depois, f), seq(antes, f));
+    const gravado = tudo(db);
+    assert.deepEqual(ciclo(db, maisDias(3)), depois);
+    assert.deepEqual(tudo(db), gravado);
+  } finally {
+    db.close();
+  }
+});
+
+test('E02-REQ-19: depois de dias perdidos, hoje com 4 h recebe só 2 blocos da base', () => {
+  const limites = [...HORA];
+  limites[6] = 240; // 2026-12-26 é sábado
+  const db = concluido(EDITAL, limites);
+  try {
+    const hoje = ciclo(db, maisDias(3)).blocos.filter((b) => b.dia === maisDias(3));
+    assert.deepEqual(hoje.map((b) => [b.faixa, b.duracao]), [['base', 36], ['base', 36], ['especifica', 56], ['especifica', 56], ['especifica', 56]]);
+  } finally {
+    db.close();
+  }
+});
+
+test('E02-REQ-19: a base feita antes das específicas continua o rodízio até a última', () => {
+  const db = concluido();
+  try {
+    const c = ciclo(db);
+    for (const id of seq(c, 'base')) marcar(db, id);
+    const d = ciclo(db, maisDias(7));
+    assert.deepEqual(seq(d, 'especifica'), seq(c, 'especifica'));
+    // Sete blocos P R P P R P P; o oitavo em diante segue o mesmo rodízio.
+    const dois = [...nomes(c, 'base'), ...nomes(d, 'base')].map((n) => n[0]).join('');
+    assert.equal(dois, 'PRPPRPPRPPRPPR');
+    assert.ok(d.blocos.every((b) => b.faixa === 'especifica' || b.leitura === 0));
+  } finally {
+    db.close();
+  }
+});
+
+test('E02-REQ-19: bloco de hoje já feito desconta do tempo de hoje', () => {
+  const db = concluido(EDITAL, Array(7).fill(240));
+  try {
+    const c = ciclo(db);
+    marcar(db, seq(c, 'base')[0]);
+    marcar(db, seq(c, 'especifica')[0], 'em_andamento');
+    assert.ok(salvarEdital(db, { modo: 'aba', edital: comPesos(db, { Informática: 11 }) }, HOJE).ok);
+    const usados = naoPendentes(db).reduce((n, b) => n + (b.duracao_min as number), 0);
+    const hoje = ciclo(db).blocos.filter((b) => b.dia === HOJE);
+    assert.deepEqual(hoje.map((b) => b.faixa), ['base', 'especifica', 'especifica']);
+    assert.ok(usados + hoje.reduce((n, b) => n + b.duracao, 0) <= 240);
+  } finally {
+    db.close();
+  }
+});
+
+test('E02-REQ-20: específica de 56 min que passa para dia de 1 h fica com 42 min, 14 questões e 14 de leitura', () => {
+  const limites = [...HORA];
+  limites[3] = 240; // HOJE é quarta
+  const db = concluido(EDITAL, limites);
+  try {
+    const antes = ciclo(db).blocos.find((b) => b.faixa === 'especifica')!;
+    assert.deepEqual([antes.duracao, antes.leitura], [56, 19]);
+    const depois = ciclo(db, maisDias(1)).blocos.find((b) => b.id === antes.id)!;
+    assert.deepEqual([depois.dia, depois.duracao, depois.questoes, depois.leitura], [maisDias(1), 42, 14, 14]);
+  } finally {
+    db.close();
+  }
+});
+
+test('E02-REQ-21/22: mudar o peso refaz os pendentes e não toca no feito nem no em andamento', () => {
+  const db = concluido();
+  try {
+    const c = ciclo(db);
+    marcar(db, seq(c, 'especifica')[0]);
+    marcar(db, seq(c, 'especifica')[1], 'em_andamento');
+    const fixos = naoPendentes(db);
+    const inf = (x: Ciclo) => nomes(x, 'especifica').filter((n) => n.startsWith('Informática')).length;
+    assert.equal(inf(ciclo(db)), 1);
+    assert.ok(salvarEdital(db, { modo: 'aba', edital: comPesos(db, { Informática: 40 }) }, HOJE).ok);
+    const d = ciclo(db);
+    assert.deepEqual(naoPendentes(db), fixos);
+    // 40/20/40 = 2, 1 e 2 blocos; Constitucional e Administrativo já têm um cada.
+    assert.deepEqual(nomes(d, 'especifica').sort(), ['Constitucional/A2', 'Informática/Único', 'Informática/Único']);
+  } finally {
+    db.close();
+  }
+});
+
+test('E02-REQ-21/25: registro novo no meio do ciclo não muda a sequência, nem ao virar o dia nem ao refazer por limite', () => {
+  const db = concluido();
+  try {
+    const c = ciclo(db);
+    marcar(db, seq(c, 'especifica')[0]);
+    marcar(db, seq(c, 'base')[0]);
+    const [base, esp] = [nomes(c, 'base').slice(1), nomes(c, 'especifica').slice(1)];
+    registrar(db, 'Constitucional', 10, 10);
+    registrar(db, 'Português', 10, 10);
+    const conferir = (x: Ciclo) => {
+      assert.deepEqual(nomes(x, 'especifica'), esp);
+      assert.deepEqual(nomes(x, 'base').slice(0, base.length), base);
+    };
+    conferir(ciclo(db));
+    conferir(ciclo(db, maisDias(1)));
+    const antes = tudo(db);
+    assert.ok(salvarEdital(db, { modo: 'aba', edital: lerCadastro(db).edital }, maisDias(1)).ok);
+    assert.deepEqual(tudo(db), antes);
+    assert.ok(salvarSemana(db, { modo: 'aba', semana: SONO, limites: Array(7).fill(61) }, maisDias(1)).ok);
+    conferir(ciclo(db, maisDias(1)));
+  } finally {
+    db.close();
+  }
+});
+
+test('E02-REQ-21: excluir a matéria tira todos os blocos dela; recusa e falha não mudam nada', () => {
+  const db = concluido();
+  try {
+    const c = ciclo(db);
+    marcar(db, c.blocos.find((b) => b.materia === 'Administrativo')!.id);
+    const antes = tudo(db);
+    const r = salvarEdital(db, { modo: 'aba', edital: comPesos(db, { Informática: 0 }) }, HOJE);
+    assert.deepEqual([r.ok, tudo(db)], [false, antes]);
+
+    db.exec("CREATE TRIGGER quebra BEFORE INSERT ON bloco_planejado BEGIN SELECT RAISE(ABORT, 'disco cheio'); END");
+    const cadastro = lerCadastro(db);
+    assert.throws(() => salvarEdital(db, { modo: 'aba', edital: comPesos(db, { Informática: 40 }) }, HOJE), /disco cheio/);
+    assert.deepEqual([lerCadastro(db), tudo(db)], [cadastro, antes]);
+    db.exec('DROP TRIGGER quebra');
+
+    const { id } = cadastro.edital.find((m) => m.nome === 'Administrativo')!;
+    assert.ok(salvarEdital(db, { modo: 'aba', edital: cadastro.edital.filter((m) => m.id !== id) }, HOJE).ok);
+    assert.equal(tudo(db).filter((b) => b.materia_id === id).length, 0);
+    assert.deepEqual(new Set(ciclo(db).blocos.map((b) => b.materia)), new Set(['Português', 'Raciocínio Lógico', 'Constitucional', 'Informática']));
+  } finally {
+    db.close();
+  }
+});
+
+test('E02-REQ-23/24 / INV-2: feitas as específicas, o ciclo seguinte segue o acerto limpo; a base pendente vem primeiro', () => {
+  const db = concluido([materia('Português', 10, true), materia('B', 20, false), materia('A', 20, false), materia('C', 20, false)]);
+  try {
+    const c = ciclo(db);
+    assert.deepEqual(nomes(c, 'especifica'), ['B/Único', 'A/Único', 'C/Único']);
+    registrar(db, 'A', 10, 9, 6);
+    registrar(db, 'B', 10, 5);
+    registrar(db, 'C', 10, 10);
+    const [ultima, ...outras] = seq(c, 'especifica').reverse();
+    for (const id of outras) marcar(db, id);
+    marcar(db, ultima, 'em_andamento');
+    assert.deepEqual(seq(ciclo(db), 'especifica'), []); // em andamento ainda não terminou
+    marcar(db, ultima);
+    const feitos = naoPendentes(db);
+    const d = ciclo(db, maisDias(1));
+    // A 14, B 10, C 0: estreia por prioridade, e C (100%) recebe um bloco.
+    assert.deepEqual(nomes(d, 'especifica'), ['A/Único', 'B/Único', 'C/Único']);
+    assert.deepEqual(seq(d, 'base').slice(0, seq(c, 'base').length), seq(c, 'base'));
+    assert.deepEqual(naoPendentes(db), feitos);
+  } finally {
+    db.close();
+  }
+});
+
+test('E02-REQ-24: consulta também não é acerto limpo', () => {
+  const db = concluido([materia('B', 20, false), materia('A', 20, false)]);
+  try {
+    registrar(db, 'A', 10, 9, 0, 6);
+    registrar(db, 'B', 10, 5);
+    for (const b of ciclo(db).blocos) marcar(db, b.id);
+    assert.deepEqual(nomes(ciclo(db, maisDias(1)), 'especifica'), ['A/Único', 'B/Único']);
+  } finally {
+    db.close();
+  }
+});
+
+test('E02-REQ-26: prova passada pede nova data sem blocos; com a data nova, a sequência continua de hoje', () => {
+  const db = concluido();
+  try {
+    const c = ciclo(db);
+    assert.ok(salvarProva(db, { modo: 'aba', data: maisDias(2) }, HOJE).ok);
+    const curto = ciclo(db);
+    assert.deepEqual([...new Set(curto.blocos.map((b) => b.dia))], [HOJE, maisDias(1), maisDias(2)]);
+    assert.equal(tudo(db).filter((b) => (b.dia as string | null) !== null && (b.dia as string) > maisDias(2)).length, 0);
+
+    const passou = ciclo(db, maisDias(3));
+    assert.deepEqual([passou.provaPassada, passou.blocos], [true, []]);
+    assert.equal(salvarProva(db, { modo: 'aba', data: maisDias(2) }, maisDias(3)).ok, false);
+    assert.equal(ciclo(db, maisDias(3)).provaPassada, true);
+    assert.ok(salvarProva(db, { modo: 'aba', data: maisDias(60) }, maisDias(3)).ok);
+    const volta = ciclo(db, maisDias(3));
+    assert.deepEqual([volta.provaPassada, volta.blocos[0].dia], [false, maisDias(3)]);
+    for (const f of ['base', 'especifica']) assert.deepEqual(seq(volta, f), seq(c, f));
+  } finally {
+    db.close();
+  }
+});
+
+test('E02-REQ-26: nada cabe até a prova: a tela recebe o aviso', () => {
+  const limites = [...HORA];
+  limites[3] = 0; // HOJE é quarta
+  const db = concluido(EDITAL, limites);
+  try {
+    assert.ok(salvarProva(db, { modo: 'aba', data: HOJE }, HOJE).ok);
+    const c = ciclo(db);
+    assert.deepEqual([c.nadaAteProva, c.provaPassada, c.blocos], [true, false, []]);
+  } finally {
+    db.close();
+  }
+});
+
+test('E02-REQ-22: banco v2 migra sem mudar cadastro nem blocos, e o ciclo continua', () => {
+  const path = novo();
+  const v2 = new DatabaseSync(path);
+  v2.exec(readFileSync(join(import.meta.dirname, 'db', 'schema-v2.fixture.sql'), 'utf8'));
+  v2.exec(`
+    PRAGMA user_version = 2;
+    INSERT INTO materia (id, nome, peso, faixa_base, ordem) VALUES (1, 'Português', 20, 1, 1), (2, 'Constitucional', 40, 0, 2);
+    INSERT INTO assunto (id, materia_id, nome, ordem) VALUES (1, 1, 'Sintaxe', 1), (2, 2, 'Direitos', 1);
+    INSERT INTO topico (id, assunto_id, nome, ordem) VALUES (1, 1, 'Crase', 1), (2, 2, 'Remédios', 1);
+    INSERT INTO prova (id, data) VALUES (1, '2027-06-12');
+    UPDATE cadastro SET concluido_em = '2026-12-20T10:00:00';
+    INSERT INTO faixa_horario (tipo, dia_semana, inicio_min, fim_min)
+      VALUES ('sono',0,1380,420),('sono',1,1380,420),('sono',2,1380,420),('sono',3,1380,420),
+             ('sono',4,1380,420),('sono',5,1380,420),('sono',6,1380,420);
+    INSERT INTO limite_dia VALUES (0,60),(1,60),(2,60),(3,60),(4,60),(5,60),(6,60);
+    INSERT INTO bloco_planejado (id, faixa, materia_id, assunto_id, atividade, duracao_min, ordem, estado, dia, leitura_min)
+      VALUES (4, 'base', 1, 1, 'questoes', 20, 1, 'feito', '2026-12-22', 7),
+             (6, 'especifica', 2, 2, 'questoes', 40, 2, 'pendente', '2026-12-22', 13);
+  `);
+  const retratoV2 = (d: DatabaseSync) => [
+    ...retrato(d),
+    d.prepare('SELECT id, faixa, materia_id, assunto_id, atividade, duracao_min, ordem, estado, dia, leitura_min FROM bloco_planejado ORDER BY id').all().map((r) => ({ ...r })),
+  ];
+  const antes = retratoV2(v2);
+  v2.close();
+  const db = openDb(path);
+  try {
+    assert.deepEqual(retratoV2(db), antes);
+    const c = ciclo(db);
+    assert.deepEqual(c.blocos.filter((b) => b.faixa === 'especifica').map((b) => [b.id, b.dia, b.leitura]), [[6, HOJE, 13]]);
+  } finally {
+    db.close();
+  }
+});
+
+test('INV-9: 30 dias com faltas alternadas: nenhum bloco some, se repete ou sai da sequência', () => {
+  const limites = [60, 240, 0, 40, 90, 60, 180];
+  const db = concluido(EDITAL, limites);
+  try {
+    const feitos: number[] = [];
+    let anterior = ciclo(db);
+    let ciclos = 1;
+    for (let d = 0; d < 30; d++) {
+      const hoje = maisDias(d);
+      const c = ciclo(db, hoje);
+      const total = (db.prepare('SELECT COUNT(*) AS n FROM ciclo').get() as { n: number }).n;
+      const novoCiclo = total > ciclos;
+      ciclos = total;
+      for (const f of ['base', 'especifica']) {
+        const restavam = seq(anterior, f).filter((id) => !feitos.includes(id));
+        // O que restava continua no começo da faixa, na mesma ordem.
+        assert.deepEqual(seq(c, f).slice(0, restavam.length), restavam, `dia ${d}, ${f}`);
+        if (f === 'especifica' && !novoCiclo) assert.equal(seq(c, f).length, restavam.length);
+      }
+      assert.ok(c.blocos.every((b) => b.dia >= hoje && !feitos.includes(b.id)));
+      const porDia = Map.groupBy(c.blocos, (b) => b.dia);
+      for (const [dia, l] of porDia) {
+        const lim = limites[new Date(`${dia}T00:00:00Z`).getUTCDay()];
+        assert.ok(l.reduce((n, b) => n + b.duracao, 0) <= lim, `limite de ${dia}`);
+      }
+      anterior = c;
+      // Dia sim, dia não: estuda tudo, falta, faz só o primeiro, falta…
+      const deHoje = porDia.get(hoje) ?? [];
+      const faz = d % 2 ? [] : d % 4 ? deHoje.slice(0, 1) : deHoje;
+      for (const b of faz) {
+        marcar(db, b.id);
+        feitos.push(b.id);
+      }
+    }
+    assert.ok(ciclos >= 2, `${ciclos} ciclos`);
+    assert.equal(tudo(db).filter((b) => b.estado === 'feito').length, feitos.length);
+  } finally {
+    db.close();
   }
 });

@@ -2,9 +2,10 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
-import { openDb, resolveDbPath, schemaVersion } from './db/open.ts';
+import { hojeLocal } from '../shared/cadastro.ts';
+import { openDb, resolveDbPath, schemaVersion, transacao } from './db/open.ts';
 import { concluir, lerCadastro, salvarEdital, salvarProva, salvarSemana, type Resultado } from './cadastro.ts';
-import { lerCiclo } from './ciclo.ts';
+import { atualizarCiclo, lerCiclo } from './ciclo.ts';
 
 export const DEFAULT_PORT = 5317;
 const HOST = '127.0.0.1';
@@ -127,6 +128,16 @@ async function rotaCadastro(db: DatabaseSync, req: IncomingMessage, res: ServerR
   return false;
 }
 
+/** O ciclo depois de replanejar o atraso e, se for o caso, gerar o seguinte. */
+function cicloEmDia(db: DatabaseSync) {
+  return transacao(db, () => {
+    const c = lerCadastro(db);
+    const hoje = hojeLocal();
+    atualizarCiclo(db, c, hoje);
+    return lerCiclo(db, c, hoje);
+  });
+}
+
 function metodo(res: ServerResponse): true {
   sendJson(res, 405, { error: 'método não permitido' });
   return true;
@@ -142,7 +153,7 @@ export function createHandler(db: DatabaseSync, webDir: string) {
       }
       if (url.pathname === '/api/ciclo') {
         if (req.method !== 'GET') metodo(res);
-        else sendJson(res, 200, lerCiclo(db, lerCadastro(db)));
+        else sendJson(res, 200, cicloEmDia(db));
         return;
       }
       if (await rotaCadastro(db, req, res, url.pathname)) return;

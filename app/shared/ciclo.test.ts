@@ -5,6 +5,7 @@ import {
   dividirDia,
   especificasNaoCabem,
   montarCiclo,
+  prioridadeDe,
   questoes,
   type AssuntoCiclo,
   type BlocoMontado,
@@ -105,7 +106,7 @@ test('E02-REQ-11/13: 4 Constitucional, 2 Administrativo, 1 Informática, com est
     const esp = b.filter((x) => x.faixa === 'especifica').map((x) => x.materiaId);
     assert.deepEqual(esp, [CONST, ADM, CONST, INF, CONST, ADM, CONST]);
     for (const dia of new Set(b.map((x) => x.dia))) {
-      const faixas = doDia(b, dia).map((x) => x.faixa);
+      const faixas = doDia(b, dia!).map((x) => x.faixa);
       assert.deepEqual(faixas, [...faixas].sort()); // "base" < "especifica"
     }
   }
@@ -153,4 +154,29 @@ test('teto técnico: peso absurdo não trava a montagem', () => {
   const b = montar(60, [M(1, 1e12, false), M(2, 0.001, false)]);
   assert.equal(new Set(b.map((x) => x.dia)).size, 366);
   assert.deepEqual(montar(60, []), []);
+});
+
+const vezesDe = (materias: MateriaCiclo[]) => {
+  const b = montar(60, materias).filter((x) => x.faixa === 'especifica');
+  return materias.map((m) => contar(b, m.id));
+};
+const comAcerto = (id: number, peso: number, acerto: number): MateriaCiclo => ({ ...M(id, peso, false), prioridade: prioridadeDe(peso, acerto, false) });
+
+test('E02-REQ-24: teto de 10 blocos por matéria, salvo se só os pesos já pedirem mais', () => {
+  assert.deepEqual(vezesDe([comAcerto(1, 40, 0), comAcerto(2, 10, 0.98)]), [10, 1]);
+  assert.deepEqual(vezesDe([comAcerto(1, 40, 0), comAcerto(2, 2, 0)]), [20, 1]);
+  assert.deepEqual(vezesDe([comAcerto(1, 40, 0), comAcerto(2, 2, 0.9)]), [20, 1]);
+});
+
+test('E02-REQ-24: prioridade zero dá um bloco à específica; todas zeradas também', () => {
+  assert.deepEqual(vezesDe([comAcerto(1, 40, 1), comAcerto(2, 20, 0), comAcerto(3, 10, 0)]), [1, 2, 1]);
+  assert.deepEqual(vezesDe([comAcerto(1, 40, 1), comAcerto(2, 20, 1)]), [1, 1]);
+});
+
+test('E02-REQ-24: base com 100% conta 90% e continua no rodízio', () => {
+  assert.ok(Math.abs(prioridadeDe(20, 1, true) - 2) < 1e-9);
+  assert.equal(prioridadeDe(20, 1, false), 0);
+  const materias = [{ ...M(PORT, 20, true), prioridade: prioridadeDe(20, 1, true) }, M(RLM, 10, true), M(CONST, 1, false), M(ADM, 12, false)];
+  const base = montarCiclo({ materias, tempos: todoDia(60), hoje: HOJE }).filter((x) => x.faixa === 'base').slice(0, 12);
+  assert.deepEqual([contar(base, PORT), contar(base, RLM)], [2, 10]);
 });

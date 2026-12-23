@@ -1,9 +1,9 @@
-// E2E da história 2.1 (limites por dia e "Meu ciclo"), com o servidor de verdade e banco temporário.
+// E2E das histórias 2.1 e 2.2 (limites por dia e "Meu ciclo"), com o servidor de verdade e banco temporário.
 import { expect, type Page } from '@playwright/test';
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { preencherLimites, test } from './app.ts';
+import { dia, preencherLimites, test, type App } from './app.ts';
 
 const semanaTipo = (p: Page) =>
   p.getByRole('navigation', { name: 'Passos do cadastro' }).getByRole('button', { name: 'Semana-tipo' });
@@ -191,4 +191,86 @@ test('"Meu ciclo": falha ao abrir oferece "Tentar de novo"; específicas que nã
   await page.getByRole('button', { name: 'Tentar de novo' }).click();
   await expect(page.locator('.dia')).toHaveCount(7);
   await expect(page.locator('.note')).toContainText('As matérias específicas não couberam em nenhum dia');
+});
+
+// História 2.2 --------------------------------------------------------------
+
+/** Mexe no banco com o app fechado (os estados do bloco e o passar dos dias ainda não têm tela). */
+const noBanco = (app: App, sql: string) =>
+  app.reiniciar(() => {
+    const db = new DatabaseSync(app.dbPath);
+    db.exec(sql);
+    db.close();
+  });
+const abrirCiclo = async (page: Page, app: App) => {
+  await page.goto(app.url);
+  await page.getByRole('button', { name: 'Meu ciclo' }).click();
+  await expect(page.locator('.dia, .datebox, .limites').first()).toBeVisible();
+};
+const blocos = (page: Page) => page.locator('.blocos li strong').allTextContents();
+
+test('E02-REQ-19/21: um dia perdido desloca a mesma sequência; mudar o peso muda os pendentes; peso 0 não muda nada', async ({ page, app }) => {
+  await app.semear();
+  const c = await app.ler();
+  c.edital.push({ nome: 'Informática', peso: 25, faixaBase: false, assuntos: [{ nome: 'Redes', topicos: [{ nome: 'TCP' }] }] });
+  await app.put('edital', { modo: 'aba', edital: c.edital });
+  expect((await fetch(`${app.url}/api/cadastro/concluir`, { method: 'POST' })).status).toBe(200);
+  await abrirCiclo(page, app);
+  const antes = await blocos(page);
+
+  await noBanco(app, "UPDATE bloco_planejado SET dia = date(dia, '-1 day')");
+  await abrirCiclo(page, app);
+  await expect(page.locator('.dia h2').first()).toContainText('Hoje');
+  expect(await blocos(page)).toEqual(antes);
+
+  await page.getByRole('button', { name: 'Voltar à tela inicial' }).click();
+  await page.getByRole('button', { name: 'Editar cadastro' }).click();
+  const peso = page.getByLabel('Peso de Informática');
+  await peso.fill('0');
+  await peso.press('Tab');
+  await page.getByRole('button', { name: 'Salvar edital' }).click();
+  await expect(page.locator('#faltas')).toBeFocused();
+  const { blocos: igual } = await (await fetch(`${app.url}/api/ciclo`)).json();
+  expect(igual.map((b: any) => b.materia)).toEqual(antes);
+
+  await peso.fill('75');
+  await page.getByRole('button', { name: 'Salvar edital' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Alterações salvas.' })).toBeVisible();
+  await page.getByRole('button', { name: 'Voltar à tela inicial' }).click();
+  await page.getByRole('button', { name: 'Meu ciclo' }).click();
+  await expect(page.locator('.blocos li', { hasText: 'Informática' })).toHaveCount(3);
+});
+
+test('E02-REQ-21: matéria excluída sai de "Meu ciclo"', async ({ page, app }) => {
+  await app.semear({ concluir: true });
+  await abrirCiclo(page, app);
+  await expect(page.locator('.blocos li', { hasText: 'Direito Administrativo' })).not.toHaveCount(0);
+  await page.getByRole('button', { name: 'Voltar à tela inicial' }).click();
+  await page.getByRole('button', { name: 'Editar cadastro' }).click();
+  await page.getByRole('button', { name: 'Excluir Direito Administrativo' }).click();
+  await page.getByRole('button', { name: 'Salvar edital' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Alterações salvas.' })).toBeVisible();
+  await page.getByRole('button', { name: 'Voltar à tela inicial' }).click();
+  await page.getByRole('button', { name: 'Meu ciclo' }).click();
+  await expect(page.locator('.dia')).toHaveCount(7);
+  await expect(page.locator('.blocos li', { hasText: 'Direito Administrativo' })).toHaveCount(0);
+});
+
+test('E02-REQ-26: prova passada pede nova data em "Meu ciclo"; recusa data passada; ao salvar, mostra o ciclo', async ({ page, app }) => {
+  await app.semear({ concluir: true });
+  await noBanco(app, `UPDATE prova SET data = '${dia(-1)}'`);
+  await abrirCiclo(page, app);
+  await expect(page.getByText('A data da sua prova já passou.')).toBeVisible();
+  await expect(page.locator('.dia')).toHaveCount(0);
+  await expect(page.locator('#e-data')).toContainText('Essa data já passou');
+
+  await page.getByRole('button', { name: 'Salvar data' }).click();
+  await expect(page.locator('#faltas')).toBeFocused();
+  await page.locator('#faltas').getByRole('button').click();
+  await expect(page.locator('#data')).toBeFocused();
+
+  await page.locator('#data').fill(dia(30));
+  await page.getByRole('button', { name: 'Salvar data' }).click();
+  await expect(page.locator('.dia h2').first()).toContainText('Hoje');
+  expect((await app.ler()).prova).toBe(dia(30));
 });

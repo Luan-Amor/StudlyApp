@@ -1,4 +1,4 @@
--- Esquema do Studly, versão 2.
+-- Esquema do Studly, versão 3.
 -- Contrato: _bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md
 -- Aplicado na abertura do banco; todo comando é idempotente (IF NOT EXISTS / OR IGNORE).
 -- Coluna nova em tabela que já existe entra também em MIGRACOES (open.ts).
@@ -77,6 +77,14 @@ CREATE TABLE IF NOT EXISTS limite_dia (
 
 -- Ciclo de estudos (épico 2) ------------------------------------------------
 
+-- Um ciclo por linha; o de maior id é o atual.
+CREATE TABLE IF NOT EXISTS ciclo (
+  id            INTEGER PRIMARY KEY,
+  -- Maior registro_bloco.id quando o ciclo foi gerado (0 = nenhum). Registro
+  -- posterior só muda a prioridade no ciclo seguinte.
+  registro_ate  INTEGER NOT NULL CHECK (registro_ate >= 0)
+);
+
 CREATE TABLE IF NOT EXISTS bloco_planejado (
   id           INTEGER PRIMARY KEY,
   faixa        TEXT    NOT NULL CHECK (faixa IN ('base', 'especifica')),
@@ -89,10 +97,12 @@ CREATE TABLE IF NOT EXISTS bloco_planejado (
   ordem        INTEGER NOT NULL,
   estado       TEXT    NOT NULL DEFAULT 'pendente'
                CHECK (estado IN ('pendente', 'em_andamento', 'feito')),
-  -- Dia planejado, 'AAAA-MM-DD' (nulo só em linha anterior à versão 2).
+  -- Dia planejado, 'AAAA-MM-DD'. Nulo = na sequência, mas sem dia até a prova.
   dia          TEXT,
   -- Minutos iniciais de leitura ou resumo; > 0 = assunto novo.
-  leitura_min  INTEGER NOT NULL DEFAULT 0 CHECK (leitura_min >= 0)
+  leitura_min  INTEGER NOT NULL DEFAULT 0 CHECK (leitura_min >= 0),
+  -- Ciclo a que o bloco pertence. Bloco da base que sobra passa para o ciclo seguinte.
+  ciclo_id     INTEGER REFERENCES ciclo(id)
 );
 CREATE INDEX IF NOT EXISTS bloco_planejado_ordem ON bloco_planejado(ordem);
 

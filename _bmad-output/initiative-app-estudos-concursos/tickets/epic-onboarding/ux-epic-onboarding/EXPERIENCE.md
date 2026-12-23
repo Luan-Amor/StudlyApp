@@ -32,7 +32,7 @@ O salvamento tem duas regras:
 | Passo 2: Data da prova | "Continuar" ou bolinha 2 | Data da prova | E01-REQ-07, 08 |
 | Passo 3: Semana-tipo | "Continuar" ou bolinha 3 | Faixas de trabalho, curso e sono; limite de estudo por dia; concluir | E01-REQ-09 a 12, E02-REQ-01 e 02 |
 | Tela inicial (provisória) | Conclusão, ou app aberto com cadastro concluído | Espaço do épico 3, com "Meu ciclo" e "Editar cadastro" | E01-REQ-12, 14, E02-REQ-17 |
-| Meu ciclo | "Meu ciclo" na tela inicial | Blocos pendentes por dia; pede os limites se faltarem | E02-REQ-04, 17, 18 |
+| Meu ciclo | "Meu ciclo" na tela inicial | Blocos pendentes por dia; pede os limites se faltarem e a nova data se a prova passou | E02-REQ-04, 17 a 26 |
 | Seu cadastro | "Editar cadastro" | As mesmas três partes, em abas | E01-REQ-14 |
 | Diálogo "Sair sem salvar?" | Sair de "Seu cadastro" com alteração pendente | Evitar perda | E01-REQ-14 |
 
@@ -104,7 +104,9 @@ As abas da edição usam os mesmos componentes e as mesmas recusas dos passos.
 - Um painel por dia, com o total de cada faixa. Os blocos da base vêm antes dos específicos.
 - Cada bloco mostra faixa, matéria, assunto, duração e questões. Assunto novo mostra os minutos de leitura ou resumo.
 - Cadastro concluído antes de os limites existirem: a tela mostra os campos de limite e "Salvar limites"; ao salvar, mostra o ciclo.
-- Estados: "Abrindo seu ciclo…"; falha com "Tentar de novo"; aviso quando as específicas não couberam em nenhum dia.
+- Data da prova vencida: a tela mostra o campo de data e "Salvar data" em vez dos blocos; ao salvar, a sequência continua de hoje.
+- Com atraso, os mesmos blocos aparecem a partir de hoje, sem mensagem de cobrança. Depois de editar o cadastro, os pendentes já aparecem refeitos.
+- Estados: "Abrindo seu ciclo…"; falha com "Tentar de novo"; aviso quando as específicas não couberam em nenhum dia; aviso quando nenhum bloco cabe até a prova.
 
 ### Seu cadastro
 
@@ -188,6 +190,8 @@ Nenhuma matéria marcada como base não bloqueia: o épico não exige.
 | Sete limites em zero | "Os sete dias estão sem estudo. Informe um limite maior que zero em pelo menos um dia para o app montar o ciclo." | |
 | Nenhum dia com 15 min | "Nenhum dia chega a 15 min de estudo. Aumente o limite de algum dia ou libere tempo na semana-tipo." | |
 | Específicas não couberam | "As matérias específicas não couberam em nenhum dia: o ciclo ficou só com a base. Aumente o limite de estudo de algum dia em “Editar cadastro”, na aba Semana-tipo." | |
+| Prova passada, em "Meu ciclo" | "A data da sua prova já passou. Informe uma nova data para o ciclo continuar de onde parou." | |
+| Nada cabe até a prova | "Nenhum bloco cabe até a data da prova. Se a data mudou, corrija em “Editar cadastro”, na aba Data da prova." | |
 | Falha ao salvar | "Não consegui salvar. O que você digitou continua nesta tela." | "Erro 500" |
 | Edição salva | "Alterações salvas." | "Sucesso!" |
 

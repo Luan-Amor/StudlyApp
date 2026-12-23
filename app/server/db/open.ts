@@ -4,7 +4,7 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 
 /** Versão do esquema gravada em PRAGMA user_version. */
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 /**
  * O que schema.sql não alcança num banco que já existe (colunas novas), por versão de chegada.
@@ -13,6 +13,11 @@ export const SCHEMA_VERSION = 2;
 const MIGRACOES: Record<number, string> = {
   2: `ALTER TABLE bloco_planejado ADD COLUMN dia TEXT;
       ALTER TABLE bloco_planejado ADD COLUMN leitura_min INTEGER NOT NULL DEFAULT 0 CHECK (leitura_min >= 0);`,
+  // Os blocos que já existiam formam o primeiro ciclo.
+  3: `ALTER TABLE bloco_planejado ADD COLUMN ciclo_id INTEGER REFERENCES ciclo(id);
+      INSERT INTO ciclo (id, registro_ate)
+        SELECT 1, COALESCE((SELECT MAX(id) FROM registro_bloco), 0) WHERE EXISTS (SELECT 1 FROM bloco_planejado);
+      UPDATE bloco_planejado SET ciclo_id = 1;`,
 };
 
 const SCHEMA_PATH = join(import.meta.dirname, 'schema.sql');
@@ -58,6 +63,19 @@ export function openDb(path: string = resolveDbPath()): DatabaseSync {
     throw err;
   }
   return db;
+}
+
+/** Roda `fn` numa transação: ou tudo é gravado, ou nada. Não aninha. */
+export function transacao<T>(db: DatabaseSync, fn: () => T): T {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const r = fn();
+    db.exec('COMMIT');
+    return r;
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
 }
 
 export function schemaVersion(db: DatabaseSync): number {

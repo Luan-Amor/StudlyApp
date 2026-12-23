@@ -5,7 +5,7 @@ created: 2026-12-23
 ticket: _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/tickets/story-decidir-tecnologia-e-modelo-de-dados-do-app.md
 covers: [E01-REQ-01]
 invariants: [INV-12]
-schema_version: 2
+schema_version: 3
 ---
 
 # Decisão: tecnologia e modelo de dados do app
@@ -55,7 +55,7 @@ O app abre em **http://localhost:5317**, sem login nem conta. Outra porta: `PORT
 - `STUDLY_DB=/caminho/arquivo.db` usa outro arquivo.
 - Se o arquivo não existir, o app o cria vazio com o esquema completo. Reabrir o app reabre o mesmo arquivo; nada é apagado.
 - Backup: com o app fechado, copie `studly.db` junto com `studly.db-wal` e `studly.db-shm`, se existirem (o banco usa WAL; copiar só o `.db` pode perder dados após uma queda).
-- Versão do esquema em `PRAGMA user_version` (hoje `2`). Um arquivo de versão anterior é migrado na abertura, numa transação que só acrescenta tabelas e colunas. Um arquivo de versão mais nova que o app é recusado com mensagem.
+- Versão do esquema em `PRAGMA user_version` (hoje `3`). Um arquivo de versão anterior é migrado na abertura, numa transação que só acrescenta tabelas e colunas. Um arquivo de versão mais nova que o app é recusado com mensagem.
 
 ## Modelo de dados
 
@@ -65,6 +65,7 @@ Convenções: `id` inteiro em toda tabela; datas `AAAA-MM-DD`; data e hora ISO 8
 erDiagram
   materia ||--o{ assunto : tem
   assunto ||--o{ topico : tem
+  ciclo ||--o{ bloco_planejado : "tem"
   materia ||--o{ bloco_planejado : "planeja"
   assunto |o--o{ bloco_planejado : "planeja"
   bloco_planejado |o--o{ registro_bloco : "registra"
@@ -118,7 +119,9 @@ Sobreposição e sono obrigatório nos sete dias são regras de negócio da hist
 
 Dia sem linha = limite ainda não informado. Tempo de estudo do dia = o menor entre o limite e o tempo livre da semana-tipo; é calculado, não gravado.
 
-### Ciclo: `bloco_planejado` (épico 2)
+### Ciclo: `ciclo` e `bloco_planejado` (épico 2)
+
+`ciclo` (esquema 3) tem uma linha por ciclo; a de maior `id` é o atual. `registro_ate` guarda o maior `registro_bloco.id` no momento em que o ciclo foi gerado (0 = nenhum): registro posterior só muda a prioridade no ciclo seguinte.
 
 | Campo | Tipo | Regra |
 | --- | --- | --- |
@@ -129,10 +132,19 @@ Dia sem linha = limite ainda não informado. Tempo de estudo do dia = o menor en
 | duracao_min | inteiro | > 0 |
 | ordem | inteiro | posição no ciclo; bloco não feito continua na sequência (INV-9) |
 | estado | texto | `pendente`, `em_andamento`, `feito` |
-| dia | data | dia planejado (esquema 2); nulo só em linha anterior à versão 2 |
+| dia | data | dia planejado (esquema 2); nulo = o bloco está na sequência, mas não cabe até a data da prova |
 | leitura_min | inteiro | ≥ 0 (esquema 2); minutos iniciais de leitura ou resumo; > 0 = assunto novo |
+| ciclo_id | inteiro | ciclo a que o bloco pertence (esquema 3); base que sobra passa para o ciclo seguinte |
 
 O 1º ciclo é gravado na mesma transação que conclui o cadastro, ou na que salva os limites que faltavam num cadastro já concluído. O número de questões não é gravado: sai da duração (÷ 3, entre 10 e 20). Todo bloco do ciclo é gravado com `atividade = 'questoes'`.
+
+O ciclo ao longo do tempo (história 2.2). Quem muda o estado de um bloco ou lê o ciclo passa antes por `atualizarCiclo` (`app/server/ciclo.ts`):
+
+- **Atraso:** se há pendente com `dia` anterior a hoje, os pendentes são distribuídos de novo a partir de hoje, na mesma ordem em cada faixa, com `dia`, `ordem`, `duracao_min` e `leitura_min` recalculados.
+- **Edição:** salvar edital ou semana-tipo com mudança em matéria, peso, faixa, assunto ou tempo de estudo apaga os pendentes e os gera de novo, na mesma transação. Blocos `feito` e `em_andamento` ficam e contam na rotação.
+- **Fim:** o ciclo termina quando não há bloco específico em aberto; no ciclo só da base, quando não há bloco algum em aberto.
+- **Limites da prioridade:** uma específica recebe no máximo 10 blocos por ciclo, ou a razão entre o maior e o menor peso, se for maior. Na base, o acerto limpo conta no máximo 90%.
+- **Exclusão:** apagar a matéria apaga todos os blocos dela, inclusive os feitos.
 
 ### Registro de fim de bloco: `registro_bloco` (épico 4)
 
@@ -178,7 +190,7 @@ Os termos calculados não têm coluna: saem dos dados acima, como descrito.
 | Degraus da revisão | Campo `caderno_erro.degrau` (1 → 7 → 30) + `proxima_revisao` + `saiu_em`. Abaixo de 70% volta a 1 (INV-6). |
 | Faixa base / específicas | Campo `materia.faixa_base` e `bloco_planejado.faixa`. |
 
-Outros termos da iniciativa: edital = `materia`/`assunto`/`topico`; data da prova = `prova`; semana-tipo = `faixa_horario`; limite de estudo por dia = `limite_dia`; ciclo = `bloco_planejado`; **dias estudados (OKR-1)** = calculado de: dias distintos de `registro_bloco.iniciado_em` com pelo menos um bloco concluído, em qualquer janela. Um bloco que cruza a meia-noite conta só no dia em que começou (data de `iniciado_em`).
+Outros termos da iniciativa: edital = `materia`/`assunto`/`topico`; data da prova = `prova`; semana-tipo = `faixa_horario`; limite de estudo por dia = `limite_dia`; ciclo = `ciclo` e `bloco_planejado`; **dias estudados (OKR-1)** = calculado de: dias distintos de `registro_bloco.iniciado_em` com pelo menos um bloco concluído, em qualquer janela. Um bloco que cruza a meia-noite conta só no dia em que começou (data de `iniciado_em`).
 
 ## Dois modos de salvar (EXPERIENCE.md)
 

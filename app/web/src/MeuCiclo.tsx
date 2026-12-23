@@ -35,13 +35,15 @@ interface Props {
   hoje: string;
   aoVoltar(): void;
   aoTentar(): void;
-  aoSalvarLimites(): void;
+  aoSalvar(): void;
   /** Avisos e campos de limite, para o cadastro concluído antes de eles existirem. */
   limites: ReactNode;
+  /** Avisos e campo de data, para quando a data da prova já passou. */
+  data: ReactNode;
 }
 
 /** "Meu ciclo": os blocos pendentes em sequência, por dia. */
-export function MeuCiclo({ estado, hoje, aoVoltar, aoTentar, aoSalvarLimites, limites }: Props) {
+export function MeuCiclo({ estado, hoje, aoVoltar, aoTentar, aoSalvar, limites, data }: Props) {
   return (
     <main className="wrap">
       <button type="button" className="link" onClick={aoVoltar}>
@@ -68,8 +70,19 @@ export function MeuCiclo({ estado, hoje, aoVoltar, aoTentar, aoSalvarLimites, li
             {limites}
             <div className="foot">
               <span className="sp" />
-              <button type="button" className="btn pri" onClick={aoSalvarLimites}>
+              <button type="button" className="btn pri" onClick={aoSalvar}>
                 Salvar limites
+              </button>
+            </div>
+          </>
+        ) : estado.ciclo.provaPassada ? (
+          <>
+            <p>A data da sua prova já passou. Informe uma nova data para o ciclo continuar de onde parou.</p>
+            {data}
+            <div className="foot">
+              <span className="sp" />
+              <button type="button" className="btn pri" onClick={aoSalvar}>
+                Salvar data
               </button>
             </div>
           </>
@@ -90,7 +103,13 @@ function Blocos({ ciclo, hoje }: { ciclo: Ciclo; hoje: string }) {
           “Editar cadastro”, na aba Semana-tipo.
         </p>
       )}
-      {!dias.length && <p className="muted">Nenhum bloco pendente.</p>}
+      {!dias.length && (
+        <p className="muted">
+          {ciclo.nadaAteProva
+            ? 'Nenhum bloco cabe até a data da prova. Se a data mudou, corrija em “Editar cadastro”, na aba Data da prova.'
+            : 'Nenhum bloco pendente.'}
+        </p>
+      )}
       {dias.map(([dia, blocos]) => (
         <section className="panel dia" key={dia} aria-labelledby={`dia-${dia}`}>
           <div className="topo">

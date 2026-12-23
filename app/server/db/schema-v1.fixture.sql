@@ -1,4 +1,4 @@
--- SÓ PARA TESTES: esquema da versão 1, congelado como saiu na história 1.1 (migração v1 → v2).
+-- SÓ PARA TESTES: esquema da versão 1, congelado como saiu na história 1.1 (migração a partir da v1).
 -- Contrato: _bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md
 -- Aplicado na abertura do banco; todo comando é idempotente (IF NOT EXISTS / OR IGNORE).
 -- Datas: 'AAAA-MM-DD'. Data e hora: ISO 8601 local, 'AAAA-MM-DDTHH:MM:SS'.

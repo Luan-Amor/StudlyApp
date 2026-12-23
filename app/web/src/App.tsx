@@ -231,7 +231,7 @@ export function App() {
 
   const irFalta = (alvo: Alvo) => {
     // Na edição, uma falta da aba já aberta só leva ao campo: a lista e os erros continuam à vista.
-    // "Meu ciclo" só tem os campos de limite, então também não sai do lugar.
+    // "Meu ciclo" só tem os campos que está pedindo, então também não sai do lugar.
     const mesmaAba = vista.t === 'ciclo' || (vista.t === 'edicao' && vista.aba === ABAS.indexOf(alvo.aba));
     if (!mesmaAba) ir(ABAS.indexOf(alvo.aba));
     if (alvo.aba === 'edital') {
@@ -431,10 +431,13 @@ export function App() {
     }
   };
 
-  // Edição: salvar só a aba aberta. Em "Meu ciclo", os limites que faltavam (vão com a semana já salva).
+  /** O que "Meu ciclo" está pedindo: os limites que faltavam (vão com a semana já salva) ou a nova data da prova. */
+  const abaDoCiclo: Aba = ciclo.t === 'pronto' && !ciclo.ciclo.faltamLimites ? 'prova' : 'semana';
+
+  // Edição: salvar só a aba aberta; em "Meu ciclo", o que ele está pedindo.
   const salvarAba = async () => {
     if (vista.t !== 'edicao' && vista.t !== 'ciclo') return;
-    const aba = vista.t === 'ciclo' ? 'semana' : ABAS[vista.aba];
+    const aba = vista.t === 'ciclo' ? abaDoCiclo : ABAS[vista.aba];
     setMsg('');
     if (aba === 'semana' && temHorario(formRef.current) && !adicionarFaixa()) return;
     const d = dadosRef.current;
@@ -539,7 +542,7 @@ export function App() {
   if (vista.t === 'inicio') return <Inicio aoEditar={entrarEdicao} aoCiclo={() => void abrirCiclo()} />;
 
   const edicao = vista.t === 'edicao';
-  const i = vista.t === 'edicao' ? vista.aba : vista.t === 'onboarding' ? vista.passo : ABAS.indexOf('semana');
+  const i = vista.t === 'edicao' ? vista.aba : vista.t === 'onboarding' ? vista.passo : ABAS.indexOf(abaDoCiclo);
   const ctx: Ctx = {
     modo: vista.t === 'onboarding' ? 'onboarding' : 'edicao',
     dados,
@@ -599,11 +602,17 @@ export function App() {
           setVista({ t: 'inicio' });
         }}
         aoTentar={() => void abrirCiclo()}
-        aoSalvarLimites={() => void salvarAba()}
+        aoSalvar={() => void salvarAba()}
         limites={
           <>
             {avisos}
             <Limites ctx={ctx} />
+          </>
+        }
+        data={
+          <>
+            {avisos}
+            <Data ctx={ctx} />
           </>
         }
       />

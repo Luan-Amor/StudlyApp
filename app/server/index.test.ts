@@ -19,7 +19,7 @@ const EXPECTED_TABLES = [
   'assunto',
   'bloco_planejado',
   'cadastro',
-  'caderno_erro',
+  'caderno_erro', 'ciclo',
   'faixa_horario',
   'limite_dia',
   'materia',

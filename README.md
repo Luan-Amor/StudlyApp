@@ -39,6 +39,6 @@ npm run test:e2e   # gera as telas e roda os testes ponta a ponta no navegador (
 
 Os testes ponta a ponta usam o **Google Chrome instalado no sistema** (`/usr/bin/google-chrome`, canal `chrome` do Playwright); nenhum navegador é baixado. Cada teste sobe o servidor de verdade com um banco temporário, então seus dados em `~/.local/share/studlyapp` não são tocados.
 
-As regras do cadastro (peso, data, sobreposição de horários, limite de estudo por dia, faltas para concluir) ficam em `app/shared/cadastro.ts` e valem igual para a tela e para o servidor. A montagem do ciclo de estudos fica em `app/shared/ciclo.ts`, sem depender do banco.
+As regras do cadastro (peso, data, sobreposição de horários, limite de estudo por dia, faltas para concluir) ficam em `app/shared/cadastro.ts` e valem igual para a tela e para o servidor. A montagem do ciclo de estudos fica em `app/shared/ciclo.ts`, sem depender do banco. `app/server/ciclo.ts` grava o ciclo e o mantém em dia: replaneja o atraso ao abrir "Meu ciclo", refaz os pendentes quando o cadastro muda e gera o ciclo seguinte.
 
 Tecnologia e modelo de dados: [decisao-tecnologia-e-dados.md](_bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md).
