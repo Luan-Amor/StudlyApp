@@ -1,0 +1,16 @@
+# Histórias do épico 3, em ordem de construção. Divisão decidida pelo agente em 2026-12-23 (D20).
+
+[[entry]]
+id = 1
+type = "story"
+title = "Começar o próximo bloco"
+description = "O usuário abre o app, vê uma única coisa para estudar e começa com um clique; se foi engano, desfaz o início. Entrega ao épico 4 o bloco em andamento com a hora do início."
+verify = "Com o cadastro concluído, a tela inicial mostra só o próximo bloco; Começar mostra a hora do início, que continua depois de reiniciar o app; Desfazer início traz o mesmo bloco de volta."
+covers = ["E03-REQ-01", "E03-REQ-02", "E03-REQ-03", "E03-REQ-04", "E03-REQ-05", "E03-REQ-06", "E03-REQ-07", "E03-REQ-08", "E03-REQ-09", "E03-REQ-10", "E03-REQ-11", "E03-REQ-12", "E03-REQ-13", "E03-REQ-14", "E03-REQ-15", "E03-REQ-16", "E03-REQ-17", "E03-REQ-18"]
+invariants = ["INV-10", "INV-12"]
+after = ["2.2"]
+context = ["_bmad-output/initiative-app-estudos-concursos/glossary.md", "_bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md", "_bmad-output/initiative-app-estudos-concursos/tickets/epic-proximo-bloco/decisoes-autonomas.md", "_bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/DESIGN.md", "_bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/EXPERIENCE.md"]
+references = ["architecture — _bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md, section Modelo de dados", "design — _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/DESIGN.md", "design — _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/EXPERIENCE.md#meu-ciclo"]
+hitl = false
+risk = "medium"
+refine = true
