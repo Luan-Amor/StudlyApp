@@ -2,7 +2,7 @@
 import { expect, type Page } from '@playwright/test';
 import { DatabaseSync } from 'node:sqlite';
 import { diaPorExtenso } from '../shared/cadastro.ts';
-import { dia, noBanco, test, type App } from './app.ts';
+import { consultar, dia, noBanco, test, type App } from './app.ts';
 
 const titulo = (p: Page) => p.getByRole('heading', { level: 1 });
 const painel = (p: Page) => p.locator('.proximo');
@@ -11,15 +11,6 @@ const aviso = (p: Page) => p.getByRole('alert');
 
 const FALHA = 'Confira se o app ainda está rodando e tente de novo.';
 
-/** Lê o banco com o app aberto. */
-function consultar(app: App, sql: string): any[] {
-  const db = new DatabaseSync(app.dbPath, { readOnly: true });
-  try {
-    return db.prepare(sql).all().map((r) => ({ ...r }));
-  } finally {
-    db.close();
-  }
-}
 const emAndamento = (app: App) => consultar(app, "SELECT id, iniciado_em FROM bloco_planejado WHERE estado = 'em_andamento'");
 const pendentes = (app: App) => consultar(app, "SELECT * FROM bloco_planejado WHERE estado = 'pendente' ORDER BY id");
 

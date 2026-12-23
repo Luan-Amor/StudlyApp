@@ -210,12 +210,17 @@ export function refazerCiclo(db: DatabaseSync, antes: AntesDeSalvar, c: Cadastro
 
 /**
  * O início do bloco foi desfeito: ele volta a pendente, sem hora, e os pendentes são distribuídos de
- * novo; sem mudança no dia nem no cadastro, tudo fica como antes de começar. Se o assunto saiu do
- * edital, a matéria trocou de faixa ou a faixa não cabe mais em dia algum, os pendentes são refeitos
- * como numa edição: só replanejar deixaria um bloco que não pode mais ser estudado, ou travaria o ciclo.
+ * novo; sem mudança no dia nem no cadastro, tudo fica como antes de começar. O bloco larga o assunto
+ * que foi retirado do edital. Se o assunto saiu, a matéria trocou de faixa ou a faixa não cabe mais em
+ * dia algum, os pendentes são refeitos como numa edição: só replanejar deixaria um bloco que não pode
+ * mais ser estudado, ou travaria o ciclo.
  */
 export function devolverBloco(db: DatabaseSync, id: number, c: Cadastro, hoje: string): void {
-  db.prepare("UPDATE bloco_planejado SET estado = 'pendente', iniciado_em = NULL WHERE id = ?").run(id);
+  db.prepare(
+    `UPDATE bloco_planejado SET estado = 'pendente', iniciado_em = NULL,
+            assunto_id = (SELECT a.id FROM assunto a WHERE a.id = bloco_planejado.assunto_id AND a.retirado_em IS NULL)
+      WHERE id = ?`,
+  ).run(id);
   const bloco = db
     .prepare('SELECT faixa, materia_id AS materiaId, assunto_id AS assuntoId FROM bloco_planejado WHERE id = ?')
     .get(id) as unknown as BlocoAnterior;

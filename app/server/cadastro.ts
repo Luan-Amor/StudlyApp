@@ -50,19 +50,20 @@ function marcas(db: DatabaseSync): Marcas {
 
 // Leitura -----------------------------------------------------------------
 
+/** O cadastro como as telas e o ciclo o veem: item retirado do edital fica de fora. */
 export function lerCadastro(db: DatabaseSync): Cadastro {
-  const mats = db.prepare('SELECT id, nome, peso, faixa_base FROM materia ORDER BY ordem, id').all() as {
+  const mats = db.prepare('SELECT id, nome, peso, faixa_base FROM materia WHERE retirado_em IS NULL ORDER BY ordem, id').all() as {
     id: number;
     nome: string;
     peso: number | null;
     faixa_base: number;
   }[];
-  const asss = db.prepare('SELECT id, materia_id, nome FROM assunto ORDER BY ordem, id').all() as {
+  const asss = db.prepare('SELECT id, materia_id, nome FROM assunto WHERE retirado_em IS NULL ORDER BY ordem, id').all() as {
     id: number;
     materia_id: number;
     nome: string;
   }[];
-  const tops = db.prepare('SELECT id, assunto_id, nome FROM topico ORDER BY ordem, id').all() as {
+  const tops = db.prepare('SELECT id, assunto_id, nome FROM topico WHERE retirado_em IS NULL ORDER BY ordem, id').all() as {
     id: number;
     assunto_id: number;
     nome: string;
@@ -187,11 +188,45 @@ function protegido(fn: () => Resultado): Resultado {
 // Edital --------------------------------------------------------------------
 
 /**
- * Grava o edital inteiro: atualiza por id, insere o que vem sem id (ou com id que não existe mais,
- * caso do Desfazer) e exclui o que não veio. Com o cadastro concluído, refaz os blocos pendentes.
- * Tudo numa transação.
+ * Tira do edital os itens fora de `manter`, inclusive os que já estavam retirados: guarda (com a
+ * primeira data de retirada) o que ainda tem vínculo e apaga o resto. Nenhum registro muda, a não
+ * ser `bloco_id`, que fica nulo quando o bloco sai com a matéria. A ordem importa: cada passo já
+ * apagou o que podia sair, então o que resta abaixo de um item é motivo para guardá-lo.
  */
-export function salvarEdital(db: DatabaseSync, corpo: unknown, hoje = hojeLocal()): Resultado {
+function tirarAusentes(db: DatabaseSync, manter: Record<keyof Marcas, number[]>, quando: string): void {
+  const ausentes = (tabela: keyof Marcas) => {
+    const ficam = new Set(manter[tabela]);
+    return (db.prepare(`SELECT id FROM ${tabela}`).all() as { id: number }[]).map((r) => r.id).filter((id) => !ficam.has(id));
+  };
+  const [materias, assuntos, topicos] = [ausentes('materia'), ausentes('assunto'), ausentes('topico')];
+  /** `vinculos`: tabela e coluna do que segura o item no banco. */
+  const tirar = (tabela: keyof Marcas, ids: number[], vinculos: [tabela: string, coluna: string][]) => {
+    const presos = vinculos.map(([t, coluna]) => db.prepare(`SELECT 1 FROM ${t} WHERE ${coluna} = ? LIMIT 1`));
+    const guardar = db.prepare(`UPDATE ${tabela} SET retirado_em = COALESCE(retirado_em, ?) WHERE id = ?`);
+    const apagar = db.prepare(`DELETE FROM ${tabela} WHERE id = ?`);
+    for (const id of ids) {
+      if (presos.some((p) => p.get(id) !== undefined)) guardar.run(quando, id);
+      else apagar.run(id);
+    }
+  };
+
+  const semBlocos = db.prepare('DELETE FROM bloco_planejado WHERE materia_id = ?');
+  for (const id of materias) semBlocos.run(id);
+  // O pendente não segura o assunto: sem ele, o ciclo o refaz.
+  const soltar = db.prepare("UPDATE bloco_planejado SET assunto_id = NULL WHERE assunto_id = ? AND estado = 'pendente'");
+  for (const id of assuntos) soltar.run(id);
+  tirar('topico', topicos, [['registro_bloco', 'topico_id']]);
+  tirar('assunto', assuntos, [['registro_bloco', 'assunto_id'], ['topico', 'assunto_id'], ['bloco_planejado', 'assunto_id']]);
+  tirar('materia', materias, [['assunto', 'materia_id']]);
+}
+
+/**
+ * Grava o edital inteiro: atualiza por id, insere o que vem sem id (ou com id que não existe mais,
+ * caso do Desfazer) e tira do edital o que não veio: guarda como retirado o que ainda tem registro
+ * ou bloco, apaga o resto. O id de um item retirado o devolve ao edital, com os registros. Com o
+ * cadastro concluído, refaz os blocos pendentes. Tudo numa transação.
+ */
+export function salvarEdital(db: DatabaseSync, corpo: unknown, hoje = hojeLocal(), agora = new Date()): Resultado {
   return protegido(() => {
     const b = obj(corpo);
     const modo = modoDe(b.modo);
@@ -249,7 +284,7 @@ export function salvarEdital(db: DatabaseSync, corpo: unknown, hoje = hojeLocal(
       const gravarMateria = (m: Materia, ordem: number): number => {
         const vals = [m.nome.trim(), m.peso, m.faixaBase ? 1 : 0, ordem] as const;
         if (m.id !== undefined && existe('materia', m.id)) {
-          db.prepare('UPDATE materia SET nome = ?, peso = ?, faixa_base = ?, ordem = ? WHERE id = ?').run(...vals, m.id);
+          db.prepare('UPDATE materia SET nome = ?, peso = ?, faixa_base = ?, ordem = ?, retirado_em = NULL WHERE id = ?').run(...vals, m.id);
           return m.id;
         }
         const r = db
@@ -259,7 +294,7 @@ export function salvarEdital(db: DatabaseSync, corpo: unknown, hoje = hojeLocal(
       };
       const gravarAssunto = (a: Assunto, materiaId: number, ordem: number): number => {
         if (a.id !== undefined && existe('assunto', a.id)) {
-          db.prepare('UPDATE assunto SET materia_id = ?, nome = ?, ordem = ? WHERE id = ?').run(materiaId, a.nome.trim(), ordem, a.id);
+          db.prepare('UPDATE assunto SET materia_id = ?, nome = ?, ordem = ?, retirado_em = NULL WHERE id = ?').run(materiaId, a.nome.trim(), ordem, a.id);
           return a.id;
         }
         const r = db
@@ -269,7 +304,7 @@ export function salvarEdital(db: DatabaseSync, corpo: unknown, hoje = hojeLocal(
       };
       const gravarTopico = (t: Topico, assuntoId: number, ordem: number): number => {
         if (t.id !== undefined && existe('topico', t.id)) {
-          db.prepare('UPDATE topico SET assunto_id = ?, nome = ?, ordem = ? WHERE id = ?').run(assuntoId, t.nome.trim(), ordem, t.id);
+          db.prepare('UPDATE topico SET assunto_id = ?, nome = ?, ordem = ?, retirado_em = NULL WHERE id = ?').run(assuntoId, t.nome.trim(), ordem, t.id);
           return t.id;
         }
         const r = db
@@ -288,15 +323,7 @@ export function salvarEdital(db: DatabaseSync, corpo: unknown, hoje = hojeLocal(
         });
       });
 
-      const excluirAusentes = (tabela: string, ids: number[]) => {
-        const todos = (db.prepare(`SELECT id FROM ${tabela}`).all() as { id: number }[]).map((r) => r.id);
-        const ficar = new Set(ids);
-        const del = db.prepare(`DELETE FROM ${tabela} WHERE id = ?`);
-        for (const id of todos) if (!ficar.has(id)) del.run(id);
-      };
-      excluirAusentes('topico', manter.topico);
-      excluirAusentes('assunto', manter.assunto);
-      excluirAusentes('materia', manter.materia);
+      tirarAusentes(db, manter, agoraLocal(agora));
       refazerCiclo(db, antes, lerCadastro(db), hoje);
     });
     return { ok: true, cadastro: lerCadastro(db) };

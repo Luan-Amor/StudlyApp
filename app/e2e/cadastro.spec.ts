@@ -2,7 +2,7 @@
 // da Verification, com o servidor de verdade e banco temporário.
 import { expect, type Page } from '@playwright/test';
 import { DatabaseSync } from 'node:sqlite';
-import { br, dia, preencherLimites, test } from './app.ts';
+import { br, consultar, dia, noBanco, preencherLimites, test, type App } from './app.ts';
 
 const nomeMateria = (p: Page) => p.getByRole('textbox', { name: 'Nome da matéria' });
 const passo = (p: Page, nome: string) => p.getByRole('navigation', { name: 'Passos do cadastro' }).getByRole('button', { name: nome });
@@ -491,4 +491,105 @@ test('falha ao abrir: mensagem e "Tentar de novo", nunca o passo 1 vazio', async
   falhar = false;
   await page.getByRole('button', { name: 'Tentar de novo' }).click();
   await expect(page.getByRole('heading', { name: 'O que cai na sua prova?' })).toBeVisible();
+});
+
+// História 4.1: excluir do edital sem perder registros ----------------------
+
+const registrosDe = (app: App) => consultar(app, 'SELECT * FROM registro_bloco ORDER BY id');
+const retirados = (app: App) => consultar(app, 'SELECT id FROM assunto WHERE retirado_em IS NOT NULL').map((a) => a.id);
+const assuntosDe = async (app: App) => (await app.ler()).edital[0].assuntos;
+
+/** Cadastro concluído com Sintaxe e Crase em Língua Portuguesa, e dois registros em Sintaxe. */
+async function comRegistros(app: App) {
+  await app.semear();
+  const { edital } = await app.ler();
+  edital[0].assuntos.push({ nome: 'Crase', topicos: [{ nome: 'Casos' }] });
+  await app.put('edital', { modo: 'aba', edital });
+  expect((await fetch(`${app.url}/api/cadastro/concluir`, { method: 'POST' })).status).toBe(200);
+  await noBanco(
+    app,
+    ['2026-12-20', '2026-12-21']
+      .map(
+        (d) => `INSERT INTO registro_bloco (assunto_id, atividade, tempo_tipo, iniciado_em, minutos, novas, novas_certas)
+                  SELECT id, 'questoes', 'ativo', '${d}T08:00:00', 27, 12, 9 FROM assunto WHERE nome = 'Sintaxe';`,
+      )
+      .join('\n'),
+  );
+  const registros = registrosDe(app);
+  expect(registros).toHaveLength(2);
+  return { registros, sintaxe: (await assuntosDe(app))[0] };
+}
+const abrirEdicao = async (page: Page, app: App) => {
+  await page.goto(app.url);
+  await page.getByRole('button', { name: 'Editar cadastro' }).click();
+  await expect(page.getByRole('heading', { name: 'Seu cadastro' })).toBeVisible();
+};
+const excluirSintaxe = async (page: Page) => {
+  await page.getByRole('button', { name: 'Excluir assunto Sintaxe' }).click();
+  await expect(page.getByRole('status').filter({ hasText: '“Sintaxe” excluído com 2 tópicos.' })).toBeVisible();
+};
+const salvarEdital = async (page: Page) => {
+  await page.getByRole('button', { name: 'Salvar edital' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Alterações salvas.' })).toBeVisible();
+};
+
+test('E04-REQ-27/28: excluir assunto com registros salva; ele some do edital, de "Meu ciclo" e da tela inicial', async ({ page, app }) => {
+  const { registros, sintaxe } = await comRegistros(app);
+  await page.goto(app.url);
+  await expect(page.locator('.proximo')).toContainText('Sintaxe');
+
+  await abrirEdicao(page, app);
+  await excluirSintaxe(page);
+  await salvarEdital(page);
+  const nomes = page.getByRole('textbox', { name: 'Nome do assunto' });
+  await expect(nomes).toHaveCount(1);
+  await expect(nomes).toHaveValue('Crase');
+
+  await page.getByRole('button', { name: 'Voltar à tela inicial' }).click();
+  await expect(page.locator('.proximo')).toContainText('Crase');
+  await expect(page.locator('main')).not.toContainText(/Sintaxe|Assunto retirado/);
+  await page.getByRole('button', { name: 'Meu ciclo' }).click();
+  await expect(page.locator('.blocos li', { hasText: 'Crase' })).not.toHaveCount(0);
+  await expect(page.locator('main')).not.toContainText(/Sintaxe|Assunto retirado/);
+
+  await abrirEdicao(page, app);
+  await expect(nomes).toHaveCount(1);
+  await expect(nomes).toHaveValue('Crase');
+  expect(registrosDe(app)).toEqual(registros);
+  expect(retirados(app)).toEqual([sintaxe.id]);
+});
+
+test('E04-REQ-29: em uma aba, "Desfazer" e salvar mantém o assunto e os registros; excluído e salvo, a barra some', async ({ page, app }) => {
+  const { registros, sintaxe } = await comRegistros(app);
+  await abrirEdicao(page, app);
+  await excluirSintaxe(page);
+  await page.getByRole('button', { name: 'Desfazer' }).click();
+  await salvarEdital(page);
+  expect((await assuntosDe(app))[0]).toEqual(sintaxe);
+  expect(registrosDe(app)).toEqual(registros);
+
+  await excluirSintaxe(page);
+  await salvarEdital(page);
+  await expect(page.getByRole('button', { name: 'Desfazer' })).toHaveCount(0);
+  expect((await assuntosDe(app)).map((a: any) => a.nome)).toEqual(['Crase']);
+  expect(retirados(app)).toEqual([sintaxe.id]);
+  expect(registrosDe(app)).toEqual(registros);
+});
+
+test('E04-REQ-29: em duas abas, "Desfazer" e salvar na aba antiga devolve o assunto retirado com os registros', async ({ page, context, app }) => {
+  const { registros, sintaxe } = await comRegistros(app);
+  const antiga = await context.newPage();
+  await abrirEdicao(antiga, app);
+
+  await abrirEdicao(page, app);
+  await excluirSintaxe(page);
+  await salvarEdital(page);
+  expect(retirados(app)).toEqual([sintaxe.id]);
+
+  await excluirSintaxe(antiga);
+  await antiga.getByRole('button', { name: 'Desfazer' }).click();
+  await salvarEdital(antiga);
+  expect((await assuntosDe(app))[0]).toEqual(sintaxe);
+  expect(retirados(app)).toEqual([]);
+  expect(registrosDe(app)).toEqual(registros);
 });

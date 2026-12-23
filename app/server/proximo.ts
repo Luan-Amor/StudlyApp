@@ -10,14 +10,17 @@ import { transacao } from './db/open.ts';
 
 type EmAndamento = Extract<EstadoProximo, { t: 'andamento' }>;
 
-/** O bloco em andamento; se houver mais de um, por gravação direta, o de menor ordem. */
+/**
+ * O bloco em andamento; se houver mais de um, por gravação direta, o de menor ordem. O assunto
+ * retirado do edital vem nulo: o vínculo continua no banco, mas a tela não mostra o nome.
+ */
 function emAndamento(db: DatabaseSync): EmAndamento | undefined {
   const r = db
     .prepare(
       `SELECT b.id, m.nome AS materia, a.nome AS assunto, b.duracao_min AS duracao, b.leitura_min AS leitura, b.iniciado_em AS iniciadoEm
          FROM bloco_planejado b
          JOIN materia m ON m.id = b.materia_id
-         LEFT JOIN assunto a ON a.id = b.assunto_id
+         LEFT JOIN assunto a ON a.id = b.assunto_id AND a.retirado_em IS NULL
         WHERE b.estado = 'em_andamento'
         ORDER BY b.ordem, b.id LIMIT 1`,
     )

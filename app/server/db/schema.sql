@@ -1,4 +1,4 @@
--- Esquema do Studly, versão 4.
+-- Esquema do Studly, versão 5.
 -- Contrato: _bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md
 -- Aplicado na abertura do banco; todo comando é idempotente (IF NOT EXISTS / OR IGNORE).
 -- Coluna nova em tabela que já existe entra também em MIGRACOES (open.ts).
@@ -7,6 +7,9 @@
 -- os resultados entram só por registro manual.
 
 -- Edital em árvore: matéria -> assunto -> tópico ---------------------------
+-- retirado_em: data e hora em que o item saiu do edital. Nulo = está no edital. O item é
+-- guardado se tem registro, bloco ou item guardado abaixo dele; sem isso, é apagado ao
+-- salvar o edital. Telas e regras só leem itens com retirado_em nulo.
 
 CREATE TABLE IF NOT EXISTS materia (
   id          INTEGER PRIMARY KEY,
@@ -16,14 +19,16 @@ CREATE TABLE IF NOT EXISTS materia (
   peso        REAL    CHECK (peso IS NULL OR peso > 0),
   -- 1 = faixa base (doses diárias); 0 = faixa específica (rotação no ciclo).
   faixa_base  INTEGER NOT NULL DEFAULT 0 CHECK (faixa_base IN (0, 1)),
-  ordem       INTEGER NOT NULL
+  ordem       INTEGER NOT NULL,
+  retirado_em TEXT
 );
 
 CREATE TABLE IF NOT EXISTS assunto (
   id          INTEGER PRIMARY KEY,
   materia_id  INTEGER NOT NULL REFERENCES materia(id) ON DELETE CASCADE,
   nome        TEXT    NOT NULL,
-  ordem       INTEGER NOT NULL
+  ordem       INTEGER NOT NULL,
+  retirado_em TEXT
 );
 CREATE INDEX IF NOT EXISTS assunto_materia ON assunto(materia_id);
 
@@ -31,7 +36,8 @@ CREATE TABLE IF NOT EXISTS topico (
   id          INTEGER PRIMARY KEY,
   assunto_id  INTEGER NOT NULL REFERENCES assunto(id) ON DELETE CASCADE,
   nome        TEXT    NOT NULL,
-  ordem       INTEGER NOT NULL
+  ordem       INTEGER NOT NULL,
+  retirado_em TEXT
 );
 CREATE INDEX IF NOT EXISTS topico_assunto ON topico(assunto_id);
 

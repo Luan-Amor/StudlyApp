@@ -84,6 +84,16 @@ export const noBanco = (app: App, sql: string) =>
     db.close();
   });
 
+/** Lê o banco com o app aberto. */
+export function consultar(app: App, sql: string): any[] {
+  const db = new DatabaseSync(app.dbPath, { readOnly: true });
+  try {
+    return db.prepare(sql).all().map((r) => ({ ...r }));
+  } finally {
+    db.close();
+  }
+}
+
 /** Escreve o mesmo limite nos sete dias (Semana-tipo ou "Meu ciclo"). */
 export async function preencherLimites(p: Page, valor: string): Promise<void> {
   for (const d of [1, 2, 3, 4, 5, 6, 0]) await p.locator(`#limite-${d}`).fill(valor);

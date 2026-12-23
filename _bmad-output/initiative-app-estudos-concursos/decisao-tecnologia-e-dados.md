@@ -5,7 +5,7 @@ created: 2026-12-23
 ticket: _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/tickets/story-decidir-tecnologia-e-modelo-de-dados-do-app.md
 covers: [E01-REQ-01]
 invariants: [INV-12]
-schema_version: 4
+schema_version: 5
 ---
 
 # Decisão: tecnologia e modelo de dados do app
@@ -55,7 +55,7 @@ O app abre em **http://localhost:5317**, sem login nem conta. Outra porta: `PORT
 - `STUDLY_DB=/caminho/arquivo.db` usa outro arquivo.
 - Se o arquivo não existir, o app o cria vazio com o esquema completo. Reabrir o app reabre o mesmo arquivo; nada é apagado.
 - Backup: com o app fechado, copie `studly.db` junto com `studly.db-wal` e `studly.db-shm`, se existirem (o banco usa WAL; copiar só o `.db` pode perder dados após uma queda).
-- Versão do esquema em `PRAGMA user_version` (hoje `4`). Um arquivo de versão anterior é migrado na abertura, numa transação que só acrescenta tabelas e colunas. Um arquivo de versão mais nova que o app é recusado com mensagem.
+- Versão do esquema em `PRAGMA user_version` (hoje `5`). Um arquivo de versão anterior é migrado na abertura, numa transação que só acrescenta tabelas e colunas. Um arquivo de versão mais nova que o app é recusado com mensagem.
 
 ## Modelo de dados
 
@@ -86,8 +86,16 @@ erDiagram
 | materia | ordem | inteiro | ordem na lista |
 | assunto | materia_id, nome, ordem | — | apagar a matéria apaga os assuntos |
 | topico | assunto_id, nome, ordem | — | apagar o assunto apaga os tópicos |
+| materia, assunto, topico | retirado_em | data e hora | quando o item saiu do edital (esquema 5); nulo = está no edital |
 
-Tópico com registros não pode ser apagado (`RESTRICT`); a regra de exclusão fica para os épicos 4 e 6 (questão estacionada na iniciativa).
+**Excluir do edital (história 4.1).** Ao salvar o edital, o item que não veio é apagado se nada mais depende dele; senão, fica guardado como retirado, com a data da primeira retirada. Na mesma transação, nesta ordem:
+
+1. **Blocos:** saem todos os da matéria excluída, nos três estados; os pendentes de assunto excluído ficam sem assunto.
+2. **Tópico:** fica guardado se tem registro.
+3. **Assunto:** fica guardado se tem registro, tópico guardado ou bloco feito ou em andamento.
+4. **Matéria:** fica guardada se ainda tem assunto guardado.
+
+Item retirado não aparece em tela alguma nem entra em faltas, pesos, prioridade ou ciclo: `lerCadastro` só lê `retirado_em` nulo. Salvar o edital com o id dele limpa `retirado_em`, e os registros voltam a valer; a matéria que volta não recupera os blocos apagados, e o `bloco_id` dos registros deles continua nulo; um item novo com o mesmo nome não herda nada. Item retirado que perdeu o último vínculo é apagado no salvamento seguinte do edital. Nenhum registro é apagado, e o banco continua a recusar a exclusão direta de assunto ou tópico com registros (`RESTRICT`). O caderno de erros de assunto retirado fica para o épico 6.
 
 ### Data da prova: `prova` (épico 1)
 
@@ -147,20 +155,20 @@ O ciclo ao longo do tempo (história 2.2). Quem muda o estado de um bloco ou lê
 - **Limites da prioridade:** uma específica recebe no máximo 10 blocos por ciclo, ou a razão entre o maior e o menor peso, se for maior. Na base, o acerto limpo conta no máximo 90%.
 - **Base entre ciclos:** o rodízio da base continua de um ciclo para o outro, então um ciclo pode começar por uma matéria da base que não é a de maior prioridade. O ciclo só da base tem 7 dias, contando os já feitos.
 - **Assunto:** no empate de acerto limpo, o assunto nunca visto antes do ciclo vem primeiro; depois, a ordem do edital.
-- **Exclusão:** apagar a matéria apaga todos os blocos dela, inclusive os feitos.
+- **Exclusão:** excluir a matéria apaga todos os blocos dela, inclusive os feitos e o em andamento, mesmo que ela fique guardada como retirada. Bloco feito ou em andamento de assunto retirado mantém o `assunto_id`; na tela inicial, o que está em andamento mostra "Assunto retirado do edital".
 
 Começar e desfazer o início (história 3.1, `app/server/proximo.ts`). A conferência e a gravação ficam na mesma transação, com uma só leitura do relógio:
 
 - **Um por vez:** só um bloco fica `em_andamento`. Se houver mais de um, por gravação direta, vale o de menor `ordem`. Ele continua assim depois da virada do dia e do fechamento do app.
 - **Começar:** muda só `estado` e `iniciado_em`; `dia`, duração, leitura e ordem ficam como planejados, mesmo num bloco adiantado. Só começa se matéria, assunto, duração e leitura mostrados na tela forem os do próximo bloco. Repetir o pedido mantém a primeira hora.
 - **Desfazer:** confere `id` e `iniciado_em`, volta o bloco a `pendente` com `iniciado_em` nulo e replaneja os pendentes. Sem mudança no dia nem no cadastro, eles ficam iguais aos de antes; senão, salvo nos casos do item seguinte, o bloco volta como o primeiro da sua faixa, com dia e duração recalculados. Se não couber até a data da prova, volta sem dia e ganha um quando ela for adiada.
-- **Desfazer depois de editar:** se o assunto saiu do edital, a matéria trocou de faixa ou a faixa não cabe mais em nenhum dia da semana, os pendentes são refeitos como numa edição.
+- **Desfazer depois de editar:** o bloco larga o assunto retirado. Se o assunto saiu do edital, a matéria trocou de faixa ou a faixa não cabe mais em nenhum dia da semana, os pendentes são refeitos como numa edição.
 
 ### Registro de fim de bloco: `registro_bloco` (épico 4)
 
 | Campo | Tipo | Regra |
 | --- | --- | --- |
-| bloco_id | inteiro | bloco planejado de origem; opcional |
+| bloco_id | inteiro | bloco planejado de origem; opcional; fica nulo quando o bloco é apagado com a matéria |
 | assunto_id | inteiro | obrigatório |
 | topico_id | inteiro | opcional |
 | atividade | texto | mesmas de `bloco_planejado` |

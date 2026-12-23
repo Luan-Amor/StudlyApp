@@ -229,3 +229,4 @@ Verify: O usuário começa um bloco, registra 14 feitas, 10 certas e 2 no chute 
 - A nota do bloco em andamento do épico 3 (D8 de lá) é trocada aqui; os testes que a procuram mudam por decisão.
 - A tela não tem design próprio: segue os componentes de DESIGN.md e o tom de EXPERIENCE.md.
 - Risco high: grava os dados do OKR-1 e muda o estado e o tempo dos blocos do ciclo. Verificação além dos critérios: em cadastros variados, registrar blocos em sequência e conferir que nenhum pendente some ou se repete e que nenhum dia passa do limite.
+- Da história 1: o bloco em andamento de assunto retirado mantém o assunto_id no banco, mas a leitura da tela o traz nulo; o registro usa o do banco. Ao devolver um bloco parcial, use devolverBloco (app/server/ciclo.ts), que larga o assunto retirado: "Meu ciclo" conta com nenhum pendente ligado a ele.
