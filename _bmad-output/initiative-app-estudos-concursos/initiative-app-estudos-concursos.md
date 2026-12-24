@@ -49,7 +49,7 @@ O usuário, que hoje faz questões aleatórias e perde a constância, abre o app
 - **INV-4 — Limiar único:** O app deve usar 70% de acerto limpo como limiar de avanço de revisão e de fechamento de tópico.
 - **INV-5 — Bloco mínimo:** SE um bloco tiver menos de 10 questões novas, ENTÃO o app deve não contá-lo como concluído nem aplicar o limiar de 70%.
 - **INV-6 — Degraus da revisão:** SE o acerto limpo nas novas ficar abaixo de 70%, ENTÃO o app deve voltar o assunto ao degrau de 1 dia.
-- **INV-7 — Tópico reabre:** SE um tópico fechado entrar no caderno de erros, ENTÃO o app deve reabri-lo e descontá-lo da barra do edital.
+- **INV-7 — Tópico reabre:** SE o último bloco válido de um tópico fechado, de revisão ou não, ficar abaixo de 70% de acerto limpo, ENTÃO o app deve reabri-lo e descontá-lo da barra do edital.
 - **INV-8 — Dívida primeiro:** O app deve pôr as revisões vencidas no início da sessão, antes de matéria nova.
 - **INV-9 — Atraso desloca:** SE um bloco planejado não for feito, ENTÃO o ciclo deve continuar daquele bloco, sem descartar a sequência.
 - **INV-10 — Ativo vs. passivo:** O app deve registrar tempo ativo (questões, resumo, revisão) separado do passivo (leitura, aulas).
@@ -61,7 +61,7 @@ O usuário, que hoje faz questões aleatórias e perde a constância, abre o app
 - A partir de um edital em árvore, uma data de prova e uma semana-tipo, o onboarding entrega um 1º ciclo com as duas faixas (CAP-1, CAP-2).
 - Um ciclo completo roda no Linux: Próximo bloco → Começar → registro em ~10 s → painel atualizado, sem o usuário escolher o que estudar (CAP-3, CAP-5, CAP-7).
 - Um roteiro de teste mostra o caderno de erros avançando 1 → 7 → 30 dias com ≥ 70%, voltando a 1 dia com < 70% e retirando o assunto após 30 dias (INV-3, INV-4, INV-6).
-- Um roteiro de teste mostra um tópico fechado reabrindo e a barra do edital caindo quando ele volta ao caderno de erros (INV-7, INV-11).
+- Um roteiro de teste mostra um tópico fechado reabrindo e a barra do edital caindo quando uma revisão fica abaixo de 70% (INV-7, INV-11).
 - Um bloco com menos de 10 questões novas não conta como concluído (INV-5).
 - Os registros permitem contar os dias estudados em qualquer janela, e o resultado bate com uma contagem manual (OKR-1).
 
@@ -95,4 +95,5 @@ O usuário, que hoje faz questões aleatórias e perde a constância, abre o app
 - Decision: 2026-12-24 — depois da comparação com o iEstudos (https://iestudos.com.br/), entram horas previstas × feitas (CAP-7), abas de revisão (CAP-6), Pomodoro (CAP-4), importar o edital por texto (CAP-8) e nível inicial (CAP-9); ordem: painel → caderno → cronômetro → importar → nível (usuário aprovou).
 - Decision: 2026-12-24 — os degraus 1 → 7 → 30 dias com 70% ficam; as datas fixas 1, 7, 30 e 60 dias do iEstudos não entram (usuário aprovou).
 - Decision: 2026-12-24 — ficam fora vários concursos e celular, por mexerem na base do app, e o catálogo de editais, que os termos do iEstudos proíbem copiar (usuário aprovou).
+- Decision: 2026-12-24 — INV-7 muda: entrar no caderno não reabre o tópico; só um último bloco abaixo de 70% reabre. Antes, um bloco com 12 de 14 fechava e reabria o tópico na mesma hora (usuário).
 - Parked: regra para excluir um tópico que já tem registros ou está no caderno de erros — rever nos épicos 4 e 6 (levantado pela Sally em 2026-12-23).

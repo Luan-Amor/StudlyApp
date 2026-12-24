@@ -44,7 +44,7 @@ after = [{ epic = 4, needs = "registros de bloco com acerto limpo por tópico" }
 id = 6
 slug = "epic-caderno-de-erros"
 title = "Pagar a dívida: caderno de erros com revisão espaçada"
-description = "Erros e chutes entram no caderno; revisões vencidas abrem a sessão e sobem os degraus 1 → 7 → 30 dias pelo acerto nas questões novas, e um tópico fechado que volta ao caderno reabre e derruba a barra. A lista tem as abas A fazer, Próximas e Encerradas."
+description = "Erros e chutes entram no caderno; revisões vencidas abrem a sessão e sobem os degraus 1 → 7 → 30 dias pelo acerto nas questões novas, e uma revisão abaixo de 70% reabre o tópico e derruba a barra. A lista tem as abas A fazer, Próximas e Encerradas."
 covers = ["CAP-6"]
 after = [
   { epic = 4, needs = "erros e chutes registrados por assunto" },

@@ -34,8 +34,56 @@ Nenhum: este épico não move a meta da iniciativa.
 - **INV-4 — Limiar único:** O app deve usar 70% de acerto limpo como limiar de avanço de revisão e de fechamento de tópico.
 - **INV-5 — Bloco mínimo:** SE um bloco tiver menos de 10 questões novas, ENTÃO o app deve não contá-lo como concluído nem aplicar o limiar de 70%.
 - **INV-6 — Degraus da revisão:** SE o acerto limpo nas novas ficar abaixo de 70%, ENTÃO o app deve voltar o assunto ao degrau de 1 dia.
-- **INV-7 — Tópico reabre:** SE um tópico fechado entrar no caderno de erros, ENTÃO o app deve reabri-lo e descontá-lo da barra do edital.
+- **INV-7 — Tópico reabre:** SE o último bloco válido de um tópico fechado, de revisão ou não, ficar abaixo de 70% de acerto limpo, ENTÃO o app deve reabri-lo e descontá-lo da barra do edital.
 - **INV-8 — Dívida primeiro:** O app deve pôr as revisões vencidas no início da sessão, antes de matéria nova.
+
+## Requirements
+
+Entrar no caderno:
+
+- **E06-REQ-01 — Entrada:** QUANDO um bloco registrado tiver erro ou chute em questões novas, o app deve pôr o assunto no caderno, no degrau de 1 dia, com revisão para o dia seguinte.
+- **E06-REQ-02 — Consulta:** O app deve pôr no caderno o assunto com acerto consultado só quando o bloco tiver 10 ou mais novas e menos de 70% de acerto limpo.
+- **E06-REQ-03 — Bloco normal ruim:** SE um assunto do caderno tiver um bloco normal com 10 ou mais novas e menos de 70%, ENTÃO o app deve voltá-lo ao degrau de 1 dia.
+- **E06-REQ-04 — Bloco normal bom:** QUANDO um assunto do caderno tiver qualquer outro bloco normal, o app deve manter o degrau e a data da revisão.
+- **E06-REQ-05 — Tópico continua fechado:** O app deve manter fechado o tópico cujo assunto entrou no caderno com 70% ou mais no último bloco válido.
+- **E06-REQ-06 — Histórico:** QUANDO o caderno for ligado, o app deve pôr nele cada assunto do edital cujo último bloco registrado atenda à regra de entrada.
+- **E06-REQ-07 — Correção:** QUANDO um registro for corrigido, o app deve desfazer o que ele mudou no caderno.
+- **E06-REQ-08 — Assunto retirado:** ENQUANTO um assunto estiver fora do edital, o app deve esconder a revisão dele e guardá-la para o caso de ele voltar.
+
+Ver o caderno:
+
+- **E06-REQ-09 — Abrir:** O app deve oferecer na tela inicial um link para o caderno de erros.
+- **E06-REQ-10 — Abas:** O caderno deve separar os assuntos em A fazer (vencidas até hoje), Próximas (datas futuras) e Encerradas (já saíram).
+- **E06-REQ-11 — Item:** O caderno deve mostrar em cada item a matéria, o assunto, o degrau e a data da revisão ou da saída.
+- **E06-REQ-12 — Atrasadas:** O caderno deve destacar, com texto, há quantos dias uma revisão está atrasada.
+- **E06-REQ-13 — Vazio e falha:** O caderno deve explicar a aba vazia e, SE não abrir, avisar e permitir tentar de novo.
+
+Fazer a revisão:
+
+- **E06-REQ-14 — Dívida primeiro:** ENQUANTO houver revisão marcada para hoje, o app deve oferecê-la como próximo bloco antes dos blocos do ciclo.
+- **E06-REQ-15 — O que fazer:** O bloco de revisão deve dizer para refazer as erradas, com o filtro do QConcursos, e depois quantas questões novas fazer.
+- **E06-REQ-16 — Registro:** O registro da revisão deve pedir, além das questões novas, quantas foram refeitas e quantas dessas foram certas, sem que isso decida o resultado.
+- **E06-REQ-17 — Avança:** QUANDO a revisão tiver 10 ou mais novas e 70% ou mais, o app deve passar de 1 para 7 e de 7 para 30 dias, contados do dia da revisão, mesmo que haja erros.
+- **E06-REQ-18 — Sai:** QUANDO a revisão do degrau de 30 dias tiver esse resultado, o app deve encerrar o assunto no caderno.
+- **E06-REQ-19 — Volta:** SE a revisão tiver 10 ou mais novas e menos de 70%, ENTÃO o app deve voltar o assunto ao degrau de 1 dia.
+- **E06-REQ-20 — Revisão curta:** SE a revisão tiver menos de 10 novas, ENTÃO o app deve gravar o registro e manter a revisão vencida.
+
+Dosar as revisões no dia:
+
+- **E06-REQ-21 — Metade do dia:** O app deve limitar as revisões do dia à metade do tempo de estudo do dia, e garantir pelo menos uma se o dia comportar um bloco.
+- **E06-REQ-22 — Ordem:** O app deve pôr primeiro a revisão vencida há mais tempo e, no empate, a da matéria de maior peso.
+- **E06-REQ-23 — Duração:** O app deve dividir a parte das revisões entre as que cabem, com 30 a 60 minutos cada; num dia com menos de 30, a revisão usa o dia todo.
+- **E06-REQ-24 — O que não cabe:** O app deve passar as revisões que não couberem para o próximo dia de estudo, na mesma ordem.
+- **E06-REQ-25 — Resto do dia:** O app deve dividir o tempo que sobra entre base e específicas na proporção de sempre, sem descartar blocos.
+- **E06-REQ-26 — Meu ciclo:** "Meu ciclo" deve mostrar as revisões de hoje antes dos blocos do dia.
+
+## Story Coverage Matrix
+
+| Story | Chunky Vertical Slice | Requirements Covered | Binding Invariants | OKRs Moved |
+| --- | --- | --- | --- | --- |
+| **1** | Ver no caderno os assuntos com erro | E06-REQ-01 a E06-REQ-13 | INV-1, INV-4, INV-5, INV-7 | — |
+| **2** | Fazer a revisão vencida e subir de degrau | E06-REQ-14 a E06-REQ-20 | INV-3, INV-4, INV-5, INV-6, INV-7, INV-8 | — |
+| **3** | Dosar as revisões no dia de estudo | E06-REQ-21 a E06-REQ-26 | INV-8 | — |
 
 ## Done when
 
@@ -43,7 +91,8 @@ Nenhum: este épico não move a meta da iniciativa.
 - Revisões vencidas aparecem no início da sessão, antes de matéria nova (INV-8); as que não cabem passam para o dia seguinte com prioridade.
 - Com ≥ 70% nas novas o assunto avança 1 → 7 → 30 dias e sai do caderno; com < 70% volta a 1 dia (INV-3, INV-4, INV-6).
 - O caderno mostra as revisões em três abas: A fazer (atrasadas em destaque), Próximas e Encerradas.
-- Um tópico fechado que entra no caderno reabre e a barra do edital cai (INV-7).
+- Um tópico fechado continua fechado ao entrar no caderno com ≥ 70%; uma revisão abaixo de 70% o reabre e a barra cai (INV-7).
+- As revisões ocupam no máximo metade do dia, e a matéria nova continua.
 
 ## Boundaries
 
@@ -60,3 +109,10 @@ Nenhum: este épico não move a meta da iniciativa.
 ## Notes
 
 - Decision: 2026-12-24 — entram as abas A fazer, Próximas e Encerradas; os degraus 1 → 7 → 30 dias com 70% ficam iguais (usuário aprovou).
+- Decision: 2026-12-24 — qualquer erro ou chute leva ao caderno, mas o tópico só reabre se o último bloco ficar abaixo de 70% (usuário).
+- Decision: 2026-12-24 — revisões ocupam até metade do tempo do dia, com pelo menos uma (usuário).
+- Decision: 2026-12-24 — bloco normal só mexe na revisão se ficar abaixo de 70%, e aí volta a 1 dia (usuário).
+- Decision: 2026-12-24 — o histórico entra pelo último bloco de cada assunto (usuário).
+- Assumption: acerto só com consulta não leva ao caderno, salvo abaixo de 70% (E06-REQ-02); a aprovar.
+- Assumption: bloco com menos de 10 novas também leva ao caderno se tiver erro, sem aplicar os 70% (E06-REQ-01); a aprovar.
+- Assumption: cada revisão tem de 30 a 60 min, e o primeiro terço é para refazer as erradas (E06-REQ-23); a aprovar.
