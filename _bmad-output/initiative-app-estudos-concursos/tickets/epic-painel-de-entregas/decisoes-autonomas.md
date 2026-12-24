@@ -50,3 +50,26 @@ Caminhos sem prefixo partem de `_bmad-output/initiative-app-estudos-concursos/`;
 - Descartadas: mostrar 0% — diz que nada foi fechado, o que pode ser falso; dividir por igual entre as matérias — contraria a barra pelo peso, decidida pelo usuário; texto novo pedindo os pesos — a história 5.1 já tem o texto aprovado, e "Salvar edital" já aponta a matéria sem peso; responder 500 — o servidor não falhou.
 - Fontes: E05-REQ-05, E05-REQ-09 e E05-REQ-10; story-ver-a-barra-do-edital-em-todas-as-telas.md (Telas e textos); app/shared/entregas.ts (`porcentoFechado`); app/server/entregas.ts (`editalFechado`); app/web/src/Barra.tsx.
 - Para trocar: mudar o texto em `Barra.tsx`, ou limitar o aviso à soma zero.
+
+## D47 — "Concluir cadastro" na aba antiga sem mudança e com faltas nela
+- Data: 2026-12-24 · Marcação: segura · Ticket: epic-painel-de-entregas/3 (BUG-15)
+- Pergunta: O cadastro foi concluído em outra aba. Na aba antiga ele está incompleto e nada foi mudado. "Concluir cadastro" mostra "Falta isto para concluir". Manter ou mostrar o aviso da D45?
+- Decisão: Manter como hoje. Com faltas na aba, aparece "Falta isto para concluir", sem pedido ao servidor. Com o cadastro completo na aba, abre a tela inicial. O aviso da D45 aparece na primeira mudança recusada, por exemplo ao preencher um peso que falta e sair do campo.
+- Motivo: Nada se perde: sem mudança não há o que salvar, e a primeira tentativa de completar o cadastro já traz o aviso e a saída. A D45 já dizia que, sem mudança, "Concluir cadastro" segue como hoje. O critério estava mais amplo que a tabela; os dois passam a dizer o mesmo.
+- Descartadas: mostrar o aviso no lugar das faltas — exige consultar o servidor antes de conferir as faltas, em todo primeiro acesso, e o texto "O que você acabou de mudar aqui não foi salvo" seria falso; abrir a tela inicial direto — exige a mesma consulta.
+- Fontes: D45; app/web/src/App.tsx (`concluirCadastro`: as faltas são conferidas antes de qualquer pedido); pesquisa do ticket 5.3, "Não encontrado".
+- Para trocar: ler o cadastro ao acionar "Concluir cadastro" e, se já estiver concluído, abrir a tela inicial.
+
+## D48 — Mudança feita durante o "Concluir cadastro" da própria aba
+- Data: 2026-12-24 · Marcação: segura · Ticket: epic-painel-de-entregas/3 (BUG-26)
+- Pergunta: O que o usuário muda nesta aba enquanto o "Concluir cadastro" dela está sendo enviado passa a ser recusado, e a tela inicial abre sem aviso. Tratar no 5.3 ou aceitar?
+- Decisão: Tratar no 5.3, com o aviso da D45 e sem texto novo.
+  - Depois da resposta de sucesso, a tela espera as gravações pendentes antes de abrir a tela inicial. Se alguma foi recusada pela conclusão, fica no passo 3, com o digitado, e leva o foco ao aviso. A saída é "Ir para a tela inicial".
+  - Vale também para o valor válido digitado no campo que ainda tem o foco: ele é enviado antes dessa espera.
+  - Se a gravação pendente falhar por outro motivo, aparece "Não consegui salvar.", como antes da conclusão; "Tentar de novo" leva então ao aviso.
+  - Sem mudança nesse intervalo, a tela inicial abre como hoje.
+  - Fica de fora o que o primeiro acesso nunca grava sozinho: valor inválido e faixa de horário ainda não adicionada.
+- Motivo: A perda silenciosa nasceria da própria correção, porque hoje esse rascunho é aceito. O intervalo é curto, mas cresce se o servidor demorar. A correção repete, depois da resposta, a espera e a conferência que `concluirCadastro` já faz antes do pedido.
+- Descartadas: aceitar a perda — é silenciosa e evitável com poucas linhas; travar a tela durante o pedido — tira o foco e exige devolvê-lo se a conclusão falhar; gravar a mudança como edição depois de concluir — regra nova, e pode gravar cadastro incompleto.
+- Fontes: D45; app/web/src/App.tsx (`concluirCadastro`, `fila`); app/web/src/api.ts (`Fila.ocioso`); app/web/src/Limites.tsx (grava ao sair do campo). Lido no código, não rodado.
+- Para trocar: retirar a segunda espera em `concluirCadastro` e o BUG-26.

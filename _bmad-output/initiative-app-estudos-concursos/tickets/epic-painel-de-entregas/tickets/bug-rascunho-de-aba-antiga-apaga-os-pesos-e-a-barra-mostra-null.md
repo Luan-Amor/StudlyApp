@@ -62,7 +62,8 @@ Rascunho depois da conclusão, na tela (R1, D45):
 - **BUG-12 (E05-REQ-22) — Saída:** QUANDO o usuário acionar "Ir para a tela inicial", o app deve ler o cadastro gravado e abrir a tela inicial, sem avisos.
 - **BUG-13 (E05-REQ-22) — Descarte:** Depois dessa saída, "Editar cadastro" deve mostrar os dados gravados, sem o que foi digitado na aba antiga.
 - **BUG-14 (E05-REQ-22) — Leitura falha:** SE essa leitura falhar, ENTÃO o app deve mostrar a tela "Não consegui abrir seu cadastro".
-- **BUG-15 — Aba sem mudança:** SE nada foi mudado na aba antiga, ENTÃO "Concluir cadastro" deve abrir a tela inicial sem este aviso.
+- **BUG-15 — Aba sem mudança:** SE nada foi mudado na aba antiga, ENTÃO "Concluir cadastro" deve seguir como hoje, sem este aviso: com o cadastro completo nela, abre a tela inicial; com faltas nela, mostra "Falta isto para concluir".
+- **BUG-26 (E05-REQ-22) — Mudança durante a conclusão:** SE uma mudança feita nesta aba durante o pedido de "Concluir cadastro" dela for recusada pela conclusão, ENTÃO a tela deve ficar no passo 3, com o digitado, e levar o foco ao aviso, em vez de abrir a tela inicial.
 
 Barra com peso faltando (R1, D46):
 
@@ -80,7 +81,7 @@ Tópico novo e "O assunto todo" (R2, D44; só testes):
 Testes e prova:
 
 - **BUG-23 — Regras já certas:** SE uma regra da tabela "Regras já certas" for quebrada, ENTÃO `npm test` ou `npm run test:e2e` deve falhar.
-- **BUG-24 — Testes de regressão:** QUANDO os testes novos rodarem sem a correção, os de BUG-01 a BUG-04, BUG-07 a BUG-14 e BUG-16 a BUG-18 devem falhar.
+- **BUG-24 — Testes de regressão:** QUANDO os testes novos rodarem sem a correção, os de BUG-01 a BUG-04, BUG-07 a BUG-14, BUG-16 a BUG-18 e BUG-26 devem falhar.
 - **BUG-25 — Prova de que já está certo:** SE a reprodução de R1 passar no código atual, ENTÃO quem constrói deve registrar a prova em Notes, no lugar dos critérios dela.
 
 ## Telas e textos
@@ -102,7 +103,9 @@ O aviso fica onde fica "Não consegui salvar.", com o mesmo quadro e `role="aler
 | "Ir para a tela inicial" | Tela inicial, sem avisos, com o cadastro gravado |
 | A leitura do cadastro falha | "Não consegui abrir seu cadastro", com "Tentar de novo" |
 | Recarrega a página | Tela inicial com o cadastro gravado |
-| "Concluir cadastro" sem ter mudado nada | Tela inicial, como hoje |
+| "Concluir cadastro" sem ter mudado nada, com o cadastro completo na aba | Tela inicial, como hoje |
+| "Concluir cadastro" sem ter mudado nada, com faltas na aba | "Falta isto para concluir", como hoje; o aviso vem na primeira mudança |
+| Muda algo enquanto o "Concluir cadastro" desta aba é enviado | O aviso, com o foco nele; continua no passo 3 |
 
 Barra: com peso faltando, "Não consegui calcular o edital fechado." no lugar do número e da faixa, como na história 1.
 
@@ -132,6 +135,8 @@ Hoje é quarta-feira, 23 de dezembro de 2026. "Edital A": A, peso 30, com um ass
 | BUG-12, BUG-13 | "Ir para a tela inicial"; depois "Editar cadastro" | Tela inicial sem avisos; nomes, pesos, prova e semana gravados | Teste e2e |
 | BUG-14 | "Ir para a tela inicial" com a leitura falhando; "Tentar de novo" com ela de volta | "Não consegui abrir seu cadastro"; depois a tela inicial | Teste e2e |
 | BUG-15 | Aba 1 com o cadastro completo e nada mudado; concluído por fora; "Concluir cadastro" | Tela inicial, sem o aviso | Teste e2e |
+| BUG-15 | Aba 1 sem pesos e nada mudado; concluído por fora; "Concluir cadastro"; depois preencher um peso e sair do campo | "Falta isto para concluir", sem o aviso; depois o aviso, com o banco igual | Teste e2e |
+| BUG-26 | Cadastro completo; "Concluir cadastro" com a resposta retida depois de gravada; mudar o limite de um dia, sem sair do campo; soltar a resposta | Aviso com o foco; passo 3, com o limite digitado; o limite do banco igual. "Ir para a tela inicial" abre a tela inicial | Teste e2e |
 | BUG-16 a BUG-18 | Edital A concluído, com 0, 1 e todos os tópicos fechados; tirar no banco só o peso de B, depois os dois, depois todas as matérias | 200 com `{"porcento": null}` em todos | Teste automático |
 | BUG-16, BUG-19 | Edital A concluído, 1 tópico de A fechado e pesos nulos no banco; abrir o app; salvar 30 e 10 em "Editar cadastro" | Aviso no lugar da barra, com a tela inicial e o painel funcionando; depois 25% sem recarregar | Teste e2e |
 | BUG-20 | Cadastro não concluído, sem pesos, com um tópico que fecharia | 0% | Teste automático |
@@ -165,7 +170,7 @@ Verify: Com o cadastro concluído em outra aba, mudar o nome de uma matéria na 
 
 - parent — _bmad-output/initiative-app-estudos-concursos/tickets/epic-painel-de-entregas/epic-painel-de-entregas.md, section Requirements
 - retrospective — _bmad-output/initiative-app-estudos-concursos/tickets/epic-painel-de-entregas/epic-painel-de-entregas-retrospective.md, section Findings (R1, R2 e R5)
-- decisions — _bmad-output/initiative-app-estudos-concursos/tickets/epic-painel-de-entregas/decisoes-autonomas.md (D44, D45, D46)
+- decisions — _bmad-output/initiative-app-estudos-concursos/tickets/epic-painel-de-entregas/decisoes-autonomas.md (D44 a D48)
 - decisions — _bmad-output/initiative-app-estudos-concursos/tickets/epic-registro-de-bloco/decisoes-autonomas.md (D1)
 - design — _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/DESIGN.md
 - design — _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/EXPERIENCE.md#estados-por-tela
@@ -175,6 +180,8 @@ Verify: Com o cadastro concluído em outra aba, mudar o nome de uma matéria na 
 - Decision: 2026-12-24 (agente, D44) — o tópico criado depois herda o registro de "O assunto todo", bom ou ruim. Só o registro com tópico nulo é herdado. O código não muda; entra o teste.
 - Decision: 2026-12-24 (agente, D45) — com o cadastro concluído, o servidor recusa o rascunho das três seções. A tela avisa, mantém o digitado e o foco, e oferece só "Ir para a tela inicial", que descarta o digitado na aba antiga.
 - Decision: 2026-12-24 (agente, D46) — com o cadastro concluído e sem matéria, ou com qualquer matéria sem peso, a barra mostra o aviso que já existe. A rota responde 200 com `null`, e a barra o trata como falha.
+- Decision: 2026-12-24 (agente, D47) — aba antiga sem mudança e com faltas nela: "Concluir cadastro" mostra "Falta isto para concluir", como hoje. O aviso da D45 vem na primeira mudança recusada.
+- Decision: 2026-12-24 (agente, D48) — a mudança feita durante o "Concluir cadastro" desta aba, e recusada, mostra o aviso da D45 em vez de abrir a tela inicial. Vale também para o campo ainda com foco.
 - Lugares apontados: `app/server/cadastro.ts` (`salvarEdital`, `salvarProva`, `salvarSemana`); `app/shared/entregas.ts` (`porcentoFechado`); `app/server/entregas.ts` (`editalFechado`); `app/web/src/App.tsx` (`fila`, `abrir`, `concluirCadastro`, `limparAvisos`, `avisos`); `app/web/src/Barra.tsx`.
 - A tela recebe o 422 só como lista de textos e hoje trata qualquer recusa do rascunho como "Não consegui salvar.". Ela precisa distinguir esta das outras.
 - Conferido em 2026-12-24, em uma cópia do código: com a recusa no servidor e o nulo na conta, os 246 testes de `npm test` passam sem mudança. Os números de BUG-16 (com 1 tópico fechado), BUG-21, BUG-22, das retiradas e de 29 em 100 saíram das funções reais. Os e2e não foram rodados nessa cópia.
