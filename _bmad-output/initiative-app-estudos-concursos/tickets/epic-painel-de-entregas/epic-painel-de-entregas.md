@@ -11,7 +11,7 @@ companions:
   - _bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md
   - _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/DESIGN.md
   - _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/EXPERIENCE.md
-after: [epic-registro-de-bloco]
+after: []
 refined: true
 risk: high
 ---
@@ -70,12 +70,19 @@ Horas, em segundo plano:
 - **E05-REQ-19 — Dia do estudo:** O app deve contar as horas de cada registro no dia em que o bloco começou.
 - **E05-REQ-20 — Semanas anteriores:** O painel deve permitir ver as semanas anteriores desde o primeiro registro.
 
+Cadastro concluído em outra aba e peso faltando (correção):
+
+- **E05-REQ-21 — Rascunho recusado:** SE o cadastro já estiver concluído, ENTÃO o app deve recusar o rascunho do primeiro acesso e manter o que está gravado.
+- **E05-REQ-22 — Aviso da recusa:** QUANDO esse rascunho for recusado, a tela deve avisar, manter o digitado e oferecer a tela inicial.
+- **E05-REQ-23 — Peso faltando:** SE o cadastro concluído estiver sem matéria ou tiver matéria sem peso, ENTÃO o app deve mostrar o aviso de E05-REQ-10, sem porcentagem.
+
 ## Story Coverage Matrix
 
 | Story | Chunky Vertical Slice | Requirements Covered | Binding Invariants | OKRs Moved |
 | --- | --- | --- | --- | --- |
 | **1** | Ver a barra do edital em todas as telas | E05-REQ-01 a E05-REQ-10 | INV-2, INV-3, INV-4, INV-5, INV-11 | — |
 | **2** | Abrir o painel de entregas | E05-REQ-11 a E05-REQ-20 | INV-2, INV-3, INV-4, INV-5, INV-10, INV-11 | — |
+| **3** (correção) | Rascunho de aba antiga recusado, barra com peso faltando e testes que faltavam | E05-REQ-02, E05-REQ-09, E05-REQ-10, E05-REQ-13, E05-REQ-14, E05-REQ-16, E05-REQ-17, E05-REQ-19 a E05-REQ-23 | INV-3, INV-5, INV-11 | — |
 
 ## Done when
 
@@ -108,3 +115,8 @@ Horas, em segundo plano:
 - Decision: 2026-12-24 — a semana vai de segunda a domingo, e dias antes da conclusão do cadastro não têm horas previstas (usuário aprovou).
 - Decision: 2026-12-24 — o acerto limpo do painel soma todas as questões novas já registradas, também as de blocos com menos de 10, como na prioridade do ciclo (usuário aprovou).
 - Decision: 2026-12-24 — duas histórias: a barra primeiro, por ter a conta mais arriscada; o painel depois, porque usa a mesma conta (usuário aprovou).
+- Decision: 2026-12-24 (agente, D44) — o tópico criado depois de um registro de "O assunto todo" herda esse registro e pode nascer fechado; o registro gravado com o id de um tópico não passa para os novos.
+- Decision: 2026-12-24 (agente, D45) — com o cadastro concluído, o rascunho do primeiro acesso é recusado no edital, na prova e na semana; a tela avisa, mantém o digitado e oferece "Ir para a tela inicial".
+- Decision: 2026-12-24 (agente, D46) — com o cadastro concluído e sem matéria, ou com qualquer matéria sem peso, a barra mostra o aviso de falha, e não 0% nem 100%.
+- Decision: 2026-12-24 (agente) — a história 3 corrige R1 e cobre com testes R2 e R5 da retrospectiva; espera a 2, porque testa também o painel. R3, R4 e R6 estão em deferred-work.md.
+- Decision: 2026-12-24 (agente) — a dependência do épico 4 fica no `after` da história 1 ("4.5"), e não no do épico; no épico, ela seguraria a história 3 até o épico 4 ser encerrado, embora as histórias dele já estejam concluídas.

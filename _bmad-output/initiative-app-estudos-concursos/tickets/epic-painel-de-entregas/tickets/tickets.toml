@@ -29,3 +29,16 @@ after = [1]
 hitl = false
 risk = "medium"
 refine = true
+
+[[entry]]
+id = 3
+type = "bug"
+title = "Rascunho de aba antiga apaga os pesos e a barra mostra null%"
+description = "Uma aba esquecida no primeiro acesso não muda mais o cadastro já concluído: ela avisa e leva à tela inicial. A barra mostra o aviso de falha quando falta peso, e os testes que faltavam no épico entram junto."
+verify = "Com o cadastro concluído em outra aba, mudar o nome de uma matéria na aba antiga mostra o aviso, mantém pesos, prova e semana gravados, e a barra continua em 37%."
+covers = ["E05-REQ-02", "E05-REQ-09", "E05-REQ-10", "E05-REQ-13", "E05-REQ-14", "E05-REQ-16", "E05-REQ-17", "E05-REQ-19", "E05-REQ-20", "E05-REQ-21", "E05-REQ-22", "E05-REQ-23"]
+after = [2]
+hitl = false
+risk = "medium"
+references = ["retrospective — _bmad-output/initiative-app-estudos-concursos/tickets/epic-painel-de-entregas/epic-painel-de-entregas-retrospective.md, section Findings (R1, R2 e R5)"]
+refine = true

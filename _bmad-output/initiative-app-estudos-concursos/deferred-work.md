@@ -41,6 +41,15 @@
 - source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-registro-de-bloco/tickets/story-ser-lembrado-no-fim-do-bloco-plan.md`
   summary: Separar duas sessões do mesmo bloco começadas no mesmo segundo.
   evidence: A sessão é achada por bloco e iniciado_em, com precisão de segundo: parcial de 5 e novo registro de 6 viram 11 no resumo, e corrigir apaga as duas. Improvável no uso real; já era assim antes da história 4.4 (app/server/registro.ts, `lerSessao`; app/e2e/registro.spec.ts:852; adiado do plano da 4.4 e R9 da retrospectiva do épico 4, 2026-12-23).
+- source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-painel-de-entregas/tickets/story-abrir-o-painel-de-entregas-plan.md`
+  summary: Decidir se a falha ao trocar de semana mantém na tela as entregas já abertas.
+  evidence: Se só esse pedido falha, blocos, tópicos e acerto somem junto com as horas; "Tentar de novo" recupera, na semana pedida, e E05-REQ-16 só fala do painel que não abre (app/web/src/consulta.ts:33 e app/web/src/Entregas.tsx, `aoTrocar`; R3 da retrospectiva do épico 5, 2026-12-24).
+- source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-painel-de-entregas/tickets/story-abrir-o-painel-de-entregas-plan.md`
+  summary: Manter o foco ao acionar "Tentar de novo" pelo teclado nas telas só de leitura.
+  evidence: Depois do Enter, o botão some e o foco fica no `body` (app/web/src/consulta.ts:47; R4 da retrospectiva do épico 5, 2026-12-24).
+- source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-painel-de-entregas/tickets/story-ver-a-barra-do-edital-em-todas-as-telas-plan.md`
+  summary: Decidir como a barra e o painel tratam um registro com início no futuro.
+  evidence: Só ocorre se o relógio do computador esteve adiantado: o registro decide o tópico até a data dele chegar e entra nos blocos, mas a semana dele não abre (app/server/entregas.ts:19, `registrosNovas`; R6 da retrospectiva do épico 5, relato da lente de casos de borda, 2026-12-24).
 
 ## Deferred from: code review of story-manter-o-ciclo-em-dia-plan (2026-12-23)
 
