@@ -87,7 +87,7 @@ Descartadas: lembrete só em `Inicio` (some fora da tela inicial); service worke
 - **Depois da espera, conferir de novo** se aquele início ainda é o atual: o usuário pode ter registrado durante a busca.
 - **Falha não é "sem bloco":** `abrindo` e `falha` em `Inicio` não devem apagar o lembrete que o `App` já tem.
 - **Sair da tela com o envio em curso** (`e2e/registro.spec.ts:591`): `pedir` descarta a resposta. Informar o `App` dentro da função de envio, para registrar e desfazer, senão o título fica preso.
-- **Matéria excluída no cadastro** apaga o bloco em andamento (`server/cadastro.ts:215-216`). Depois de salvar o edital (`App.tsx:474`), com bloco conhecido, buscar o estado, senão o título fica preso até voltar à tela inicial.
+- **Matéria excluída no cadastro** apaga o bloco em andamento (`server/cadastro.ts:213-214`). Depois de salvar o edital (`App.tsx:474`), com bloco conhecido, buscar o estado, senão o título fica preso até voltar à tela inicial.
 - **Prazo que dispara um pouco antes, ou hora do sistema alterada:** se `agora < fim`, rearmar. Vale a hora, não a contagem.
 - **Dois "agora":** `Inicio` guarda `agora` em estado, atualizado por minuto. Sem atualizá-lo no prazo, o título muda e o painel fica até 1 min no futuro.
 - **Clique com valores antigos:** a função é criada no fim, mas roda depois; ler `vista`, `dados` e `salvo` por referência atual. Nenhuma aba pendente: sair como `sairEdicao` ou como a volta de "Meu ciclo". Incluir `temHorario` evita perder uma faixa digitada.
