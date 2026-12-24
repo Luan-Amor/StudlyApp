@@ -318,8 +318,8 @@ export const api = {
     return r.corpo as Caderno;
   },
   proximo: () => pedirProximo('GET', '/api/proximo'),
-  comecar: ({ materia, assunto, duracao, leitura }: PedidoComecar) =>
-    pedirProximo('POST', '/api/proximo/comecar', { materia, assunto, duracao, leitura }),
+  comecar: ({ materia, assunto, duracao, leitura, revisao }: PedidoComecar) =>
+    pedirProximo('POST', '/api/proximo/comecar', { materia, assunto, duracao, leitura, revisao }),
   desfazer: (p: PedidoDesfazer) => pedirProximo('POST', '/api/proximo/desfazer', p),
   corrigir: (p: PedidoCorrigir) => pedirProximo('POST', '/api/proximo/corrigir', p),
   /** O estado novo com o resumo, ou o motivo de cada campo recusado. */

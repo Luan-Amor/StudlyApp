@@ -20,7 +20,7 @@ import {
   apagarRascunho,
   guardarEnviado,
   guardarRascunho,
-  ID_FEITAS,
+  primeiroCampo,
   lerEnviado,
   lerRascunho,
   marcarDesfeito,
@@ -255,15 +255,16 @@ export function Inicio({
       setAgora(new Date());
       mudarRascunho({ ...r, aberto });
     });
-    document.getElementById(aberto ? ID_FEITAS : ID_REGISTRAR)?.focus();
+    (aberto ? primeiroCampo() : document.getElementById(ID_REGISTRAR))?.focus();
   };
 
   /** Apaga o registro do resumo e reabre o formulário com o que estava gravado. */
   const corrigir = (e: MouseEvent, r: Resumo, { id, iniciadoEm, ...resto }: NonNullable<Resumo['corrigir']>, plano?: PlanoBloco) => {
     if (e.detail > 1) return;
+    const refeitas = r.revisao && { refeitas: r.revisao.refeitas, refeitasCertas: r.revisao.refeitasCertas };
     // Antes do envio: o registro é apagado na hora, e a resposta pode se perder. Se for recusado, `pedir` descarta.
     mudarRascunho(
-      rascunhoGravado({ id, iniciadoEm }, { feitas: r.novas, certas: r.certas, chute: r.chutes, consulta: r.consultadas, ...resto }),
+      rascunhoGravado({ id, iniciadoEm }, { feitas: r.novas, certas: r.certas, chute: r.chutes, consulta: r.consultadas, ...refeitas, ...resto }),
     );
     void agir(
       e,
@@ -274,7 +275,7 @@ export function Inicio({
         return p;
       },
       FALHA_CORRIGIR,
-      { mexido: { id, iniciadoEm }, depois: () => document.getElementById(ID_FEITAS) ?? titulo.current },
+      { mexido: { id, iniciadoEm }, depois: () => primeiroCampo() ?? titulo.current },
     );
   };
 

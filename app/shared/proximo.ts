@@ -4,7 +4,12 @@ import { agoraLocal, diaMes, diaPorExtenso, diasAte, hojeLocal } from './cadastr
 import type { BlocoCiclo } from './ciclo.ts';
 import type { Resumo, ValoresGravados } from './registro.ts';
 
-export type BlocoProximo = Pick<BlocoCiclo, 'id' | 'materia' | 'assunto' | 'duracao' | 'questoes' | 'leitura'>;
+export type BlocoProximo = Pick<BlocoCiclo, 'id' | 'materia' | 'assunto' | 'duracao' | 'questoes' | 'leitura'> & {
+  /** Revisão do caderno de erros. Antes de começar ela não está no banco, e o id é 0. */
+  revisao?: true;
+};
+/** Minutos de um bloco de revisão. */
+export const REVISAO_MIN = 30;
 
 export interface TopicoBloco {
   id: number;
@@ -52,7 +57,7 @@ export interface Proximo {
 }
 
 /** O que a tela mostrava ao acionar Começar. */
-export type PedidoComecar = Pick<BlocoProximo, 'materia' | 'assunto' | 'duracao' | 'leitura'>;
+export type PedidoComecar = Pick<BlocoProximo, 'materia' | 'assunto' | 'duracao' | 'leitura' | 'revisao'>;
 /** O bloco em andamento que a tela mostrava ao acionar "Desfazer início". */
 export interface PedidoDesfazer {
   id: number;
@@ -72,14 +77,20 @@ export interface PedidoCorrigir {
 }
 
 /** O que é ativo e o que é passivo no bloco (INV-10). O ciclo só grava blocos de questões. */
-export function textoAtividade(b: Pick<BlocoProximo, 'duracao' | 'leitura'>): string {
+export function textoAtividade(b: Pick<BlocoProximo, 'duracao' | 'leitura' | 'revisao'>): string {
+  if (b.revisao) {
+    const refazer = Math.round(b.duracao / 3);
+    return `Revisão (ativo): refazer as erradas por ${refazer} min; depois, questões novas por ${b.duracao - refazer} min`;
+  }
   if (!b.leitura) return 'Questões (ativo)';
   return `Leitura (passivo) ou resumo (ativo) por ${b.leitura} min; depois, questões (ativo) por ${b.duracao - b.leitura} min`;
 }
 
 /** Filtro para o usuário montar no QConcursos: só texto (INV-12). */
-export function textoFiltro(b: Pick<BlocoProximo, 'materia' | 'assunto' | 'questoes'>): string {
-  return `${b.assunto ?? b.materia}, ${b.questoes} questões`;
+export function textoFiltro(b: Pick<BlocoProximo, 'materia' | 'assunto' | 'questoes' | 'revisao'>): string {
+  const nome = b.assunto ?? b.materia;
+  if (b.revisao) return `${nome}, só as que você errou. Depois, ${nome}, ${b.questoes} questões novas`;
+  return `${nome}, ${b.questoes} questões`;
 }
 
 /** Aviso de bloco de outro dia, ou '' se é de hoje. */

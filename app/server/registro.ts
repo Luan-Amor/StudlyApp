@@ -14,6 +14,7 @@ import {
   type PedidoRegistro,
   type Resumo,
 } from '../shared/registro.ts';
+import { situacaoDe } from './caderno.ts';
 import { lerCadastro } from './cadastro.ts';
 import { atualizarCiclo, devolverBloco, voltarCiclo } from './ciclo.ts';
 import { transacao } from './db/open.ts';
@@ -28,6 +29,7 @@ function ehRegistro(v: unknown): v is PedidoRegistro {
     Number.isInteger(p.id) &&
     textoOuNulo(p.iniciadoEm) &&
     [p.feitas, p.certas, p.chute, p.consulta, p.tempo].every(digitado) &&
+    [p.refeitas, p.refeitasCertas].every((v) => v === undefined || digitado(v)) &&
     COMECOS.includes(p.comeco) &&
     (p.topico === null || Number.isInteger(p.topico)) &&
     (p.soConferir === undefined || typeof p.soConferir === 'boolean')
@@ -61,6 +63,10 @@ interface Sessao {
   assuntoId: number;
   topicoId: number | null;
   comeco: Comeco;
+  /** 0 ou 1. */
+  revisao: number;
+  refeitas: number;
+  refeitasCertas: number;
   novas: number;
   certas: number;
   chutes: number;
@@ -75,6 +81,7 @@ const lerSessao = (db: DatabaseSync, blocoId: number, inicio: string, soltos: bo
       `SELECT MAX(bloco_id) AS blocoId, MIN(id) AS de, MAX(id) AS ate,
               iniciado_em AS iniciadoEm, assunto_id AS assuntoId, topico_id AS topicoId,
               CASE WHEN SUM(atividade = 'leitura') THEN 'leitura' WHEN SUM(atividade = 'resumo') THEN 'resumo' ELSE 'direto' END AS comeco,
+              MAX(atividade = 'revisao') AS revisao, SUM(refeitas) AS refeitas, SUM(refeitas_certas) AS refeitasCertas,
               SUM(novas) AS novas, SUM(novas_certas) AS certas, SUM(novas_chutes) AS chutes,
               SUM(novas_consultadas) AS consultadas, SUM(minutos) AS minutos
          FROM registro_bloco
@@ -125,6 +132,8 @@ function igual(c: Cadastro, s: Sessao, p: PedidoRegistro, n: Numeros): boolean {
   return (
     mesmoTopico &&
     mesmoComeco &&
+    (n.refeitas ?? 0) === s.refeitas &&
+    (n.refeitasCertas ?? 0) === s.refeitasCertas &&
     n.feitas === s.novas &&
     n.certas === s.certas &&
     n.chute === s.chutes &&
@@ -154,6 +163,9 @@ function resumoDe(db: DatabaseSync, s: Sessao, p: Pick<PedidoRegistro, 'id' | 'i
     certas: s.certas,
     chutes: s.chutes,
     consultadas: s.consultadas,
+    ...(s.revisao
+      ? { revisao: { refeitas: s.refeitas, refeitasCertas: s.refeitasCertas, situacao: situacaoDe(db, s.assuntoId) } }
+      : {}),
     diaConta: diasEstudados(db, dia, dia)!.total > 0,
     ...corrigir,
   };
@@ -161,7 +173,7 @@ function resumoDe(db: DatabaseSync, s: Sessao, p: Pick<PedidoRegistro, 'id' | 'i
 
 /**
  * Registra o bloco em andamento se ele ainda é o que a tela mostrava: 10 ou mais questões novas o
- * concluem; com menos, ele volta a pendente. Repetir o pedido devolve a sessão já gravada. Com
+ * concluem; com menos, ele volta a pendente. A revisão termina de todo jeito: com menos, continua vencida. Repetir o pedido devolve a sessão já gravada. Com
  * `soConferir`, só procura essa sessão. Nulo se o corpo não tem a forma esperada.
  */
 export function registrar(db: DatabaseSync, pedido: unknown, agora: Date): Proximo | { erros: ErrosRegistro } | null {
@@ -194,18 +206,21 @@ export function registrar(db: DatabaseSync, pedido: unknown, agora: Date): Proxi
 
     // Os registros entram antes de o ciclo ser posto em dia: o ciclo seguinte já os vê.
     const inicio = pedido.iniciadoEm ?? agoraLocal(agora);
-    const partes = dividirMinutos(bloco, pedido.comeco ?? 'direto', n.feitas, n.tempo);
+    const partes = bloco.revisao
+      ? [{ atividade: 'revisao', minutos: n.tempo }]
+      : dividirMinutos(bloco, pedido.comeco ?? 'direto', n.feitas, n.tempo);
+    const refeitas = bloco.revisao ? [n.refeitas ?? 0, n.refeitasCertas ?? 0] : [0, 0];
     const grava = db.prepare(
       `INSERT INTO registro_bloco (bloco_id, assunto_id, topico_id, atividade, tempo_tipo, iniciado_em, minutos,
-                                   novas, novas_certas, novas_chutes, novas_consultadas, ajustado)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+                                   refeitas, refeitas_certas, novas, novas_certas, novas_chutes, novas_consultadas, ajustado)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
     );
     for (const { atividade, minutos } of partes) {
-      const numeros = atividade === 'questoes' ? [n.feitas, n.certas, n.chute, n.consulta] : [0, 0, 0, 0];
+      const numeros = atividade === 'questoes' || atividade === 'revisao' ? [n.feitas, n.certas, n.chute, n.consulta] : [0, 0, 0, 0];
       const tipo = atividade === 'leitura' ? 'passivo' : 'ativo'; // INV-10
-      grava.run(bloco.id, assuntoId, topicoId, atividade, tipo, inicio, minutos, ...numeros);
+      grava.run(bloco.id, assuntoId, topicoId, atividade, tipo, inicio, minutos, ...refeitas, ...numeros);
     }
-    if (n.feitas >= NOVAS_MIN) {
+    if (n.feitas >= NOVAS_MIN || bloco.revisao) {
       db.prepare("UPDATE bloco_planejado SET estado = 'feito' WHERE id = ?").run(bloco.id);
       atualizarCiclo(db, c, hoje);
     } else {
@@ -252,6 +267,7 @@ export function corrigir(db: DatabaseSync, pedido: unknown, agora: Date): Proxim
     return {
       estado: lerEstado(db, c, hoje),
       corrigido: {
+        ...(s.revisao ? { refeitas: s.refeitas, refeitasCertas: s.refeitasCertas } : {}),
         feitas: s.novas,
         certas: s.certas,
         chute: s.chutes,

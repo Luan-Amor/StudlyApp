@@ -11,7 +11,11 @@ import { concluir, lerCadastro, salvarEdital, salvarProva, salvarSemana } from '
 import { openDb, SCHEMA_VERSION, schemaVersion } from './db/open.ts';
 import { editalFechado } from './entregas.ts';
 import { start } from './index.ts';
-import { comecar, proximoEmDia } from './proximo.ts';
+import { comecar, desfazer, proximoEmDia } from './proximo.ts';
+import type { EstadoProximo } from '../shared/proximo.ts';
+import { textoAtividade, textoFiltro } from '../shared/proximo.ts';
+import { conferir, textoResumo } from '../shared/registro.ts';
+import { lerEntregas } from './entregas.ts';
 import { corrigir, registrar } from './registro.ts';
 
 const tmp = mkdtempSync(join(tmpdir(), 'studly-caderno-'));
@@ -221,4 +225,151 @@ test('GET /api/caderno: devolve as três listas e recusa outro método', async (
   } finally {
     await srv.close();
   }
+});
+
+// História 6.2: fazer a revisão ----------------------------------------------
+
+const as = (dia: string, h = 14) => new Date(`${dia}T${String(h).padStart(2, '0')}:00:00`);
+type Andamento = Extract<EstadoProximo, { t: 'andamento' }>;
+/** O ciclo em dia, sem a hora: o que uma revisão não pode mudar. */
+const doCiclo = (db: DatabaseSync) => JSON.stringify([db.prepare("SELECT * FROM bloco_planejado WHERE atividade <> 'revisao' ORDER BY id").all(), db.prepare('SELECT * FROM ciclo').all()]);
+function comecarRevisao(db: DatabaseSync, agora: Date): Andamento {
+  const { estado } = proximoEmDia(db, agora);
+  assert.ok(estado.t === 'bloco' && estado.bloco.revisao, JSON.stringify(estado));
+  const r = comecar(db, estado.bloco, agora)!;
+  assert.ok(r.estado.t === 'andamento' && r.estado.bloco.revisao && !r.aviso);
+  return r.estado;
+}
+const pedidoRev = (e: Andamento, feitas: number, certas: number, x: object = {}) => ({
+  id: e.bloco.id, iniciadoEm: e.iniciadoEm, refeitas: '6', refeitasCertas: '4', feitas: String(feitas), certas: String(certas), chute: '0', consulta: '0', tempo: '30', topico: null, ...x,
+});
+function gravar(db: DatabaseSync, p: object, agora: Date) {
+  const r = registrar(db, p, agora);
+  assert.ok(r && !('erros' in r), JSON.stringify(r));
+  return r;
+}
+/** Uma revisão inteira no dia; devolve o texto do resumo. */
+const revisar = (db: DatabaseSync, dia: string, feitas: number, certas: number) =>
+  textoResumo(gravar(db, pedidoRev(comecarRevisao(db, as(dia)), feitas, certas), as(dia, 15)).registro!, as(dia, 15));
+
+test('E06-REQ-14/15 / INV-8: a revisão mais atrasada abre a sessão; depois dela, o ciclo', () =>
+  com((db) => {
+    const semDivida = proximoEmDia(db, as(HOJE)).estado;
+    assert.ok(semDivida.t === 'bloco' && !semDivida.bloco.revisao);
+    reg(db, 'a1', '2026-12-21', 10, 8);
+    reg(db, 'b1', '2026-12-20', 10, 8);
+    reg(db, 'b2', HOJE, 10, 8); // Só vence amanhã.
+    const e = proximoEmDia(db, as(HOJE)).estado;
+    assert.deepEqual(e, { t: 'bloco', dia: HOJE, bloco: { id: 0, materia: 'B', assunto: 'b1', duracao: 30, questoes: 10, leitura: 0, revisao: true } });
+    assert.ok(e.t === 'bloco');
+    assert.equal(textoAtividade(e.bloco), 'Revisão (ativo): refazer as erradas por 10 min; depois, questões novas por 20 min');
+    assert.equal(textoFiltro(e.bloco), 'b1, só as que você errou. Depois, b1, 10 questões novas');
+    // O bloco do ciclo que a tela mostrava antes não começa na frente da dívida.
+    assert.equal(comecar(db, semDivida.bloco, as(HOJE))!.aviso, 'proximoMudou');
+    revisar(db, HOJE, 10, 8);
+    const segunda = proximoEmDia(db, as(HOJE, 16)).estado;
+    assert.ok(segunda.t === 'bloco' && segunda.bloco.assunto === 'a1' && segunda.bloco.revisao);
+    revisar(db, HOJE, 10, 8);
+    assert.deepEqual(proximoEmDia(db, as(HOJE, 17)).estado, semDivida);
+  }));
+
+test('E06-REQ-14 / INV-9: começar, desfazer, registrar e corrigir a revisão não mudam o ciclo', () =>
+  com((db) => {
+    reg(db, 'b1', '2026-12-21', 10, 8);
+    proximoEmDia(db, as(HOJE));
+    const ciclo = doCiclo(db);
+    const oferta = proximoEmDia(db, as(HOJE)).estado;
+    let e = comecarRevisao(db, as(HOJE));
+    assert.equal(doCiclo(db), ciclo);
+    // Repetir Começar mantém a hora e não cria outra.
+    assert.ok(oferta.t === 'bloco');
+    assert.deepEqual(comecar(db, oferta.bloco, as(HOJE, 15)), { estado: e });
+    assert.deepEqual(desfazer(db, { id: e.bloco.id, iniciadoEm: e.iniciadoEm }, as(HOJE)), { estado: oferta });
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM bloco_planejado WHERE atividade = 'revisao'").get()!.n, 0);
+    assert.equal(doCiclo(db), ciclo);
+    for (const feitas of [12, 5]) {
+      e = comecarRevisao(db, as(HOJE));
+      const p = pedidoRev(e, feitas, 5, { chute: '1', consulta: '1' });
+      const { registro } = gravar(db, p, as(HOJE, 15));
+      assert.equal(doCiclo(db), ciclo);
+      // Pedido repetido: o mesmo resumo, sem gravar outra.
+      assert.deepEqual(gravar(db, p, as(HOJE, 15)).registro, registro);
+      assert.equal(gravar(db, { ...p, refeitas: '7' }, as(HOJE, 15)).aviso, 'jaRegistrado');
+      const c = corrigir(db, { id: e.bloco.id, iniciadoEm: e.iniciadoEm, plano: null }, as(HOJE, 16))!;
+      assert.deepEqual(c.estado, e);
+      assert.deepEqual(c.corrigido, { refeitas: 6, refeitasCertas: 4, feitas, certas: 5, chute: 1, consulta: 1, tempo: 30, comeco: 'direto', topico: e.topicos[0].id });
+      assert.equal(doCiclo(db), ciclo);
+      desfazer(db, { id: e.bloco.id, iniciadoEm: e.iniciadoEm }, as(HOJE));
+      assert.deepEqual(nomes(db).aFazer, ['b1 1 2026-12-22']);
+    }
+  }));
+
+test('E06-REQ-17/18 / INV-3: 70% ou mais avança 1, 7, 30 e sai, mesmo com erros e com as refeitas erradas', () =>
+  com((db) => {
+    reg(db, 'b1', '2026-12-22', 10, 8);
+    const e = comecarRevisao(db, as(HOJE));
+    const r = gravar(db, pedidoRev(e, 10, 7, { refeitas: '6', refeitasCertas: '0' }), as(HOJE, 15)).registro!;
+    assert.equal(
+      textoResumo(r, as(HOJE, 15)),
+      'Refeitas: 0 certas de 6. Acerto limpo: 70% (7 de 10). Conta como bloco concluído. Próxima revisão em 7 dias, 30/12/2026. Hoje conta como dia estudado.',
+    );
+    // Feita com um dia de atraso: conta do dia em que foi feita.
+    assert.match(revisar(db, '2026-12-31', 20, 14), /Próxima revisão em 30 dias, 30\/01\/2027\./);
+    assert.match(revisar(db, '2027-01-30', 10, 8), /O assunto saiu do caderno de erros\./);
+    assert.deepEqual(nomes(db, '2027-01-30'), { aFazer: [], proximas: [], encerradas: ['b1 - 2027-01-30'] });
+  }));
+
+test('E06-REQ-19 / INV-6, INV-7: abaixo de 70% volta a 1 dia, e o tópico reabre', () =>
+  com((db) => {
+    reg(db, 'b1', '2026-12-22', 10, 8);
+    revisar(db, HOJE, 10, 8);
+    assert.equal(editalFechado(db).porcento, 37);
+    assert.match(revisar(db, '2026-12-30', 10, 6), /Abaixo de 70%, a revisão volta a 1 dia: 31\/12\/2026\./);
+    assert.equal(editalFechado(db).porcento, 0);
+    assert.deepEqual(nomes(db, '2026-12-30').proximas, ['b1 1 2026-12-31']);
+  }));
+
+test('E06-REQ-20 / INV-5, INV-10: com menos de 10 novas, grava o tempo ativo e a revisão continua vencida', () =>
+  com((db) => {
+    reg(db, 'b1', '2026-12-22', 10, 8);
+    const texto = revisar(db, HOJE, 9, 9);
+    assert.match(texto, /não conta como bloco concluído\. A revisão continua vencida\./);
+    assert.doesNotMatch(texto, /ciclo/);
+    assert.match(revisar(db, HOJE, 0, 0), /O tempo ficou registrado\. A revisão continua vencida\./);
+    assert.deepEqual(nomes(db).aFazer, ['b1 1 2026-12-23']);
+    const hoje = lerEntregas(db, null, HOJE)!.semana.dias.find((d) => d.dia === HOJE)!;
+    assert.deepEqual([hoje.ativo, hoje.passivo], [60, 0]);
+  }));
+
+test('E06-REQ-08/14: assunto ou matéria retirados com a revisão em andamento', () => {
+  for (const tirar of ['assunto', 'materia']) {
+    com((db) => {
+      reg(db, 'b1', '2026-12-22', 10, 8);
+      const e = comecarRevisao(db, as(HOJE));
+      const edital = lerCadastro(db).edital;
+      const sem = tirar === 'materia' ? edital.filter((m) => m.nome !== 'B') : edital.map((m) => ({ ...m, assuntos: m.assuntos.filter((a) => a.nome !== 'b1') }));
+      assert.ok(salvarEdital(db, { modo: 'aba', edital: sem }, HOJE).ok);
+      const r = registrar(db, pedidoRev(e, 10, 8), as(HOJE, 15));
+      assert.ok(r && !('erros' in r));
+      if (tirar === 'materia') assert.equal(r.aviso, 'registroMudou'); // O bloco foi apagado com ela.
+      else assert.match(textoResumo(r.registro!, as(HOJE, 15)), /O assunto saiu do edital, e a revisão dele fica guardada\./);
+      assert.ok(r.estado.t === 'bloco' && !r.estado.bloco.revisao);
+      assert.deepEqual(nomes(db).aFazer, []);
+    });
+  }
+});
+
+test('E06-REQ-16: recusas das refeitas; fora da revisão os campos não existem', () => {
+  const base = { feitas: '10', certas: '8', chute: '0', consulta: '0', tempo: '30' };
+  const erros = (refeitas: string, refeitasCertas: string) => {
+    const r = conferir({ ...base, refeitas, refeitasCertas });
+    return r.ok ? r.numeros : r.erros;
+  };
+  assert.deepEqual(erros('', ''), { refeitas: 'Informe quantas questões erradas você refez. Se não refez nenhuma, escreva 0.' });
+  assert.deepEqual(erros('3', ''), { refeitasCertas: 'Informe quantas das refeitas você acertou. Se não acertou nenhuma, escreva 0.' });
+  assert.deepEqual(erros('3', '4'), { refeitasCertas: 'As certas (4) não podem passar das refeitas (3).' });
+  assert.deepEqual(erros('x', '-1'), { refeitas: 'Use um número inteiro, como 14.', refeitasCertas: 'O número não pode ser negativo.' });
+  const numeros = { feitas: 10, certas: 8, chute: 0, consulta: 0, tempo: 30 };
+  assert.deepEqual(erros('0', ''), { ...numeros, refeitas: 0, refeitasCertas: 0 });
+  assert.deepEqual(conferir(base), { ok: true, numeros });
 });

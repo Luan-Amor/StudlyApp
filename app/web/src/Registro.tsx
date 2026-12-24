@@ -21,7 +21,7 @@ export interface DoBloco {
   id: number;
   iniciadoEm: string | null;
 }
-type CampoTexto = 'feitas' | 'certas' | 'chute' | 'consulta';
+type CampoTexto = 'refeitas' | 'refeitasCertas' | 'feitas' | 'certas' | 'chute' | 'consulta';
 export interface Rascunho extends DoBloco, Record<CampoTexto, string> {
   aberto: boolean;
   /** Nulo enquanto segue o relógio. */
@@ -70,6 +70,8 @@ export const rascunhoVazio = (id: number, iniciadoEm: string | null): Rascunho =
   id,
   iniciadoEm,
   aberto: false,
+  refeitas: '',
+  refeitasCertas: '',
   feitas: '',
   certas: '',
   chute: '',
@@ -83,6 +85,8 @@ export const rascunhoGravado = ({ id, iniciadoEm }: DoBloco, v: ValoresGravados)
   id,
   iniciadoEm,
   aberto: true,
+  refeitas: String(v.refeitas ?? ''),
+  refeitasCertas: String(v.refeitasCertas ?? ''),
   feitas: String(v.feitas),
   certas: String(v.certas),
   chute: String(v.chute),
@@ -91,8 +95,11 @@ export const rascunhoGravado = ({ id, iniciadoEm }: DoBloco, v: ValoresGravados)
   comeco: v.comeco,
   topico: v.topico,
 });
-export const lerRascunho = () =>
-  ler<Rascunho>(RASCUNHO, (v) => [v.feitas, v.certas, v.chute, v.consulta].every((x) => typeof x === 'string'));
+export function lerRascunho(): Rascunho | null {
+  const r = ler<Rascunho>(RASCUNHO, (v) => [v.feitas, v.certas, v.chute, v.consulta].every((x) => typeof x === 'string'));
+  // Uma versão anterior guardava sem as refeitas.
+  return r && { ...r, refeitas: r.refeitas ?? '', refeitasCertas: r.refeitasCertas ?? '' };
+}
 export const guardarRascunho = (r: Rascunho) => guardar(RASCUNHO, r);
 export const apagarRascunho = (p: DoBloco) => apagar(RASCUNHO, lerRascunho() ?? undefined, p);
 
@@ -108,8 +115,13 @@ export function marcarDesfeito(p: DoBloco): void {
 // Formulário -----------------------------------------------------------------
 
 const idDe = (campo: Campo) => `registro-${campo}`;
-export const ID_FEITAS = idDe('feitas');
+/** O primeiro campo do formulário aberto. */
+export const primeiroCampo = () => document.getElementById(idDe('refeitas')) ?? document.getElementById(idDe('feitas'));
 
+const DA_REVISAO: typeof NUMEROS = [
+  { campo: 'refeitas', rotulo: 'Questões refeitas', ajuda: 'As que você tinha errado e fez de novo. Não mudam o acerto limpo.' },
+  { campo: 'refeitasCertas', rotulo: 'Certas nas refeitas', ajuda: 'Quantas dessas você acertou agora.' },
+];
 const NUMEROS: { campo: CampoTexto; rotulo: string; ajuda: string }[] = [
   { campo: 'feitas', rotulo: 'Questões feitas', ajuda: 'Só as novas.' },
   { campo: 'certas', rotulo: 'Certas', ajuda: 'Todas as que você acertou, inclusive no chute ou com consulta.' },
@@ -155,7 +167,9 @@ export function Registro({ bloco, topicos, agora, rascunho: r, enviando, aoMudar
 
   const tempo = r.tempo ?? String(tempoPronto(r.iniciadoEm, bloco.duracao, agora));
   const comeco = bloco.leitura ? r.comeco : 'direto';
-  const conferido = conferir({ ...r, tempo });
+  const refeitas = bloco.revisao ? { refeitas: r.refeitas, refeitasCertas: r.refeitasCertas } : {};
+  const { feitas, certas, chute, consulta } = r;
+  const conferido = conferir({ ...refeitas, feitas, certas, chute, consulta, tempo });
   const erros: ErrosRegistro = {
     ...doServidor,
     ...(conferido.ok ? {} : conferido.erros),
@@ -182,8 +196,8 @@ export function Registro({ bloco, topicos, agora, rascunho: r, enviando, aoMudar
     if (Object.keys(erros).length) return recusar();
     // O tempo mostrado fica fixo a partir do envio, mesmo que ele falhe (D29).
     aoMudar({ ...r, tempo });
-    const { id, iniciadoEm, feitas, certas, chute, consulta, topico } = r;
-    const pedido: PedidoRegistro = { id, iniciadoEm, feitas, certas, chute, consulta, tempo, topico };
+    const { id, iniciadoEm, topico } = r;
+    const pedido: PedidoRegistro = { id, iniciadoEm, ...refeitas, feitas, certas, chute, consulta, tempo, topico };
     if (bloco.leitura) pedido.comeco = comeco;
     const recusa = await aoSalvar(pedido, botao.current);
     if (!recusa) return;
@@ -232,7 +246,7 @@ export function Registro({ bloco, topicos, agora, rascunho: r, enviando, aoMudar
   return (
     <form className="registro" ref={form} noValidate aria-label="Registro do bloco" onSubmit={(e) => void salvar(e)}>
       {r.iniciadoEm === null && <p className="note">Este bloco está sem hora de início. O registro vai contar para hoje.</p>}
-      {NUMEROS.map((n) => campo(n.campo, n.rotulo, n.ajuda, texto(n.campo, r[n.campo])))}
+      {(bloco.revisao ? [...DA_REVISAO, ...NUMEROS] : NUMEROS).map((n) => campo(n.campo, n.rotulo, n.ajuda, texto(n.campo, r[n.campo])))}
       {campo(
         'tempo',
         'Tempo de estudo',

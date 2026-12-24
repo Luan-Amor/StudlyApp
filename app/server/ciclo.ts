@@ -90,14 +90,14 @@ function materiasDe(db: DatabaseSync, c: Cadastro, ciclo: CicloAtual): MateriaCi
  * Minutos de hoje em diante já usados, por dia: a duração planejada dos blocos feitos ou em andamento
  * e os minutos gravados das sessões com menos de 10 questões novas, ou cujo bloco foi apagado com a
  * matéria (D41), no dia em que começaram. A sessão são os registros do mesmo bloco com o mesmo início
- * (o de leitura tem 0 novas). A faixa é a do bloco; se ele foi apagado, a da matéria.
+ * (o de leitura tem 0 novas). A revisão do caderno fica fora do ciclo e não conta. A faixa é a do bloco; se ele foi apagado, a da matéria.
  */
 function usadosDe(db: DatabaseSync, hoje: string): Map<string, Partes> {
   const usados = new Map<string, Partes>();
   for (const r of db
     .prepare(
       `SELECT dia, faixa, SUM(duracao_min) AS min FROM bloco_planejado
-        WHERE estado <> 'pendente' AND dia >= ? GROUP BY dia, faixa
+        WHERE estado <> 'pendente' AND atividade <> 'revisao' AND dia >= ? GROUP BY dia, faixa
        UNION ALL
        SELECT dia, faixa, SUM(min) AS min FROM (
          SELECT substr(r.iniciado_em, 1, 10) AS dia, SUM(r.minutos) AS min,
@@ -106,7 +106,7 @@ function usadosDe(db: DatabaseSync, hoje: string): Map<string, Partes> {
            JOIN assunto a ON a.id = r.assunto_id
            JOIN materia m ON m.id = a.materia_id
            LEFT JOIN bloco_planejado b ON b.id = r.bloco_id
-          WHERE r.iniciado_em >= ? GROUP BY r.iniciado_em, r.bloco_id HAVING MAX(r.novas) < ? OR r.bloco_id IS NULL)
+          WHERE r.iniciado_em >= ? AND r.atividade <> 'revisao' GROUP BY r.iniciado_em, r.bloco_id HAVING MAX(r.novas) < ? OR r.bloco_id IS NULL)
         GROUP BY dia, faixa`,
     )
     .all(hoje, hoje, NOVAS_MIN) as { dia: string; faixa: FaixaCiclo; min: number }[]) {

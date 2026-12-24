@@ -9,7 +9,7 @@ import { openDb } from './db/open.ts';
 import { concluir, lerCadastro, salvarEdital, salvarProva, salvarSemana } from './cadastro.ts';
 import { comecar, desfazer, proximoEmDia } from './proximo.ts';
 import { corrigir, diasEstudados, registrar } from './registro.ts';
-import { hojeLocal, tempoEstudo } from '../shared/cadastro.ts';
+import { agoraLocal, hojeLocal, tempoEstudo } from '../shared/cadastro.ts';
 import { dividirDia } from '../shared/ciclo.ts';
 import type { EstadoProximo, PedidoCorrigir, Proximo } from '../shared/proximo.ts';
 import { linhaResumo, textoResumo, TOPICO_SAIU, type PedidoRegistro } from '../shared/registro.ts';
@@ -57,9 +57,15 @@ function com(fn: (db: DatabaseSync) => void, edital: unknown = DUAS, limites: nu
 }
 type Andamento = Extract<EstadoProximo, { t: 'andamento' }>;
 const ler = (db: DatabaseSync, agora = em()) => proximoEmDia(db, agora).estado;
+/** Começa o próximo bloco do ciclo. Se há revisão do caderno na frente (épico 6), ela é pulada: aqui o assunto é o ciclo. */
 const iniciar = (db: DatabaseSync, agora = em()): Andamento => {
   const e = ler(db, agora);
   assert.ok(e.t === 'bloco', e.t);
+  if (e.bloco.revisao) {
+    const [{ id }] = linhas(db, "SELECT id FROM bloco_planejado WHERE estado = 'pendente' AND dia IS NOT NULL ORDER BY ordem, id");
+    db.prepare("UPDATE bloco_planejado SET estado = 'em_andamento', iniciado_em = ? WHERE id = ?").run(agoraLocal(agora), id);
+    return ler(db, agora) as Andamento;
+  }
   const r = comecar(db, e.bloco, agora)!;
   assert.deepEqual([r.estado.t, r.aviso], ['andamento', undefined]);
   return r.estado as Andamento;
@@ -167,7 +173,7 @@ test('E04-REQ-17: bloco adiantado concluído mantém o plano; o de ontem, regist
   }, SO_BASE);
   com((db) => {
     const e = iniciar(db);
-    const r = reg(db, pedido(e), em(1, 9));
+    const r = reg(db, pedido(e, { certas: '14', chute: '0' }), em(1, 9));
     assert.ok(r.estado.t === 'bloco');
     assert.deepEqual([r.estado.dia, r.estado.bloco.duracao], [dia(1), 56]);
     assert.match(textoResumo(r.registro!, em(1, 9)), /Ontem, 23 de dezembro, conta como dia estudado\.$/);

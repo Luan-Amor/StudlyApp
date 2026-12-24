@@ -1,6 +1,7 @@
 // Caderno de erros (história 6.1): lê os registros e separa os assuntos do edital nas três abas. Só leitura.
 import type { DatabaseSync } from 'node:sqlite';
-import { situacoes, type Caderno, type ItemCaderno, type RegistroCaderno } from '../shared/caderno.ts';
+import type { Cadastro } from '../shared/cadastro.ts';
+import { situacoes, type Caderno, type ItemCaderno, type RegistroCaderno, type Situacao } from '../shared/caderno.ts';
 import { lerCadastro } from './cadastro.ts';
 
 function registrosCaderno(db: DatabaseSync): RegistroCaderno[] {
@@ -16,10 +17,13 @@ function registrosCaderno(db: DatabaseSync): RegistroCaderno[] {
   ).map((r) => ({ ...r, revisao: r.revisao === 1, historico: r.historico === 1 }));
 }
 
+/** Situação do assunto, mesmo que ele esteja retirado do edital. */
+export const situacaoDe = (db: DatabaseSync, assuntoId: number): Situacao | null => situacoes(registrosCaderno(db)).get(assuntoId) ?? null;
+
 /** O caderno em `hoje`. Assunto retirado do edital não aparece, mas a situação dele volta com ele. */
-export function lerCaderno(db: DatabaseSync, hoje: string): Caderno {
+export function lerCaderno(db: DatabaseSync, hoje: string, c: Cadastro = lerCadastro(db)): Caderno {
   const mapa = situacoes(registrosCaderno(db));
-  const itens = lerCadastro(db).edital.flatMap((m) =>
+  const itens = c.edital.flatMap((m) =>
     m.assuntos.flatMap((a) => {
       const s = mapa.get(a.id!);
       if (!s) return [];

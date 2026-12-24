@@ -206,6 +206,8 @@ O caderno não é gravado: `app/shared/caderno.ts` o calcula de `registro_bloco`
 - **Já no caderno, bloco normal:** com `novas` ≥ 10 e menos de 70%, volta ao degrau 1; senão, nada muda.
 - **Já no caderno, `atividade = 'revisao'`:** com `novas` ≥ 10, avança 1 → 7 → 30 → sai com 70% ou mais e volta a 1 abaixo disso; com menos de 10, nada muda.
 
+**Fazer a revisão (história 6.2).** A revisão vencida há mais tempo é o próximo bloco, antes do ciclo. Ela só entra em `bloco_planejado` ao começar, com `atividade = 'revisao'`, `ciclo_id` nulo e `ordem` 0, e nunca fica `pendente`: desfazer o início apaga a linha, e registrar a passa a `feito`, com qualquer número de novas. O ciclo não a lê, e o tempo dela ainda não sai do tempo do dia (história 6.3). O registro é um só, com `refeitas` e `refeitas_certas`.
+
 `caderno` tem uma linha (`id = 1`), criada na abertura que traz o esquema 7. `registro_ate` guarda o maior `registro_bloco.id` daquele momento (0 = nenhum). Dos registros até ele, só o último com questões novas de cada assunto conta. Corrigir uma sessão do histórico recua esse limite, porque o banco reaproveita os ids apagados.
 
 `caderno_erro` (`assunto_id`, `degrau`, `proxima_revisao`, `entrou_em`, `saiu_em`) existe desde o esquema 1, nunca foi usada e continua vazia: a migração não apaga nada.

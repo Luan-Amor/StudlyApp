@@ -96,3 +96,69 @@ test('E06-REQ-01/09: registrar com erro leva ao caderno; abrir e voltar mantém 
   await aba(page, 'Próximas (1)').click();
   await expect(itens(page)).toHaveText([new RegExp(`Revisão de 1 diaEm ${br(dia(1))}$`)]);
 });
+
+// História 6.2: fazer a revisão ----------------------------------------------
+
+test('E06-REQ-14 a 17: a revisão abre a sessão; registrar, corrigir e seguir para o ciclo', async ({ page, app }) => {
+  await edital(app);
+  await noBanco(app, registro('Atos', 8, 2));
+  await page.goto(app.url);
+  const campo = (nome: string) => page.getByLabel(nome, { exact: true });
+  const painel = page.locator('.proximo');
+  await expect(painel).toContainText('Atos');
+  await expect(painel).toContainText('Revisão (ativo): refazer as erradas por 10 min; depois, questões novas por 20 min');
+  await expect(painel).toContainText('Atos, só as que você errou. Depois, Atos, 10 questões novas');
+  await botao(page, 'Começar').click();
+  await expect(titulo(page)).toHaveText('Bloco em andamento');
+  await botao(page, 'Registrar bloco').click();
+  await expect(campo('Questões refeitas')).toBeFocused();
+  await expect(page.getByText('Como você começou?')).toHaveCount(0);
+  await botao(page, 'Salvar registro').click();
+  await expect(campo('Questões refeitas')).toBeFocused();
+  await expect(page.getByText('Informe quantas questões erradas você refez. Se não refez nenhuma, escreva 0.')).toBeVisible();
+  await campo('Questões refeitas').fill('3');
+  await campo('Certas nas refeitas').fill('4');
+  await campo('Questões feitas').fill('10');
+  await campo('Certas').fill('6');
+  await campo('Certas no chute').fill('0');
+  await botao(page, 'Salvar registro').click();
+  await expect(page.getByText('As certas (4) não podem passar das refeitas (3).')).toBeVisible();
+  await campo('Certas nas refeitas').fill('2');
+  // O rascunho aguenta a recarga, com as refeitas.
+  await page.reload();
+  await expect(campo('Certas nas refeitas')).toHaveValue('2');
+  await botao(page, 'Salvar registro').click();
+  const resumo = page.locator('.resumo');
+  await expect(resumo).toContainText(`Refeitas: 2 certas de 3. Acerto limpo: 60% (6 de 10).`);
+  await expect(resumo).toContainText(`Abaixo de 70%, a revisão volta a 1 dia: ${br(dia(1))}.`);
+  await botao(page, 'Corrigir registro').click();
+  await expect(campo('Questões refeitas')).toHaveValue('3');
+  await expect(campo('Questões refeitas')).toBeFocused();
+  await campo('Certas').fill('8');
+  await botao(page, 'Salvar registro').click();
+  await expect(resumo).toContainText(`Próxima revisão em 7 dias, ${br(dia(7))}.`);
+  // Sem outra revisão vencida, o ciclo segue.
+  await expect(painel).not.toContainText('Revisão');
+  await botao(page, 'Caderno de erros').click();
+  await aba(page, 'Próximas (1)').click();
+  await expect(itens(page)).toHaveText([`AtosDireitoRevisão de 7 diasEm ${br(dia(7))}`]);
+});
+
+test('E06-REQ-14/20: desfazer oferece a mesma revisão; com menos de 10 novas ela continua vencida', async ({ page, app }) => {
+  await edital(app);
+  await noBanco(app, registro('Atos', 8, 2));
+  await page.goto(app.url);
+  await botao(page, 'Começar').click();
+  await botao(page, 'Desfazer início').click();
+  await expect(titulo(page)).toHaveText('Próximo bloco');
+  await expect(page.locator('.proximo')).toContainText('Revisão (ativo)');
+  await botao(page, 'Começar').click();
+  await botao(page, 'Registrar bloco').click();
+  for (const [nome, valor] of [['Questões refeitas', '0'], ['Questões feitas', '5'], ['Certas', '5'], ['Certas no chute', '0']]) {
+    await page.getByLabel(nome, { exact: true }).fill(valor);
+  }
+  await botao(page, 'Salvar registro').click();
+  await expect(page.locator('.resumo')).toContainText('A revisão continua vencida.');
+  await expect(page.locator('.proximo')).toContainText('Revisão (ativo)');
+  await expect(botao(page, 'Corrigir registro')).toBeVisible();
+});

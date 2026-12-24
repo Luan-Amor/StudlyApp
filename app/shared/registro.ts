@@ -1,7 +1,8 @@
 // Registro do fim do bloco (história 4.2): o que a tela envia, o que é recusado, como os minutos se
 // dividem e os textos do resumo. A tela e o servidor usam as mesmas regras. Tudo puro: quem chama
 // informa "agora".
-import { diaMes, diasAte, hojeLocal, limiteMinutos } from './cadastro.ts';
+import type { Situacao } from './caderno.ts';
+import { dataBr, diaMes, diasAte, hojeLocal, limiteMinutos } from './cadastro.ts';
 
 /** Questões novas para o bloco contar como concluído (INV-5). */
 export const NOVAS_MIN = 10;
@@ -13,6 +14,9 @@ export type Comeco = 'leitura' | 'resumo' | 'direto';
 export type Digitado = string | number | null;
 
 export interface NumerosDigitados {
+  /** Erradas refeitas e quantas delas certas: só em revisão; ausentes nos outros blocos. */
+  refeitas?: Digitado;
+  refeitasCertas?: Digitado;
   feitas: Digitado;
   certas: Digitado;
   chute: Digitado;
@@ -34,12 +38,15 @@ export interface PedidoRegistro extends NumerosDigitados {
 }
 
 /** Na ordem da tela: o foco vai ao primeiro recusado. */
-export const CAMPOS = ['feitas', 'certas', 'chute', 'consulta', 'tempo', 'topico'] as const;
+export const CAMPOS = ['refeitas', 'refeitasCertas', 'feitas', 'certas', 'chute', 'consulta', 'tempo', 'topico'] as const;
 export type Campo = (typeof CAMPOS)[number];
 /** Motivo da recusa de cada campo. */
 export type ErrosRegistro = Partial<Record<Campo, string>>;
 
 export interface Numeros {
+  /** Só em revisão. */
+  refeitas?: number;
+  refeitasCertas?: number;
   feitas: number;
   certas: number;
   chute: number;
@@ -52,6 +59,8 @@ export interface Numeros {
 export const FEITAS_VAZIO = 'Informe quantas questões você fez. Se não fez nenhuma, escreva 0.';
 export const CERTAS_VAZIO = 'Informe quantas você acertou. Se não acertou nenhuma, escreva 0.';
 export const CHUTE_VAZIO = 'Informe quantos acertos foram no chute. Se nenhum, escreva 0.';
+export const REFEITAS_VAZIO = 'Informe quantas questões erradas você refez. Se não refez nenhuma, escreva 0.';
+export const REFEITAS_CERTAS_VAZIO = 'Informe quantas das refeitas você acertou. Se não acertou nenhuma, escreva 0.';
 export const NUMERO_NEGATIVO = 'O número não pode ser negativo.';
 export const NUMERO_TEXTO = 'Use um número inteiro, como 14.';
 export const FEITAS_ALTO = `O máximo é ${FEITAS_MAX} questões por bloco. Confira o número.`;
@@ -97,16 +106,28 @@ export function conferir(d: NumerosDigitados): { ok: true; numeros: Numeros } | 
   const recusar = (campo: Campo, texto: string) => {
     if (texto) erros[campo] = texto;
   };
-  const feitas = numero(d.feitas);
-  recusar('feitas', feitas === null ? FEITAS_VAZIO : numeroErro(feitas) || (feitas > FEITAS_MAX ? FEITAS_ALTO : ''));
-
+  const quantas = (campo: 'feitas' | 'refeitas', vazio: string) => {
+    const n = numero(d[campo] ?? null);
+    recusar(campo, n === null ? vazio : numeroErro(n) || (n > FEITAS_MAX ? FEITAS_ALTO : ''));
+    return n;
+  };
   // Vazio só é recusado com questões feitas; com zero feitas, vale 0.
-  const opcional = (campo: 'certas' | 'chute' | 'consulta', vazio: string): number => {
-    const n = numero(d[campo]);
+  const opcional = (campo: 'certas' | 'chute' | 'consulta' | 'refeitasCertas', vazio: string, total = feitas): number => {
+    const n = numero(d[campo] ?? null);
     if (n !== null) recusar(campo, numeroErro(n));
-    else if (feitas !== null && feitas > 0) recusar(campo, vazio);
+    else if (total !== null && total > 0) recusar(campo, vazio);
     return n ?? 0;
   };
+  const feitas = quantas('feitas', FEITAS_VAZIO);
+  let daRevisao: Pick<Numeros, 'refeitas' | 'refeitasCertas'> = {};
+  if (d.refeitas !== undefined) {
+    const refeitas = quantas('refeitas', REFEITAS_VAZIO);
+    const refeitasCertas = opcional('refeitasCertas', REFEITAS_CERTAS_VAZIO, refeitas);
+    if (refeitas !== null && !erros.refeitas && !erros.refeitasCertas && refeitasCertas > refeitas) {
+      recusar('refeitasCertas', `As certas (${refeitasCertas}) não podem passar das refeitas (${refeitas}).`);
+    }
+    daRevisao = { refeitas: refeitas ?? 0, refeitasCertas };
+  }
   const certas = opcional('certas', CERTAS_VAZIO);
   const chute = opcional('chute', CHUTE_VAZIO);
   const consulta = opcional('consulta', '');
@@ -128,7 +149,7 @@ export function conferir(d: NumerosDigitados): { ok: true; numeros: Numeros } | 
   const tempo = tempoMinutos(d.tempo);
   recusar('tempo', tempoErro(tempo));
   if (Object.keys(erros).length) return { ok: false, erros };
-  return { ok: true, numeros: { feitas: feitas!, certas, chute, consulta, tempo: tempo! } };
+  return { ok: true, numeros: { ...daRevisao, feitas: feitas!, certas, chute, consulta, tempo: tempo! } };
 }
 
 // Tempo -------------------------------------------------------------------
@@ -200,6 +221,8 @@ export interface Resumo {
   certas: number;
   chutes: number;
   consultadas: number;
+  /** Só em revisão. `situacao`: a do assunto no caderno depois dela. */
+  revisao?: { refeitas: number; refeitasCertas: number; situacao: Situacao | null };
   /** Há bloco concluído nesse dia, este ou outro. */
   diaConta: boolean;
   /**
@@ -226,6 +249,16 @@ function fraseDoDia(r: Resumo, hoje: string): string {
   return n === 1 ? `Ontem, ${diaMes(r.dia)}, ${conta}` : `O dia ${diaMes(r.dia)} ${conta}`;
 }
 
+/** O que a revisão mudou no caderno. */
+function fraseDaRevisao(r: Resumo): string {
+  if (r.materia === null || r.assunto === null) return 'O assunto saiu do edital, e a revisão dele fica guardada.';
+  const s = r.revisao!.situacao;
+  if (r.novas < NOVAS_MIN) return 'A revisão continua vencida.';
+  if (s?.t !== 'dentro') return 'O assunto saiu do caderno de erros.';
+  if (s.degrau === 1) return `Abaixo de 70%, a revisão volta a 1 dia: ${dataBr(s.data)}.`;
+  return `Próxima revisão em ${s.degrau} dias, ${dataBr(s.data)}.`;
+}
+
 /** Acerto limpo, se o bloco contou e se o dia contou, conforme o dia de `agora`. */
 export function textoResumo(r: Resumo, agora: Date): string {
   const retirado = r.materia === null || r.assunto === null;
@@ -233,7 +266,8 @@ export function textoResumo(r: Resumo, agora: Date): string {
   const frases: string[] = [];
   if (!r.novas) {
     frases.push('Sem questões novas, não há acerto limpo nem bloco concluído.');
-    if (retirado) frases.push('O tempo ficou registrado.', naoVolta);
+    if (r.revisao) frases.push('O tempo ficou registrado.');
+    else if (retirado) frases.push('O tempo ficou registrado.', naoVolta);
     else frases.push('O tempo ficou registrado, e o bloco volta para o ciclo.');
   } else {
     // INV-1 e INV-2: chute e consulta não são acerto limpo. Para baixo: 69,6% não vira 70%.
@@ -244,8 +278,13 @@ export function textoResumo(r: Resumo, agora: Date): string {
     if (r.novas >= NOVAS_MIN) frases.push('Conta como bloco concluído.');
     else {
       frases.push(`Com menos de ${NOVAS_MIN} questões novas, não conta como bloco concluído.`);
-      frases.push(retirado ? naoVolta : 'Ele volta para o ciclo.');
+      if (!r.revisao) frases.push(retirado ? naoVolta : 'Ele volta para o ciclo.');
     }
+  }
+  if (r.revisao) {
+    const { refeitas, refeitasCertas } = r.revisao;
+    if (refeitas) frases.unshift(`Refeitas: ${refeitasCertas} certas de ${refeitas}.`);
+    frases.push(fraseDaRevisao(r));
   }
   return [...frases, fraseDoDia(r, hojeLocal(agora))].join(' ');
 }
