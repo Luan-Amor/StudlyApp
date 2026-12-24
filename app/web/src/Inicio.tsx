@@ -61,11 +61,13 @@ export function Inicio({
   aoEditar,
   aoCiclo,
   aoEntregas,
+  aoCaderno,
 }: {
   lembrete: Lembrete;
   aoEditar(): void;
   aoCiclo(): void;
   aoEntregas(): void;
+  aoCaderno(): void;
 }) {
   const [tela, setTela] = useState<Tela>({ t: 'abrindo' });
   const [aviso, setAviso] = useState('');
@@ -476,6 +478,9 @@ export function Inicio({
           </button>
           <button type="button" className="link" onClick={aoEntregas}>
             Minhas entregas
+          </button>
+          <button type="button" className="link" onClick={aoCaderno}>
+            Caderno de erros
           </button>
           <button type="button" className="link" onClick={aoEditar}>
             Editar cadastro

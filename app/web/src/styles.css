@@ -645,6 +645,9 @@ select[aria-invalid='true'] {
   padding: 10px 0;
   border-top: 1px solid var(--line);
 }
+.entregas > ul:first-child > li:first-child {
+  border-top: 0;
+}
 .entregas ul.totais {
   margin-bottom: 14px;
 }

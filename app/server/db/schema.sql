@@ -1,4 +1,4 @@
--- Esquema do Studly, versão 6.
+-- Esquema do Studly, versão 7.
 -- Contrato: _bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md
 -- Aplicado na abertura do banco; todo comando é idempotente (IF NOT EXISTS / OR IGNORE).
 -- Coluna nova em tabela que já existe entra também em MIGRACOES (open.ts).
@@ -155,6 +155,15 @@ CREATE INDEX IF NOT EXISTS registro_bloco_inicio ON registro_bloco(iniciado_em);
 
 -- Caderno de erros (épico 6) -----------------------------------------------
 
+-- O caderno é calculado de registro_bloco (shared/caderno.ts). Aqui fica só onde termina o histórico:
+-- o maior registro_bloco.id quando o caderno foi ligado (0 = nenhum). Linha única.
+CREATE TABLE IF NOT EXISTS caderno (
+  id            INTEGER PRIMARY KEY CHECK (id = 1),
+  registro_ate  INTEGER NOT NULL CHECK (registro_ate >= 0)
+);
+INSERT OR IGNORE INTO caderno (id, registro_ate) SELECT 1, COALESCE(MAX(id), 0) FROM registro_bloco;
+
+-- Sem uso: nunca foi preenchida, e continua aqui porque a migração não apaga nada.
 CREATE TABLE IF NOT EXISTS caderno_erro (
   id               INTEGER PRIMARY KEY,
   assunto_id       INTEGER NOT NULL REFERENCES assunto(id) ON DELETE CASCADE,

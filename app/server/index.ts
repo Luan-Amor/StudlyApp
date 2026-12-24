@@ -7,6 +7,7 @@ import { openDb, resolveDbPath, schemaVersion, transacao } from './db/open.ts';
 import { concluir, lerCadastro, salvarEdital, salvarProva, salvarSemana, type Resultado } from './cadastro.ts';
 import { atualizarCiclo, lerCiclo } from './ciclo.ts';
 import { comecar, desfazer, proximoEmDia } from './proximo.ts';
+import { lerCaderno } from './caderno.ts';
 import { editalFechado, lerEntregas } from './entregas.ts';
 import { corrigir, diasEstudados, registrar } from './registro.ts';
 
@@ -194,6 +195,11 @@ export function createHandler(db: DatabaseSync, webDir: string) {
         if (req.method !== 'GET') metodo(res);
         else if (entregas) sendJson(res, 200, entregas);
         else sendJson(res, 400, { erros: ['semana inválida: use ?semana=AAAA-MM-DD'] });
+        return;
+      }
+      if (url.pathname === '/api/caderno') {
+        if (req.method !== 'GET') metodo(res);
+        else sendJson(res, 200, lerCaderno(db, hojeLocal()));
         return;
       }
       if (url.pathname === '/api/dias-estudados') {

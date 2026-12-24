@@ -5,7 +5,7 @@ created: 2026-12-23
 ticket: _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/tickets/story-decidir-tecnologia-e-modelo-de-dados-do-app.md
 covers: [E01-REQ-01]
 invariants: [INV-12]
-schema_version: 6
+schema_version: 7
 ---
 
 # Decisão: tecnologia e modelo de dados do app
@@ -55,7 +55,7 @@ O app abre em **http://localhost:5317**, sem login nem conta. Outra porta: `PORT
 - `STUDLY_DB=/caminho/arquivo.db` usa outro arquivo.
 - Se o arquivo não existir, o app o cria vazio com o esquema completo. Reabrir o app reabre o mesmo arquivo; nada é apagado.
 - Backup: com o app fechado, copie `studly.db` junto com `studly.db-wal` e `studly.db-shm`, se existirem (o banco usa WAL; copiar só o `.db` pode perder dados após uma queda).
-- Versão do esquema em `PRAGMA user_version` (hoje `6`). Um arquivo de versão anterior é migrado na abertura, numa transação que só acrescenta tabelas e colunas. Um arquivo de versão mais nova que o app é recusado com mensagem.
+- Versão do esquema em `PRAGMA user_version` (hoje `7`). Um arquivo de versão anterior é migrado na abertura, numa transação que só acrescenta tabelas e colunas. Um arquivo de versão mais nova que o app é recusado com mensagem.
 
 ## Modelo de dados
 
@@ -71,10 +71,9 @@ erDiagram
   bloco_planejado |o--o{ registro_bloco : "registra"
   assunto ||--o{ registro_bloco : "estudado em"
   topico |o--o{ registro_bloco : "estudado em"
-  assunto ||--o{ caderno_erro : "entra no"
 ```
 
-`prova`, `cadastro`, `faixa_horario` e `limite_dia` não se ligam às demais.
+`prova`, `cadastro`, `faixa_horario`, `limite_dia` e `caderno` não se ligam às demais.
 
 ### Edital: `materia` → `assunto` → `topico` (épico 1)
 
@@ -95,7 +94,7 @@ erDiagram
 3. **Assunto:** fica guardado se tem registro, tópico guardado ou bloco feito ou em andamento.
 4. **Matéria:** fica guardada se ainda tem assunto guardado.
 
-Item retirado não aparece em tela alguma nem entra em faltas, pesos, prioridade ou ciclo: `lerCadastro` só lê `retirado_em` nulo. Salvar o edital com o id dele limpa `retirado_em`, e os registros voltam a valer; a matéria que volta não recupera os blocos apagados, e o `bloco_id` dos registros deles continua nulo; um item novo com o mesmo nome não herda nada. Item retirado que perdeu o último vínculo é apagado no salvamento seguinte do edital. Nenhum registro é apagado, e o banco continua a recusar a exclusão direta de assunto ou tópico com registros (`RESTRICT`). O caderno de erros de assunto retirado fica para o épico 6.
+Item retirado não aparece em tela alguma nem entra em faltas, pesos, prioridade ou ciclo: `lerCadastro` só lê `retirado_em` nulo. Salvar o edital com o id dele limpa `retirado_em`, e os registros voltam a valer; a matéria que volta não recupera os blocos apagados, e o `bloco_id` dos registros deles continua nulo; um item novo com o mesmo nome não herda nada. Item retirado que perdeu o último vínculo é apagado no salvamento seguinte do edital. Nenhum registro é apagado, e o banco continua a recusar a exclusão direta de assunto ou tópico com registros (`RESTRICT`). A revisão de assunto retirado some do caderno e volta com ele (história 6.1).
 
 ### Data da prova: `prova` (épico 1)
 
@@ -199,15 +198,17 @@ Corrigir o registro recém-salvo (história 4.3; D17, D31 a D34). "Corrigir regi
 - **Parcial (D32, D33):** duração, leitura e dia de antes vêm da aba que registrou, porque o banco não os guarda. Os outros blocos não mudam; podem sobrar blocos da base a mais no fim da base. Se uma edição refez os pendentes, o bloco não existe mais e a correção é recusada.
 - **Ciclo gerado pelo registro (D31):** todo ciclo com `registro_ate` maior ou igual ao menor id da sessão é retirado. Os pendentes de id até `bloco_ate` voltam ao ciclo anterior, com os mesmos ids, e os de id maior são apagados. Com `bloco_ate` 0, os pendentes são refeitos conforme o cadastro atual, menos no ciclo só da base, em que gerar criaria dias que não existiam.
 
-### Caderno de erros: `caderno_erro` (épico 6)
+### Caderno de erros: calculado dos registros (épico 6, esquema 7)
 
-| Campo | Tipo | Regra |
-| --- | --- | --- |
-| assunto_id | inteiro | obrigatório; um assunto fica no caderno no máximo uma vez por vez |
-| degrau | inteiro | 1, 7 ou 30 dias |
-| proxima_revisao | data | quando a revisão vence (vencidas abrem a sessão, INV-8) |
-| entrou_em | data e hora | entrada no caderno |
-| saiu_em | data e hora | nulo = ainda no caderno; preenchido ao sair depois do degrau de 30 dias |
+O caderno não é gravado: `app/shared/caderno.ts` o calcula de `registro_bloco`, em ordem de `iniciado_em` e `id`. Corrigir um registro, retirar um assunto do edital ou trazê-lo de volta acerta o caderno sem gravar mais nada.
+
+- **Entrada:** registro com erro ou chute em questões novas, ou com `novas` ≥ 10 e menos de 70% de acerto limpo → degrau 1, revisão no dia seguinte ao início do bloco.
+- **Já no caderno, bloco normal:** com `novas` ≥ 10 e menos de 70%, volta ao degrau 1; senão, nada muda.
+- **Já no caderno, `atividade = 'revisao'`:** com `novas` ≥ 10, avança 1 → 7 → 30 → sai com 70% ou mais e volta a 1 abaixo disso; com menos de 10, nada muda.
+
+`caderno` tem uma linha (`id = 1`), criada na abertura que traz o esquema 7. `registro_ate` guarda o maior `registro_bloco.id` daquele momento (0 = nenhum). Dos registros até ele, só o último com questões novas de cada assunto conta.
+
+`caderno_erro` (`assunto_id`, `degrau`, `proxima_revisao`, `entrou_em`, `saiu_em`) existe desde o esquema 1, nunca foi usada e continua vazia: a migração não apaga nada.
 
 ## Termos do glossário no modelo
 
@@ -216,14 +217,14 @@ Os termos calculados não têm coluna: saem dos dados acima, como descrito.
 | Termo | Onde fica |
 | --- | --- |
 | Acerto limpo | Calculado de `registro_bloco`: (`novas_certas` − `novas_chutes` − `novas_consultadas`) ÷ `novas`. Só questões novas (INV-3). |
-| Chute | Campo `registro_bloco.novas_chutes`; conta como erro e leva o assunto ao `caderno_erro` (INV-1). |
+| Chute | Campo `registro_bloco.novas_chutes`; conta como erro e leva o assunto ao caderno (INV-1). |
 | Bloco concluído | Calculado de `registro_bloco`: `novas` ≥ 10 no bloco (INV-5). Abaixo disso não conta nem aplica o limiar. |
 | Ritmo | Calculado de: blocos concluídos por semana (`registro_bloco`) vs. blocos necessários até `prova.data` para cobrir os `topico` ainda não fechados. |
 | Tempo ativo / passivo | Campo `registro_bloco.tempo_tipo` (+ `atividade`, `minutos`). Validade da leitura calculada de `registro_bloco` do mesmo `assunto_id`: uma leitura conta como estudo válido quando existe um registro de `id` maior, desse assunto, de `resumo` ou de `questoes` com `novas` ≥ 1, começado até 7 dias depois da data da leitura, com o 7º dia incluído (agente, D20). Leitura no dia 1: questões no dia 8 validam; no dia 9, não. Nenhuma tela usa esta regra ainda. |
 | Prioridade | Calculado de: `materia.peso` × (1 − acerto limpo da matéria). |
-| Tópico fechado | Calculado de `registro_bloco`: acerto limpo ≥ 70% nas novas (INV-4) do **último** registro com `novas` ≥ 10 (INV-5; usuário, 2026-12-24); estar no `caderno_erro` não muda isso (INV-7; usuário, 2026-12-24). Alimenta a barra "% do edital fechado". **Contrato para o épico 5:** os registros de um tópico são os com o `topico_id` dele mais os do assunto dele com `topico_id` nulo (agente, D1); vale o mais recente deles. Assunto sem tópico no edital conta como um tópico, com todos os registros do assunto, inclusive os de tópicos retirados (usuário, 2026-12-24). A conta única fica em `app/shared/entregas.ts`. Na barra, o peso da matéria é dividido por igual entre os tópicos dela. Exemplo: assunto com 3 tópicos, "O assunto todo", 14 novas e 10 limpas (71%): os três fecham, até que um registro mais novo de um deles fique abaixo de 70%. |
+| Tópico fechado | Calculado de `registro_bloco`: acerto limpo ≥ 70% nas novas (INV-4) do **último** registro com `novas` ≥ 10 (INV-5; usuário, 2026-12-24); estar no caderno não muda isso (INV-7; usuário, 2026-12-24). Alimenta a barra "% do edital fechado". **Contrato para o épico 5:** os registros de um tópico são os com o `topico_id` dele mais os do assunto dele com `topico_id` nulo (agente, D1); vale o mais recente deles. Assunto sem tópico no edital conta como um tópico, com todos os registros do assunto, inclusive os de tópicos retirados (usuário, 2026-12-24). A conta única fica em `app/shared/entregas.ts`. Na barra, o peso da matéria é dividido por igual entre os tópicos dela. Exemplo: assunto com 3 tópicos, "O assunto todo", 14 novas e 10 limpas (71%): os três fecham, até que um registro mais novo de um deles fique abaixo de 70%. |
 | Revisão | `registro_bloco` com `atividade = 'revisao'`: `refeitas`/`refeitas_certas` e depois `novas`. Só as novas decidem. O filtro de erros do QConcursos é só indicado na tela. |
-| Degraus da revisão | Campo `caderno_erro.degrau` (1 → 7 → 30) + `proxima_revisao` + `saiu_em`. Abaixo de 70% volta a 1 (INV-6). |
+| Degraus da revisão | Calculado de `registro_bloco` em `app/shared/caderno.ts`: 1 → 7 → 30, depois sai. Abaixo de 70% volta a 1 (INV-6). |
 | Faixa base / específicas | Campo `materia.faixa_base` e `bloco_planejado.faixa`. |
 
 Outros termos da iniciativa: edital = `materia`/`assunto`/`topico`; data da prova = `prova`; semana-tipo = `faixa_horario`; limite de estudo por dia = `limite_dia`; ciclo = `ciclo` e `bloco_planejado`; **dias estudados (OKR-1)** = calculado de: dias distintos de `registro_bloco.iniciado_em` com pelo menos um bloco concluído, em qualquer janela. Um bloco que cruza a meia-noite conta só no dia em que começou (data de `iniciado_em`). Concluído = registro com `novas` ≥ 10; os extremos da janela contam. Registro de assunto retirado do edital também conta. Confere-se em `GET /api/dias-estudados?de=AAAA-MM-DD&ate=AAAA-MM-DD`, que devolve `total` e `dias` (D11).

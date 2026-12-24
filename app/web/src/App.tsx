@@ -36,6 +36,7 @@ import { achar, contarTopicos, type Ctx } from './ctx.ts';
 import { Edital } from './Edital.tsx';
 import { Data } from './Data.tsx';
 import { Semana, formVazio, temHorario, type FormFaixa } from './Semana.tsx';
+import { Caderno } from './Caderno.tsx';
 import { Entregas } from './Entregas.tsx';
 import { Faltas, type ItemFalta } from './Faltas.tsx';
 import { Inicio } from './Inicio.tsx';
@@ -52,6 +53,7 @@ type Vista =
   | { t: 'inicio' }
   | { t: 'ciclo' }
   | { t: 'entregas' }
+  | { t: 'caderno' }
   | { t: 'edicao'; aba: number };
 
 const ABAS: Aba[] = ['edital', 'prova', 'semana'];
@@ -533,7 +535,7 @@ export function App() {
     } else if (vista.t === 'ciclo') {
       const pede = ciclo.t === 'pronto' && (ciclo.ciclo.faltamLimites || ciclo.ciclo.provaPassada);
       if (!pede || !pendente(ABAS.indexOf(abaDoCiclo))) sairCiclo();
-    } else if (vista.t === 'entregas') setVista({ t: 'inicio' });
+    } else if (vista.t === 'entregas' || vista.t === 'caderno') setVista({ t: 'inicio' });
   });
 
   const tentarDeNovo = () => {
@@ -575,10 +577,12 @@ export function App() {
         aoEditar={entrarEdicao}
         aoCiclo={() => void abrirCiclo()}
         aoEntregas={() => setVista({ t: 'entregas' })}
+        aoCaderno={() => setVista({ t: 'caderno' })}
       />
     );
   }
   if (vista.t === 'entregas') return <Entregas aoVoltar={() => setVista({ t: 'inicio' })} />;
+  if (vista.t === 'caderno') return <Caderno aoVoltar={() => setVista({ t: 'inicio' })} />;
 
   const edicao = vista.t === 'edicao';
   const i = vista.t === 'edicao' ? vista.aba : vista.t === 'onboarding' ? vista.passo : ABAS.indexOf(abaDoCiclo);

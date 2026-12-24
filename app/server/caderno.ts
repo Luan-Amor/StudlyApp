@@ -1,0 +1,42 @@
+// Caderno de erros (história 6.1): lê os registros e separa os assuntos do edital nas três abas. Só leitura.
+import type { DatabaseSync } from 'node:sqlite';
+import { situacoes, type Caderno, type ItemCaderno, type RegistroCaderno } from '../shared/caderno.ts';
+import { lerCadastro } from './cadastro.ts';
+
+function registrosCaderno(db: DatabaseSync): RegistroCaderno[] {
+  return (
+    db
+      .prepare(
+        `SELECT assunto_id AS assuntoId, substr(iniciado_em, 1, 10) AS dia, atividade = 'revisao' AS revisao,
+                id <= (SELECT registro_ate FROM caderno WHERE id = 1) AS historico,
+                novas, novas_certas AS certas, novas_chutes AS chutes, novas_consultadas AS consultadas
+           FROM registro_bloco WHERE novas > 0 ORDER BY iniciado_em, id`,
+      )
+      .all() as unknown as (Omit<RegistroCaderno, 'revisao' | 'historico'> & { revisao: number; historico: number })[]
+  ).map((r) => ({ ...r, revisao: r.revisao === 1, historico: r.historico === 1 }));
+}
+
+/** O caderno em `hoje`. Assunto retirado do edital não aparece, mas a situação dele volta com ele. */
+export function lerCaderno(db: DatabaseSync, hoje: string): Caderno {
+  const mapa = situacoes(registrosCaderno(db));
+  const itens = lerCadastro(db).edital.flatMap((m) =>
+    m.assuntos.flatMap((a) => {
+      const s = mapa.get(a.id!);
+      if (!s) return [];
+      const item: ItemCaderno = { assuntoId: a.id!, materia: m.nome, assunto: a.nome, degrau: s.t === 'dentro' ? s.degrau : null, data: s.data };
+      return [{ item, peso: m.peso ?? 0 }];
+    }),
+  );
+  // A ordenação é estável: no empate final, vale a ordem do edital.
+  const porData = [...itens].sort((x, y) => x.item.data.localeCompare(y.item.data) || y.peso - x.peso).map((i) => i.item);
+  const dentro = porData.filter((i) => i.degrau !== null);
+  return {
+    hoje,
+    aFazer: dentro.filter((i) => i.data <= hoje),
+    proximas: dentro.filter((i) => i.data > hoje),
+    encerradas: itens
+      .map((i) => i.item)
+      .filter((i) => i.degrau === null)
+      .sort((x, y) => y.data.localeCompare(x.data)),
+  };
+}

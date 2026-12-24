@@ -9,7 +9,7 @@ sources:
   - _bmad-output/initiative-app-estudos-concursos/initiative-app-estudos-concursos.md
 companions: []
 after: [epic-registro-de-bloco, epic-ciclo-de-estudos, epic-painel-de-entregas]
-refined: false
+refined: true
 risk: high
 ---
 
@@ -113,6 +113,7 @@ Dosar as revisões no dia:
 - Decision: 2026-12-24 — revisões ocupam até metade do tempo do dia, com pelo menos uma (usuário).
 - Decision: 2026-12-24 — bloco normal só mexe na revisão se ficar abaixo de 70%, e aí volta a 1 dia (usuário).
 - Decision: 2026-12-24 — o histórico entra pelo último bloco de cada assunto (usuário).
-- Assumption: acerto só com consulta não leva ao caderno, salvo abaixo de 70% (E06-REQ-02); a aprovar.
-- Assumption: bloco com menos de 10 novas também leva ao caderno se tiver erro, sem aplicar os 70% (E06-REQ-01); a aprovar.
-- Assumption: cada revisão tem de 30 a 60 min, e o primeiro terço é para refazer as erradas (E06-REQ-23); a aprovar.
+- Decision: 2026-12-24 — acerto só com consulta não leva ao caderno, salvo abaixo de 70% (E06-REQ-02; usuário aprovou).
+- Decision: 2026-12-24 — bloco com menos de 10 novas também leva ao caderno se tiver erro, sem aplicar os 70% (E06-REQ-01; usuário aprovou).
+- Decision: 2026-12-24 — cada revisão tem de 30 a 60 min, e o primeiro terço é para refazer as erradas (E06-REQ-23; usuário aprovou).
+- Decision: 2026-12-24 — três histórias: ver o caderno, fazer a revisão, dosar no dia (usuário aprovou).

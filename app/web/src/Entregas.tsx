@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { NOME_DIA, ORDEM_SEMANA, plural } from '../../shared/cadastro.ts';
 import {
   somarDias,
@@ -8,54 +8,23 @@ import {
   textoSemana,
   type Entregas as Dados,
 } from '../../shared/entregas.ts';
-import { api, aoResponder } from './api.ts';
-import { useRelogio } from './relogio.ts';
+import { api } from './api.ts';
+import { useConsulta } from './consulta.ts';
 
 const SEM_QUESTOES = 'Ainda sem questões registradas';
 const maiuscula = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 /** "Minhas entregas": blocos, tópicos e acerto limpo e, em segundo plano, as horas da semana. */
 export function Entregas({ aoVoltar }: { aoVoltar(): void }) {
-  const [tela, setTela] = useState<Dados | 'abrindo' | 'falha'>('abrindo');
   /** Um dia da semana pedida; nulo = a atual. */
   const semana = useRef<string | null>(null);
-  /** Pedido mais novo: a resposta de um anterior é ignorada. */
-  const pedido = useRef(0);
-  /** O usuário espera uma resposta: se ela falhar, a tela avisa. */
-  const esperado = useRef(false);
-
-  const buscar = async (qual: string | null) => {
-    const n = ++pedido.current;
-    semana.current = qual;
-    let r: Dados | 'falha';
-    try {
-      r = await api.entregas(qual);
-    } catch {
-      r = 'falha';
-    }
-    if (n !== pedido.current) return;
+  const { dados: tela, pedir, tentar } = useConsulta(async () => {
+    const pedida = semana.current;
+    const r = await api.entregas(pedida);
     // De volta à semana atual: continua a ser "a atual" se a semana virar.
-    if (r !== 'falha' && !r.semana.temProxima) semana.current = null;
-    const avisar = esperado.current;
-    esperado.current = false;
-    setTela((antes) => (r === 'falha' && !avisar && typeof antes === 'object' ? antes : r));
-  };
-  const pedir = (qual: string | null) => {
-    esperado.current = true;
-    void buscar(qual);
-  };
-  useEffect(() => {
-    pedir(null);
-    const parar = aoResponder((mudou) => {
-      if (mudou) void buscar(semana.current);
-    });
-    return () => {
-      parar();
-      pedido.current++;
-    };
-  }, []);
-  // Como a barra: outra aba pode ter registrado um bloco, ou o dia virou. Se falhar, ficam os números de antes.
-  useRelogio(() => void buscar(semana.current));
+    if (!r.semana.temProxima && semana.current === pedida) semana.current = null;
+    return r;
+  });
 
   return (
     <main className="wrap">
@@ -70,19 +39,18 @@ export function Entregas({ aoVoltar }: { aoVoltar(): void }) {
       ) : tela === 'falha' ? (
         <div role="alert">
           <p>Não consegui abrir suas entregas. Confira se o app ainda está rodando e tente de novo.</p>
-          <button
-            type="button"
-            className="btn pri"
-            onClick={() => {
-              setTela('abrindo');
-              pedir(semana.current);
-            }}
-          >
+          <button type="button" className="btn pri" onClick={tentar}>
             Tentar de novo
           </button>
         </div>
       ) : (
-        <Conteudo d={tela} aoTrocar={pedir} />
+        <Conteudo
+          d={tela}
+          aoTrocar={(qual) => {
+            semana.current = qual;
+            pedir();
+          }}
+        />
       )}
     </main>
   );
