@@ -1,5 +1,6 @@
 // E2E da história 5.2 ("Minhas entregas"), com o servidor de verdade e banco temporário.
 import { expect, type Page } from '@playwright/test';
+import { DatabaseSync } from 'node:sqlite';
 import { dia, noBanco, test, type App } from './app.ts';
 
 const titulo = (p: Page) => p.getByRole('heading', { level: 1 });
@@ -122,4 +123,49 @@ test('E05-REQ-11: clicar na notificação com o painel aberto leva à tela inici
   await expect.poll(() => page.evaluate(() => !!(window as any).ultima)).toBe(true);
   await page.evaluate(() => (window as any).ultima.onclick());
   await expect(titulo(page)).toHaveText('Bloco em andamento');
+});
+
+// Revisão da história 5.2 ----------------------------------------------------
+
+const focar = (p: Page) => p.evaluate(() => window.dispatchEvent(new Event('focus')));
+
+test('E05-REQ-13: registro feito em outra aba aparece ao voltar; se a busca falhar, os números ficam', async ({ page, app }) => {
+  await app.semear({ concluir: true });
+  await abrir(page, app);
+  await expect(totais(page).first()).toHaveText('0 blocos concluídos');
+  // Com o app aberto, como outra aba: `noBanco` o reiniciaria em outra porta.
+  const db = new DatabaseSync(app.dbPath);
+  db.exec(registro('Sintaxe', 14, 10, 40));
+  db.close();
+  await focar(page);
+  await expect(totais(page).first()).toHaveText('1 bloco concluído');
+  await expect(page.locator('header.barra')).toHaveText('Edital fechado: 44%');
+  await page.route(ROTA, (r) => r.abort());
+  const falhou = page.waitForEvent('requestfailed', (r) => r.url().includes('/api/entregas'));
+  await focar(page);
+  await falhou;
+  await expect(totais(page).first()).toHaveText('1 bloco concluído');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+test('E05-REQ-20: clique duplo não desfaz a troca, e a semana atual volta a ser "a atual"', async ({ page, app }) => {
+  await app.semear({ concluir: true });
+  // Horas nas duas semanas: a mesma altura, e os botões ficam na mesma linha.
+  await noBanco(app, registro('Sintaxe', 10, 7, 45, 7) + registro('Sintaxe', 10, 7, 45));
+  await abrir(page, app);
+  const atual = (await semana(page).textContent())!;
+  const { x, y, width, height } = (await botao(page, 'Semana anterior').boundingBox())!;
+  const [cx, cy] = [x + width / 2, y + height / 2];
+  await page.mouse.click(cx, cy);
+  await expect(botao(page, 'Semana anterior')).toHaveCount(0);
+  await page.mouse.click(cx, cy);
+  // Tempo para a troca errada aparecer, se houvesse.
+  await page.waitForTimeout(500);
+  await expect(semana(page)).not.toHaveText(atual);
+  await expect(botao(page, 'Próxima semana')).toBeVisible();
+  await botao(page, 'Próxima semana').click();
+  await expect(semana(page)).toHaveText(atual);
+  const pedido = page.waitForRequest(ROTA);
+  await focar(page);
+  expect(new URL((await pedido).url()).search).toBe('');
 });

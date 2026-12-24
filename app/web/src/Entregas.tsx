@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { hojeLocal, NOME_DIA, ORDEM_SEMANA, plural } from '../../shared/cadastro.ts';
+import { NOME_DIA, ORDEM_SEMANA, plural } from '../../shared/cadastro.ts';
 import {
   somarDias,
   textoAcerto,
@@ -8,7 +8,7 @@ import {
   textoSemana,
   type Entregas as Dados,
 } from '../../shared/entregas.ts';
-import { api } from './api.ts';
+import { api, aoResponder } from './api.ts';
 import { useRelogio } from './relogio.ts';
 
 const SEM_QUESTOES = 'Ainda sem questões registradas';
@@ -21,30 +21,41 @@ export function Entregas({ aoVoltar }: { aoVoltar(): void }) {
   const semana = useRef<string | null>(null);
   /** Pedido mais novo: a resposta de um anterior é ignorada. */
   const pedido = useRef(0);
-  const dia = useRef('');
+  /** O usuário espera uma resposta: se ela falhar, a tela avisa. */
+  const esperado = useRef(false);
 
   const buscar = async (qual: string | null) => {
     const n = ++pedido.current;
     semana.current = qual;
-    dia.current = hojeLocal();
     let r: Dados | 'falha';
     try {
       r = await api.entregas(qual);
     } catch {
       r = 'falha';
     }
-    if (n === pedido.current) setTela(r);
+    if (n !== pedido.current) return;
+    // De volta à semana atual: continua a ser "a atual" se a semana virar.
+    if (r !== 'falha' && !r.semana.temProxima) semana.current = null;
+    const avisar = esperado.current;
+    esperado.current = false;
+    setTela((antes) => (r === 'falha' && !avisar && typeof antes === 'object' ? antes : r));
+  };
+  const pedir = (qual: string | null) => {
+    esperado.current = true;
+    void buscar(qual);
   };
   useEffect(() => {
-    void buscar(null);
+    pedir(null);
+    const parar = aoResponder((mudou) => {
+      if (mudou) void buscar(semana.current);
+    });
     return () => {
+      parar();
       pedido.current++;
     };
   }, []);
-  // O dia virou com a tela aberta: a semana atual pode ser outra.
-  useRelogio(() => {
-    if (dia.current !== hojeLocal()) void buscar(semana.current);
-  });
+  // Como a barra: outra aba pode ter registrado um bloco, ou o dia virou. Se falhar, ficam os números de antes.
+  useRelogio(() => void buscar(semana.current));
 
   return (
     <main className="wrap">
@@ -64,14 +75,14 @@ export function Entregas({ aoVoltar }: { aoVoltar(): void }) {
             className="btn pri"
             onClick={() => {
               setTela('abrindo');
-              void buscar(semana.current);
+              pedir(semana.current);
             }}
           >
             Tentar de novo
           </button>
         </div>
       ) : (
-        <Conteudo d={tela} aoTrocar={(qual) => void buscar(qual)} />
+        <Conteudo d={tela} aoTrocar={pedir} />
       )}
     </main>
   );
@@ -136,10 +147,17 @@ function Conteudo({ d, aoTrocar }: { d: Dados; aoTrocar(semana: string): void })
           {separado && <p className="num">{separado}</p>}
         </div>
         <div className="acoes">
-          {d.semana.temAnterior && (
+          {d.semana.temAnterior ? (
             <button type="button" className="link" onClick={() => aoTrocar(somarDias(inicio, -7))}>
               Semana anterior
             </button>
+          ) : (
+            // Guarda o lugar: o segundo clique de um clique duplo não cai em "Próxima semana".
+            d.semana.temProxima && (
+              <span className="link" aria-hidden="true" style={{ visibility: 'hidden' }}>
+                Semana anterior
+              </span>
+            )
           )}
           {d.semana.temProxima && (
             <button type="button" className="link" onClick={() => aoTrocar(somarDias(inicio, 7))}>

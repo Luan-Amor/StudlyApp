@@ -3,14 +3,14 @@ title: 'Abrir o painel de entregas'
 type: feature
 ticket: 2
 created: '2026-12-24'
-status: in-review
+status: built
 baseline_revision: '91d34ac15f89e89bf3617b7d38b470af1a13cfe7'
 route: full
 route_source: auto
 risk: medium
 review: quick
 review_source: pinned
-lenses_ran: []
+lenses_ran: [quick]
 review_loop_iteration: 0
 context:
   - _bmad-output/initiative-app-estudos-concursos/glossary.md
@@ -76,13 +76,18 @@ context:
 
 - Dia com previsão zero mostra só o feito, como o dia sem previsão.
 - "Semana anterior" e "Próxima semana" somem na ponta; o foco passa ao título da semana.
-- Verificação: 227 testes do servidor e 141 no navegador passam; tela vista em 1280 e 375 px, com as contas refeitas à mão.
+- Verificação: 227 testes do servidor e 143 no navegador passam; tela vista em 1280 e 375 px, com as contas refeitas à mão.
 
 ## Plan Change Log
 
 ## Review Triage Log
 
-- 2026-12-24: revisão independente (lente quick) ainda não rodou: pede um subagente, que o usuário precisa autorizar.
+| Achado (quick, 2026-12-24) | Veredito | Rota | Evidência |
+| --- | --- | --- | --- |
+| Com o painel aberto, um registro de outra aba muda a barra e não os números | medium | patch | Confirmado: o painel só buscava na virada do dia. Agora busca nos mesmos momentos que a barra; se falhar sozinho, mantém os números. Teste novo. |
+| Clique duplo em "Semana anterior" cai em "Próxima semana" | medium | patch | Confirmado no navegador, quando as duas semanas têm horas. O lugar do botão que some fica guardado; a guarda `detail > 1` travaria quem clica rápido por várias semanas. Teste novo. |
+| Ao voltar à semana atual, a tela fica presa àquela data se a semana virar | low | patch | Confirmado: agora volta a pedir "a atual". Teste novo. |
+| README aponta só `shared/entregas.ts` | low | patch | Confirmado: cita também `server/entregas.ts`. |
 
 ## Design Notes
 
