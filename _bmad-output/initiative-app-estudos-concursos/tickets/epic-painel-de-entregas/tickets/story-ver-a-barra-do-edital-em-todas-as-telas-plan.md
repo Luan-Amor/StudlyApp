@@ -3,14 +3,14 @@ title: 'Ver a barra do edital em todas as telas'
 type: feature
 ticket: 1
 created: '2026-12-24'
-status: in-review
+status: built
 baseline_revision: '315f0b4d2061adbcaab696f12c0cf4ac85aa9c98'
 route: full
 route_source: auto
 risk: high
 review: quick
 review_source: pinned
-lenses_ran: []
+lenses_ran: [quick]
 review_loop_iteration: 0
 context:
   - _bmad-output/initiative-app-estudos-concursos/glossary.md
@@ -90,7 +90,14 @@ A: peso 30, 3 tópicos. B: peso 10, 2 tópicos.
 
 ## Review Triage Log
 
-- 2026-12-24: só leitura do diff por quem construiu, sem achados. A revisão independente (lente quick) ainda não rodou: pede um subagente, que o usuário precisa autorizar.
+Passada 1, lente quick, 2026-12-24: 0 high, 1 medium, 3 low, 0 false.
+
+| # | Achado | Veredito | Rota | Evidência |
+| --- | --- | --- | --- | --- |
+| 1 | E05-REQ-09 sem e2e com edital pela metade | low | patch | O e2e só abria banco vazio, que dá 0% com ou sem a guarda. Teste novo grava um registro que fecharia o tópico. |
+| 2 | Tela de abertura sem teste | low | patch | A barra é irmã de `App`; teste novo segura a leitura do cadastro. |
+| 3 | Foco e texto digitado durante a atualização sem teste direto | low | patch | Teste novo muda a barra no meio da digitação. |
+| 4 | O contrato de dados não dizia quais registros valem no assunto que perdeu os tópicos | medium | patch | A 5.2 e o épico 6 leem o contrato e poderiam contar diferente; linha "Tópico fechado" corrigida. |
 
 ## Design Notes
 

@@ -1,6 +1,6 @@
 // E2E da história 5.1 (barra "% do edital fechado" em todas as telas), com o servidor de verdade e banco temporário.
 import { expect, type Page } from '@playwright/test';
-import { test, type App } from './app.ts';
+import { dia, noBanco, test, type App } from './app.ts';
 
 const barra = (p: Page) => p.locator('header.barra');
 const titulo = (p: Page) => p.getByRole('heading', { level: 1 });
@@ -179,4 +179,48 @@ test('E05-REQ-08: a resposta atrasada de uma busca antiga não volta a barra', a
   await chegou;
   await page.waitForTimeout(200);
   await da(page, 25);
+});
+
+test('E05-REQ-09: no primeiro acesso, com o edital pela metade, a barra fica em 0% mesmo com tópico que fecharia', async ({ page, app }) => {
+  const m = (nome: string, peso: number | null) => ({ nome, peso, faixaBase: false, assuntos: [{ nome: `Assunto ${nome}`, topicos: [{ nome: `t${nome}` }] }] });
+  await app.put('edital', { modo: 'rascunho', edital: [m('A', 30), m('B', null)] });
+  await noBanco(
+    app,
+    `INSERT INTO registro_bloco (assunto_id, atividade, tempo_tipo, iniciado_em, minutos, novas, novas_certas)
+     SELECT id, 'questoes', 'ativo', '${dia(0)}T08:00:00', 30, 10, 10 FROM assunto WHERE nome = 'Assunto A'`,
+  );
+  await page.goto(app.url);
+  await expect(page.locator('input[value="A"]')).toBeVisible();
+  await da(page, 0);
+});
+
+test('E05-REQ-07 / INV-11: a barra já está na tela de abertura', async ({ page, app }) => {
+  await semear(app);
+  let soltar = () => {};
+  const espera = new Promise<void>((ok) => (soltar = ok));
+  await page.route('**/api/cadastro', async (r) => {
+    await espera;
+    await r.continue();
+  });
+  await page.goto(app.url);
+  await expect(page.getByText('Abrindo seu cadastro…')).toBeVisible();
+  await da(page, 0);
+  soltar();
+  await expect(titulo(page)).toHaveText('Próximo bloco');
+});
+
+test('E05-REQ-08: a barra muda com o usuário digitando: foco, cursor e texto ficam', async ({ page, app }) => {
+  await semear(app);
+  await page.goto(app.url);
+  await da(page, 0);
+  await botao(page, 'Começar').click();
+  await botao(page, 'Registrar bloco').click();
+  const feitas = campo(page, 'Questões feitas');
+  await feitas.pressSequentially('1');
+  await page.route(ROTA, (r) => r.fulfill({ json: { porcento: 61 } }));
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await da(page, 61);
+  await expect(feitas).toBeFocused();
+  await page.keyboard.type('4');
+  await expect(feitas).toHaveValue('14');
 });
