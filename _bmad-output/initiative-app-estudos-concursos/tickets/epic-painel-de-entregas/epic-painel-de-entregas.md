@@ -13,7 +13,7 @@ companions:
   - _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/EXPERIENCE.md
 after: [epic-registro-de-bloco]
 refined: true
-risk: medium
+risk: high
 ---
 
 # Ver o progresso por entregas
@@ -69,6 +69,13 @@ Horas, em segundo plano:
 - **E05-REQ-18 — Ativo e passivo:** O painel deve mostrar as horas feitas separadas em ativo e passivo.
 - **E05-REQ-19 — Dia do estudo:** O app deve contar as horas de cada registro no dia em que o bloco começou.
 - **E05-REQ-20 — Semanas anteriores:** O painel deve permitir ver as semanas anteriores desde o primeiro registro.
+
+## Story Coverage Matrix
+
+| Story | Chunky Vertical Slice | Requirements Covered | Binding Invariants | OKRs Moved |
+| --- | --- | --- | --- | --- |
+| **1** | Ver a barra do edital em todas as telas | E05-REQ-01 a E05-REQ-10 | INV-2, INV-3, INV-4, INV-5, INV-11 | — |
+| **2** | Abrir o painel de entregas | E05-REQ-11 a E05-REQ-20 | INV-2, INV-3, INV-4, INV-5, INV-10, INV-11 | — |
 
 ## Done when
 

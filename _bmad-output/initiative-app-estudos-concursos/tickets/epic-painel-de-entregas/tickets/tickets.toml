@@ -1,0 +1,31 @@
+# Histórias do épico 5, em ordem de construção. Divisão aprovada pelo usuário em 2026-12-24.
+
+[[entry]]
+id = 1
+type = "story"
+title = "Ver a barra do edital em todas as telas"
+description = "O usuário vê em qualquer tela quanto do edital já fechou, e a barra muda quando ele registra um bloco. Entrega à história 2 a conta de tópicos fechados."
+verify = "Com duas matérias de pesos 30 (3 tópicos) e 10 (2 tópicos), registrar 10 novas e 7 certas em um tópico da primeira leva a barra de 0% a 25% em todas as telas."
+covers = ["E05-REQ-01", "E05-REQ-02", "E05-REQ-03", "E05-REQ-04", "E05-REQ-05", "E05-REQ-06", "E05-REQ-07", "E05-REQ-08", "E05-REQ-09", "E05-REQ-10"]
+invariants = ["INV-2", "INV-3", "INV-4", "INV-5", "INV-11"]
+context = ["_bmad-output/initiative-app-estudos-concursos/glossary.md", "_bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md", "_bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/DESIGN.md", "_bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/EXPERIENCE.md"]
+references = ["architecture — _bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md, section Termos do glossário no modelo", "design — _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/DESIGN.md", "design — _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/EXPERIENCE.md, sections Estados por tela, Voice and Tone"]
+after = ["4.5"]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "Abrir o painel de entregas"
+description = "O usuário abre o painel e vê blocos concluídos, tópicos fechados e acerto limpo por matéria e, abaixo, as horas previstas e feitas da semana. Usa a conta de tópicos fechados da história 1."
+verify = "Com registros em duas semanas, o painel mostra blocos, tópicos, acerto limpo e horas iguais a uma conta manual, e a semana anterior abre pelo botão."
+covers = ["E05-REQ-11", "E05-REQ-12", "E05-REQ-13", "E05-REQ-14", "E05-REQ-15", "E05-REQ-16", "E05-REQ-17", "E05-REQ-18", "E05-REQ-19", "E05-REQ-20"]
+invariants = ["INV-2", "INV-3", "INV-4", "INV-5", "INV-10", "INV-11"]
+context = ["_bmad-output/initiative-app-estudos-concursos/glossary.md", "_bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md", "_bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/DESIGN.md", "_bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/EXPERIENCE.md"]
+references = ["architecture — _bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md, section Termos do glossário no modelo", "design — _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/DESIGN.md", "design — _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/EXPERIENCE.md, sections Estados por tela, Voice and Tone"]
+after = [1]
+hitl = false
+risk = "medium"
+refine = true
