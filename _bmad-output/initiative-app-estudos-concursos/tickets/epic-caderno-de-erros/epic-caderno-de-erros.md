@@ -118,5 +118,5 @@ Dosar as revisões no dia:
 - Decision: 2026-12-24 — cada revisão tem de 30 a 60 min, e o primeiro terço é para refazer as erradas (E06-REQ-23; usuário aprovou).
 - Decision: 2026-12-24 — três histórias: ver o caderno, fazer a revisão, dosar no dia (usuário aprovou).
 - Decision: 2026-12-24 (agente, D57) — em "Done when", "no máximo metade do dia" vale a partir de 60 min de estudo; abaixo disso, a revisão garantida pelos E06-REQ-21 e 23 pode passar da metade ou usar o dia todo.
-- Decision: 2026-12-24 (agente) — a conta das revisões no dia e os textos de "Meu ciclo" estão em [decisoes-autonomas.md](decisoes-autonomas.md), D49 a D58.
+- Decision: 2026-12-24 (agente) — a conta das revisões no dia e os textos de "Meu ciclo" estão em [decisoes-autonomas.md](decisoes-autonomas.md), D49 a D65.
 - Decision: 2026-12-24 (agente) — os épicos 2, 4 e 5 saem do `after` deste arquivo: as histórias deles que este usa já estão feitas, e esperar o aceite dos épicos travaria a história 3. A dependência passa para as histórias 1 (4.3 e 5.1) e 2 (2.2).
