@@ -9,7 +9,7 @@ invariants: [INV-3, INV-4, INV-5, INV-6, INV-7, INV-8, INV-10]
 context:
   - _bmad-output/initiative-app-estudos-concursos/glossary.md
   - _bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md
-after: [1]
+after: [1, "2.2"]
 refined: true
 hitl: false
 risk: high

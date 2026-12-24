@@ -11,7 +11,7 @@ context:
   - _bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md
   - _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/DESIGN.md
   - _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/EXPERIENCE.md
-after: []
+after: ["4.3", "5.1"]
 refined: true
 hitl: false
 risk: medium

@@ -8,7 +8,7 @@ invariants: [INV-1, INV-3, INV-4, INV-5, INV-6, INV-7, INV-8]
 sources:
   - _bmad-output/initiative-app-estudos-concursos/initiative-app-estudos-concursos.md
 companions: []
-after: [epic-registro-de-bloco, epic-ciclo-de-estudos, epic-painel-de-entregas]
+after: []
 refined: true
 risk: high
 ---
@@ -117,3 +117,6 @@ Dosar as revisões no dia:
 - Decision: 2026-12-24 — bloco com menos de 10 novas também leva ao caderno se tiver erro, sem aplicar os 70% (E06-REQ-01; usuário aprovou).
 - Decision: 2026-12-24 — cada revisão tem de 30 a 60 min, e o primeiro terço é para refazer as erradas (E06-REQ-23; usuário aprovou).
 - Decision: 2026-12-24 — três histórias: ver o caderno, fazer a revisão, dosar no dia (usuário aprovou).
+- Decision: 2026-12-24 (agente, D57) — em "Done when", "no máximo metade do dia" vale a partir de 60 min de estudo; abaixo disso, a revisão garantida pelos E06-REQ-21 e 23 pode passar da metade ou usar o dia todo.
+- Decision: 2026-12-24 (agente) — a conta das revisões no dia e os textos de "Meu ciclo" estão em [decisoes-autonomas.md](decisoes-autonomas.md), D49 a D58.
+- Decision: 2026-12-24 (agente) — os épicos 2, 4 e 5 saem do `after` deste arquivo: as histórias deles que este usa já estão feitas, e esperar o aceite dos épicos travaria a história 3. A dependência passa para as histórias 1 (4.3 e 5.1) e 2 (2.2).
