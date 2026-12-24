@@ -27,13 +27,13 @@ headless: true
 
 ### Corrigir agora
 
-- **R1 — Excluir a matéria de um bloco concluído hoje devolve o tempo dele, e o dia passa do limite.** [ciclo.ts:108](../../../../app/server/ciclo.ts) (`usadosDe`), com [cadastro.ts:213](../../../../app/server/cadastro.ts) (`semBlocos`).
+- **R1 — Excluir a matéria de um bloco concluído hoje devolve o tempo dele, e o dia passa do limite.** [ciclo.ts:109](../../../../app/server/ciclo.ts) (`usadosDe`), com [cadastro.ts:213](../../../../app/server/cadastro.ts) (`semBlocos`).
   - **Como ver:** limite de 120 min; concluir Língua Portuguesa (37 min) e Direito Administrativo (42 min); excluir Direito Administrativo e salvar. O dia volta a ter 120 min planejados, além dos 42 já estudados. Visto na tela.
   - **Por que agora:** contraria a decisão do usuário no [épico 2](../epic-ciclo-de-estudos/epic-ciclo-de-estudos.md), "o ciclo nunca passa dele". O defeito é anterior, mas antes do registro não havia bloco concluído pela tela. O parcial na mesma situação continua descontado, então o código se contradiz.
   - **Correção sugerida:** contar também a sessão concluída sem bloco: `HAVING MAX(r.novas) < ? OR r.bloco_id IS NULL`.
   - **Testes que faltam na mesma função** (cada regra foi quebrada numa cópia, e `npm test` passou): minutos do parcial depois de excluir o assunto ou a matéria; faixa específica do parcial cujo bloco foi apagado.
   - Origem: plano da 4.2 e as três lentes. Disposição: fix now.
-- **R2 — Depois de "Corrigir registro", "Salvar registro" pode ser recusado sem dizer nada.** [Registro.tsx:151](../../../../app/web/src/Registro.tsx) (`mantemTopico`) e a condição do campo "Tópico" no mesmo arquivo.
+- **R2 — Depois de "Corrigir registro", "Salvar registro" pode ser recusado sem dizer nada.** [Registro.tsx:154](../../../../app/web/src/Registro.tsx) (`mantemTopico`) e linha 261, a condição do campo "Tópico".
   - **Como ver:** assunto com um só tópico; registrar; "Corrigir registro"; em outra aba, trocar esse tópico por outro e salvar o edital; voltar e salvar o registro. O servidor recusa pelo tópico (422), mas o campo não está na tela: nenhum motivo aparece, e os cliques seguintes nem enviam. Recarregar mostra o campo e o motivo. Visto na tela.
   - **Por que agora:** descumpre E04-REQ-07 (motivo ao lado do campo), e o registro original já foi apagado pela correção. É raro, porque pede duas abas, mas a correção é de uma linha.
   - **Correção sugerida:** manter o campo na tela também quando há recusa do servidor nele (`doServidor.topico`).
@@ -93,7 +93,7 @@ App real (`server/index.ts`), Chrome do sistema via Playwright, `STUDLY_DB` temp
 | Dias estudados batem | 5 dias na rota e na contagem à mão, com parcial, dois no mesmo dia, 23:40 e um dia fora da janela | Atende |
 | Excluir com registros | Tópico e assunto: "Alterações salvas.", mesmos 5 dias e registros iguais. Matéria, em outro banco: salvou, os registros ficaram e o dia continuou contado | Atende, com R1 |
 
-- **Também na tela:** corrigir de 10 para 5 certas deixou um registro só; recusa ao lado do campo; rascunho depois de recarregar; servidor parado ao salvar; pedido de permissão aceito.
+- **Também na tela:** corrigir de 10 para 5 certas deixou um registro só; recusa ao lado do campo; rascunho depois de recarregar; servidor parado ao salvar; pedido de permissão aceito, com notificação simulada.
 - **Aparência:** três capturas abertas e olhadas (formulário em 1280 e 375 px, resumo em 375 px), legíveis e com um botão primário. Nas cinco telas medidas em 375 px, nada passou da borda.
 - **Suítes:** `npm run typecheck` sem erro; `npm test` 198 de 198; `npm run test:e2e` 123 de 123.
 - **Sorteio no servidor:** cerca de 11 mil registros misturados com correções, desfazeres e edições do edital, em cadastros aleatórios. Nenhum erro, nenhum registro ou dia estudado perdido em edição, nenhum pendente sem assunto. O único limite quebrado foi R1. Houve duas diferenças ao corrigir: uma só no número do ciclo do bloco; na outra, os pendentes foram para o dia seguinte, o que atribuo à virada do dia no sorteio.
