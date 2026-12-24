@@ -3,7 +3,7 @@ title: 'Ser lembrado no fim do bloco'
 type: feature
 ticket: '4'
 created: '2026-12-23'
-status: built
+status: done
 baseline_revision: '23e77855051ec3f879ffec35ea1779c82823a63f'
 route: full
 route_source: auto

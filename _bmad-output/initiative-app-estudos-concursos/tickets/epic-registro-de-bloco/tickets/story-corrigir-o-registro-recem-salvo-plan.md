@@ -3,7 +3,7 @@ title: 'Corrigir o registro recém-salvo'
 type: feature
 ticket: '3'
 created: '2026-12-23'
-status: built
+status: done
 baseline_revision: '44d1e560227c43420c8d242ddbb6f7977efc64c6'
 route: full
 route_source: auto

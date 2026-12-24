@@ -3,7 +3,7 @@ title: 'Dia passa do limite ao excluir matéria e tópico recusado sem motivo'
 type: bugfix
 ticket: '5'
 created: '2026-12-23'
-status: built
+status: done
 baseline_revision: '5c984e0dd156c4d12ba5988d649419a83aa32bad'
 route: full
 route_source: auto

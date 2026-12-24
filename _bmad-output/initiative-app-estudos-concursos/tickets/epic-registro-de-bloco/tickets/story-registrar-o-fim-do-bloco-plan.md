@@ -3,7 +3,7 @@ title: 'Registrar o fim do bloco'
 type: feature
 ticket: '2'
 created: '2026-12-23'
-status: built
+status: done
 baseline_revision: '085111e69ae2edfe692068278d00d34f9e729366'
 route: full
 route_source: auto

@@ -3,7 +3,7 @@ title: 'Excluir do edital sem perder registros'
 type: feature
 ticket: '1'
 created: '2026-12-23'
-status: built
+status: done
 baseline_revision: '8504494ff25ed44ace4932675207b1df0a309b43'
 route: full
 route_source: auto
