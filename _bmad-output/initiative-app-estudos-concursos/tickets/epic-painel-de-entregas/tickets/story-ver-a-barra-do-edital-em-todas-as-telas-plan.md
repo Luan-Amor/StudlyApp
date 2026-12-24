@@ -3,7 +3,7 @@ title: 'Ver a barra do edital em todas as telas'
 type: feature
 ticket: 1
 created: '2026-12-24'
-status: built
+status: done
 baseline_revision: '315f0b4d2061adbcaab696f12c0cf4ac85aa9c98'
 route: full
 route_source: auto

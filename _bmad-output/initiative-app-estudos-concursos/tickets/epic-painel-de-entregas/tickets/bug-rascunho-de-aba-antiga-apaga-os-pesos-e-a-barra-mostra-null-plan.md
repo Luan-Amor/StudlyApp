@@ -3,7 +3,7 @@ title: 'Rascunho de aba antiga apaga os pesos e a barra mostra null%'
 type: bugfix
 ticket: 3
 created: '2026-12-24'
-status: built
+status: done
 baseline_revision: '968db20b98c9173c702359a94fee3c696aa63a87'
 route: full
 route_source: auto

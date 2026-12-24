@@ -3,7 +3,7 @@ title: 'Abrir o painel de entregas'
 type: feature
 ticket: 2
 created: '2026-12-24'
-status: built
+status: done
 baseline_revision: '91d34ac15f89e89bf3617b7d38b470af1a13cfe7'
 route: full
 route_source: auto
