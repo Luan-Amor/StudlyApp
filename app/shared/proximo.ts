@@ -89,18 +89,31 @@ export function textoOutroDia(dia: string, hoje: string): string {
   return `Nada pendente para hoje. Este bloco é de ${n === 1 ? 'amanhã, ' : ''}${diaPorExtenso(dia)}. Se quiser, adiante.`;
 }
 
-/** "Começou às 14:05. Fim previsto: 15:01.", conforme o dia de `agora`. */
+/** Quando o bloco deve acabar. Em minutos: os segundos do início não contam. */
+export function fimPrevisto(iniciadoEm: string, duracao: number): Date {
+  const [a, m, d] = iniciadoEm.slice(0, 10).split('-').map(Number);
+  const [h, min] = iniciadoEm.slice(11, 16).split(':').map(Number);
+  return new Date(a, m - 1, d, h, min + duracao);
+}
+
+/** "Começou às 14:05. Fim previsto: 15:01.", conforme o dia de `agora`; no mesmo dia, no passado se o fim chegou. */
 export function textoHorario(iniciadoEm: string, duracao: number, agora: Date): string {
   const [data, hora] = [iniciadoEm.slice(0, 10), iniciadoEm.slice(11, 16)];
-  const [a, m, d] = data.split('-').map(Number);
-  const [h, min] = hora.split(':').map(Number);
-  // Em minutos: os segundos do início não contam.
-  const fim = agoraLocal(new Date(a, m - 1, d, h, min + duracao)).slice(0, 16);
+  const instante = fimPrevisto(iniciadoEm, duracao);
+  const fim = agoraLocal(instante).slice(0, 16);
   const horaFim = fim.slice(11);
 
   const dias = diasAte(hojeLocal(agora), data);
-  if (dias <= 0) return `Começou às ${hora}. Fim previsto: ${horaFim}${fim.slice(0, 10) > data ? ' do dia seguinte' : ''}.`;
+  if (dias <= 0) {
+    if (agora >= instante) return `Começou às ${hora}. O fim previsto era ${horaFim}.`;
+    return `Começou às ${hora}. Fim previsto: ${horaFim}${fim.slice(0, 10) > data ? ' do dia seguinte' : ''}.`;
+  }
   const quando = dias === 1 ? 'ontem' : `em ${diaMes(data)}`;
   const passou = agoraLocal(agora).slice(0, 16) > fim;
   return `Começou ${quando}, às ${hora}.${passou ? '' : ` Fim previsto: ${horaFim}.`}`;
+}
+
+/** Texto da notificação do fim previsto: "Raciocínio Lógico, Porcentagem. Registre o resultado." */
+export function textoNotificacao({ materia, assunto }: Pick<BlocoProximo, 'materia' | 'assunto'>): string {
+  return `${assunto === null ? materia : `${materia}, ${assunto}`}. Registre o resultado.`;
 }

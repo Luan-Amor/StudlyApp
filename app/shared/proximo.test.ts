@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { textoAtividade, textoFiltro, textoHorario, textoOutroDia } from './proximo.ts';
+import { fimPrevisto, textoAtividade, textoFiltro, textoHorario, textoNotificacao, textoOutroDia } from './proximo.ts';
 
 const em = (d: number, h: number, min: number, s = 0) => new Date(2026, 11, d, h, min, s);
 
@@ -26,8 +26,25 @@ test('E03-REQ-07: aviso do bloco de outro dia', () => {
 test('E03-REQ-12: horário do bloco começado hoje', () => {
   const t = '2026-12-23T14:05:40';
   assert.equal(textoHorario(t, 56, em(23, 14, 5, 40)), 'Começou às 14:05. Fim previsto: 15:01.');
-  // Passada a hora do fim, no mesmo dia, o texto não muda.
-  assert.equal(textoHorario(t, 56, em(23, 20, 0)), 'Começou às 14:05. Fim previsto: 15:01.');
+});
+
+test('E04-REQ-31: no mesmo dia, o horário vai para o passado na hora exata do fim', () => {
+  const t = '2026-12-23T14:05:40';
+  assert.deepEqual(fimPrevisto(t, 56), em(23, 15, 1));
+  assert.equal(textoHorario(t, 56, em(23, 15, 0, 59)), 'Começou às 14:05. Fim previsto: 15:01.');
+  assert.equal(textoHorario(t, 56, em(23, 15, 1)), 'Começou às 14:05. O fim previsto era 15:01.');
+  assert.equal(textoHorario(t, 56, em(23, 20, 0)), 'Começou às 14:05. O fim previsto era 15:01.');
+});
+
+test('E04-REQ-31: fim previsto depois da meia-noite e na virada do ano', () => {
+  assert.deepEqual(fimPrevisto('2026-12-23T23:40:30', 40), em(24, 0, 20));
+  assert.deepEqual(fimPrevisto('2026-12-23T23:20:00', 40), em(24, 0, 0));
+  assert.deepEqual(fimPrevisto('2026-12-31T23:40:00', 40), new Date(2027, 0, 1, 0, 20));
+});
+
+test('E04-REQ-32: texto da notificação, com o assunto e com ele retirado do edital', () => {
+  assert.equal(textoNotificacao({ materia: 'Raciocínio Lógico', assunto: 'Porcentagem' }), 'Raciocínio Lógico, Porcentagem. Registre o resultado.');
+  assert.equal(textoNotificacao({ materia: 'Raciocínio Lógico', assunto: null }), 'Raciocínio Lógico. Registre o resultado.');
 });
 
 test('E03-REQ-12: bloco que cruza a meia-noite', () => {

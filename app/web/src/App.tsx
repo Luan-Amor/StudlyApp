@@ -38,6 +38,7 @@ import { Data } from './Data.tsx';
 import { Semana, formVazio, temHorario, type FormFaixa } from './Semana.tsx';
 import { Faltas, type ItemFalta } from './Faltas.tsx';
 import { Inicio } from './Inicio.tsx';
+import { useLembrete } from './lembrete.ts';
 import { Limites } from './Limites.tsx';
 import { MeuCiclo, type EstadoCiclo } from './MeuCiclo.tsx';
 import { useRelogio } from './relogio.ts';
@@ -474,6 +475,7 @@ export function App() {
       editar((x) => trocarSecao(x, novo, aba));
       if (aba === 'edital') setSel(novo.edital[Math.max(0, iSel)]?.chave ?? null);
       setSalvo(novo);
+      if (aba === 'edital') void lembrete.conferirEdital();
       if (vista.t === 'ciclo') {
         await abrirCiclo();
         return;
@@ -516,6 +518,22 @@ export function App() {
     setVista({ t: 'inicio' });
   };
 
+  const sairCiclo = () => {
+    limparAvisos();
+    setVista({ t: 'inicio' });
+  };
+
+  // Clique na notificação: tela inicial, se nada digitado se perder com isso.
+  const lembrete = useLembrete(() => {
+    if (vista.t === 'edicao') {
+      const { inicio, fim } = formRef.current;
+      if (!inicio && !fim && !ABAS.some((_, j) => pendente(j))) sairEdicao();
+    } else if (vista.t === 'ciclo') {
+      const pede = ciclo.t === 'pronto' && (ciclo.ciclo.faltamLimites || ciclo.ciclo.provaPassada);
+      if (!pede || !pendente(ABAS.indexOf(abaDoCiclo))) sairCiclo();
+    }
+  });
+
   const tentarDeNovo = () => {
     setFalhaSalvar(false);
     if (vista.t !== 'onboarding') {
@@ -548,7 +566,7 @@ export function App() {
       </main>
     );
   }
-  if (vista.t === 'inicio') return <Inicio aoEditar={entrarEdicao} aoCiclo={() => void abrirCiclo()} />;
+  if (vista.t === 'inicio') return <Inicio lembrete={lembrete} aoEditar={entrarEdicao} aoCiclo={() => void abrirCiclo()} />;
 
   const edicao = vista.t === 'edicao';
   const i = vista.t === 'edicao' ? vista.aba : vista.t === 'onboarding' ? vista.passo : ABAS.indexOf(abaDoCiclo);
@@ -606,10 +624,7 @@ export function App() {
       <MeuCiclo
         estado={ciclo}
         hoje={hoje}
-        aoVoltar={() => {
-          limparAvisos();
-          setVista({ t: 'inicio' });
-        }}
+        aoVoltar={sairCiclo}
         aoTentar={() => void abrirCiclo()}
         aoSalvar={() => void salvarAba()}
         limites={

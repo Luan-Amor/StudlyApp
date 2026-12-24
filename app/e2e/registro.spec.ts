@@ -869,6 +869,8 @@ test('E04-REQ-24: parcial sem plano guardado: resumo sem botão; "Vale o primeir
   await expect(botao(page, 'Corrigir registro')).toHaveCount(0);
   await page.unroute(REGISTRAR);
 
+  // O mesmo bloco começa de novo: no mesmo segundo do servidor, as duas sessões teriam o mesmo início.
+  await page.waitForTimeout(1000);
   await botao(page, 'Começar').press('Enter');
   await abrir(page);
   await preencher(page, '14', '10', '2');

@@ -1,7 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import { hojeLocal, tempo } from '../../shared/cadastro.ts';
+import { agoraLocal, hojeLocal, tempo } from '../../shared/cadastro.ts';
 import {
+  fimPrevisto,
   textoAtividade,
   textoFiltro,
   textoHorario,
@@ -29,6 +30,7 @@ import {
   type DoBloco,
   type Rascunho,
 } from './Registro.tsx';
+import type { Lembrete } from './lembrete.ts';
 import { useRelogio } from './relogio.ts';
 
 /** A resposta com o plano que o bloco registrado tinha, se esta aba o guardou. */
@@ -54,7 +56,7 @@ const ID_REGISTRAR = 'registrar-bloco';
 const emAndamento = (p: DoBloco, tela: Tela) => tela.t === 'andamento' && tela.bloco.id === p.id && tela.iniciadoEm === p.iniciadoEm;
 
 /** Tela inicial: só o próximo bloco, ou o que está em andamento. Busca o estado sempre que é aberta. */
-export function Inicio({ aoEditar, aoCiclo }: { aoEditar(): void; aoCiclo(): void }) {
+export function Inicio({ lembrete, aoEditar, aoCiclo }: { lembrete: Lembrete; aoEditar(): void; aoCiclo(): void }) {
   const [tela, setTela] = useState<Tela>({ t: 'abrindo' });
   const [aviso, setAviso] = useState('');
   const [enviando, setEnviando] = useState(false);
@@ -80,10 +82,15 @@ export function Inicio({ aoEditar, aoCiclo }: { aoEditar(): void; aoCiclo(): voi
     const enviado = lerEnviado();
     if (!enviado || emAndamento(enviado.pedido, r.estado)) return r;
     let c: Proximo | { erros: ErrosRegistro };
+    const ordem = lembrete.numerar();
     try {
       c = await api.registrar({ ...enviado.pedido, soConferir: true });
     } catch {
       return n === pedido.current ? r : null;
+    }
+    if (!('erros' in c)) {
+      lembrete.aplicar(ordem, c.estado);
+      lembrete.confirmar(enviado.pedido, c.estado);
     }
     if (n !== pedido.current) return null;
     if ('erros' in c) {
@@ -99,13 +106,15 @@ export function Inicio({ aoEditar, aoCiclo }: { aoEditar(): void; aoCiclo(): voi
   /**
    * Faz o pedido e mostra, de uma vez, o estado que ele devolve; se falhar, chama `aoFalhar`. Nulo se
    * falhou ou se outro pedido passou à frente; a recusa de um registro volta sem mudar a tela.
+   * `mexido`: o bloco que este pedido tira de andamento, ou devolve.
    */
   const pedir = async <R extends Resposta | { erros: ErrosRegistro }>(
     enviar: () => Promise<R>,
     aoFalhar: () => void,
-    comecando = false,
+    { comecando = false, mexido }: { comecando?: boolean; mexido?: DoBloco } = {},
   ): Promise<R | null> => {
     const n = ++pedido.current;
+    const ordem = lembrete.numerar();
     const dia = hojeLocal();
     esperando.current = true;
     let r: R | null;
@@ -113,6 +122,11 @@ export function Inicio({ aoEditar, aoCiclo }: { aoEditar(): void; aoCiclo(): voi
       r = await enviar();
     } catch {
       r = null;
+    }
+    // Antes de descartar: o lembrete vale também se o usuário já saiu desta tela.
+    if (r && !('erros' in r)) {
+      lembrete.aplicar(ordem, r.estado);
+      if (mexido) lembrete.confirmar(mexido, r.estado);
     }
     if (n !== pedido.current) return null;
     if (!r || 'erros' in r) {
@@ -154,6 +168,18 @@ export function Inicio({ aoEditar, aoCiclo }: { aoEditar(): void; aoCiclo(): voi
     };
   }, []);
 
+  // A conferência do fim previsto achou outro estado: mostra-o, sem buscar de novo.
+  useEffect(() => {
+    lembrete.mostrar.current = (r) => {
+      if (!esperando.current) void pedir(async () => r, () => {});
+    };
+    return () => {
+      lembrete.mostrar.current = null;
+    };
+  });
+
+  const fim = tela.t === 'andamento' && tela.iniciadoEm !== null ? fimPrevisto(tela.iniciadoEm, tela.bloco.duracao) : null;
+  const antesDoFim = fim !== null && agora < fim;
   useRelogio(() => {
     setAgora(new Date());
     const mostraEstado = tela.t !== 'abrindo' && tela.t !== 'falha';
@@ -161,7 +187,7 @@ export function Inicio({ aoEditar, aoCiclo }: { aoEditar(): void; aoCiclo(): voi
     const enviado = lerEnviado();
     const faltaConferir = !!enviado && !emAndamento(enviado.pedido, tela);
     if (faltaConferir || diaDaTela.current !== hojeLocal()) void buscarSozinho();
-  });
+  }, antesDoFim ? fim : undefined);
 
   useLayoutEffect(() => {
     if (focos) alvoDoFoco.current()?.focus();
@@ -171,15 +197,34 @@ export function Inicio({ aoEditar, aoCiclo }: { aoEditar(): void; aoCiclo(): voi
     setFocos((n) => n + 1);
   };
 
+  // "Avisar no fim do bloco" some sozinho quando o fim chega: se o foco estava nele, vai ao título.
+  const perdeuFoco = useRef(false);
+  const refAvisar = useCallback(
+    (botao: HTMLButtonElement) => () => {
+      // Ainda na página: o React solta a referência antes de remover o elemento.
+      if (document.activeElement === botao) perdeuFoco.current = true;
+    },
+    [],
+  );
+  useLayoutEffect(() => {
+    if (perdeuFoco.current && document.activeElement === document.body) titulo.current?.focus();
+    perdeuFoco.current = false;
+  });
+
   const noTitulo = (): HTMLElement | null => titulo.current;
 
-  const agir = async (e: MouseEvent, enviar: () => Promise<Proximo>, falha: string, comecando = false, depois = noTitulo) => {
+  const agir = async (
+    e: MouseEvent,
+    enviar: () => Promise<Proximo>,
+    falha: string,
+    { depois = noTitulo, ...opcoes }: { comecando?: boolean; mexido?: DoBloco; depois?: () => HTMLElement | null },
+  ) => {
     // Segundo clique de um clique duplo: cairia no botão que acabou de entrar no lugar do primeiro.
     if (e.detail > 1) return;
     const botao = e.currentTarget as HTMLElement;
     setAviso('');
     setEnviando(true);
-    const deuCerto = await pedir(enviar, () => setAviso(falha), comecando);
+    const deuCerto = await pedir(enviar, () => setAviso(falha), opcoes);
     setEnviando(false);
     // Se deu certo, o botão saiu da tela: o foco vai ao título, e não ao botão que entrou no lugar.
     // Se falhou, volta ao botão: desabilitá-lo tira o foco dele em alguns navegadores.
@@ -217,9 +262,16 @@ export function Inicio({ aoEditar, aoCiclo }: { aoEditar(): void; aoCiclo(): voi
         return p;
       },
       FALHA_CORRIGIR,
-      false,
-      () => document.getElementById(ID_FEITAS) ?? titulo.current,
+      { mexido: { id, iniciadoEm }, depois: () => document.getElementById(ID_FEITAS) ?? titulo.current },
     );
+  };
+
+  const avisarNoFim = async (e: MouseEvent, p: DoBloco) => {
+    if (e.detail > 1) return;
+    const botao = e.currentTarget as HTMLElement;
+    await lembrete.pedirPermissao(p);
+    // O botão saiu da tela com o foco nele: vai ao título. Se o usuário já está em outro lugar, fica lá.
+    focar(() => (botao.isConnected || document.activeElement !== document.body ? null : titulo.current));
   };
 
   /** Envia o registro; devolve os motivos se o servidor recusar algum campo. */
@@ -240,6 +292,7 @@ export function Inicio({ aoEditar, aoCiclo }: { aoEditar(): void; aoCiclo(): voi
         return { ...r, plano };
       },
       () => setAviso(FALHA_REGISTRAR),
+      { mexido: p },
     );
     setEnviando(false);
     if (r && 'erros' in r) return r.erros;
@@ -310,7 +363,7 @@ export function Inicio({ aoEditar, aoCiclo }: { aoEditar(): void; aoCiclo(): voi
                 type="button"
                 className="btn pri"
                 disabled={enviando}
-                onClick={(e) => void agir(e, () => api.comecar(bloco), FALHA_COMECAR, true)}
+                onClick={(e) => void agir(e, () => api.comecar(bloco), FALHA_COMECAR, { comecando: true })}
               >
                 Começar
               </button>
@@ -320,10 +373,17 @@ export function Inicio({ aoEditar, aoCiclo }: { aoEditar(): void; aoCiclo(): voi
       }
       case 'andamento': {
         const { bloco, iniciadoEm, topicos, semAssunto } = tela;
+        const este: DoBloco = { id: bloco.id, iniciadoEm };
         const r = rascunho && emAndamento(rascunho, tela) ? rascunho : rascunhoVazio(bloco.id, iniciadoEm);
+        const lembra = lembrete.lembra(este);
+        const oferta = antesDoFim && !lembra && !semAssunto ? lembrete.oferta(este) : null;
         return (
           <Painel bloco={bloco}>
             {iniciadoEm !== null && <p className="num">{textoHorario(iniciadoEm, bloco.duracao, agora)}</p>}
+            {/* Fora do formulário e sempre no painel: o lembrete é anunciado uma vez, quando o fim chega. */}
+            {iniciadoEm !== null && !semAssunto && (
+              <div role="status">{lembra && <p>O fim previsto chegou. Registre o bloco quando terminar.</p>}</div>
+            )}
             {r.aberto && !semAssunto ? (
               <Registro
                 key={`${bloco.id} ${iniciadoEm}`}
@@ -338,11 +398,26 @@ export function Inicio({ aoEditar, aoCiclo }: { aoEditar(): void; aoCiclo(): voi
               />
             ) : (
               <>
-                <p className={semAssunto ? undefined : 'small muted'}>
-                  {semAssunto
-                    ? 'O assunto deste bloco saiu do edital, e o registro precisa de um. Desfaça o início para seguir com o próximo bloco.'
-                    : 'Quando terminar, registre o resultado. Leva uns 10 segundos.'}
-                </p>
+                {!lembra && (
+                  <p className={semAssunto ? undefined : 'small muted'}>
+                    {semAssunto
+                      ? 'O assunto deste bloco saiu do edital, e o registro precisa de um. Desfaça o início para seguir com o próximo bloco.'
+                      : 'Quando terminar, registre o resultado. Leva uns 10 segundos.'}
+                  </p>
+                )}
+                {oferta && (
+                  <p className="small">
+                    {oferta === 'pedir' ? (
+                      <button type="button" ref={refAvisar} className="link" onClick={(e) => void avisarNoFim(e, este)}>
+                        Avisar no fim do bloco
+                      </button>
+                    ) : oferta === 'aceita' ? (
+                      `O aviso vai aparecer às ${agoraLocal(fim!).slice(11, 16)}.`
+                    ) : (
+                      'O navegador bloqueou as notificações. O lembrete aparece nesta tela e no título da aba.'
+                    )}
+                  </p>
+                )}
                 <div className="acoes">
                   {!semAssunto && (
                     <button
@@ -361,8 +436,8 @@ export function Inicio({ aoEditar, aoCiclo }: { aoEditar(): void; aoCiclo(): voi
                     className="btn"
                     disabled={enviando}
                     onClick={(e) => {
-                      if (e.detail <= 1) marcarDesfeito({ id: bloco.id, iniciadoEm });
-                      void agir(e, () => api.desfazer({ id: bloco.id, iniciadoEm }), FALHA_DESFAZER);
+                      if (e.detail <= 1) marcarDesfeito(este);
+                      void agir(e, () => api.desfazer(este), FALHA_DESFAZER, { mexido: este });
                     }}
                   >
                     Desfazer início
