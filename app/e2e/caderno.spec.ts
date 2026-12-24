@@ -41,7 +41,7 @@ test('E06-REQ-10 a 12: cada assunto na sua aba, com degrau e data', async ({ pag
   await aba(page, 'Próximas (1)').click();
   await expect(itens(page)).toHaveText([`CrasePortuguêsRevisão de 1 diaEm ${br(dia(1))}`]);
   await aba(page, 'Encerradas (1)').click();
-  await expect(itens(page)).toHaveText([`PoderesDireitoSaiu em ${br(dia(-2))}`]);
+  await expect(itens(page)).toHaveText([`PoderesDireitoRevisão de 30 diasSaiu em ${br(dia(-2))}`]);
   for (const width of [1280, 375]) {
     await page.setViewportSize({ width, height: 800 });
     await expect(page.locator('header.barra')).toBeVisible();

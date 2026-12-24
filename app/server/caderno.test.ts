@@ -155,6 +155,24 @@ test('E06-REQ-07: corrigir o registro desfaz a entrada, sem passar por Encerrada
     assert.deepEqual(nomes(db), { aFazer: [], proximas: [], encerradas: [] });
   }));
 
+test('E06-REQ-04/07: corrigir a última sessão de antes do caderno não torna histórico o que vem depois', () =>
+  com((db) => {
+    const em = new Date(2026, 11, 23, 14, 0, 0);
+    const p = proximoEmDia(db, em).estado;
+    assert.ok(p.t === 'bloco');
+    const a = comecar(db, p.bloco, em)!.estado;
+    assert.ok(a.t === 'andamento');
+    const outro = ['a1', 'a2', 'b1', 'b2'].find((x) => x !== a.bloco.assunto)!;
+    reg(db, outro, '2026-12-20', 10, 5);
+    const pedido = { id: a.bloco.id, iniciadoEm: a.iniciadoEm, feitas: '10', certas: '10', chute: '0', consulta: '0', tempo: '40', comeco: 'leitura', topico: null };
+    registrar(db, pedido, em); // Leitura e questões: dois ids.
+    db.exec('UPDATE caderno SET registro_ate = (SELECT MAX(id) FROM registro_bloco)');
+    corrigir(db, { id: a.bloco.id, iniciadoEm: a.iniciadoEm, plano: null }, em);
+    registrar(db, { ...pedido, comeco: 'direto' }, em); // Um id só: o seguinte é reaproveitado.
+    reg(db, outro, HOJE, 10, 10);
+    assert.deepEqual(nomes(db).aFazer, [`${outro} 1 2026-12-21`]);
+  }));
+
 test('E06-REQ-08: assunto retirado do edital some e volta com a mesma data', () =>
   com((db) => {
     reg(db, 'a1', '2026-12-20', 10, 5);

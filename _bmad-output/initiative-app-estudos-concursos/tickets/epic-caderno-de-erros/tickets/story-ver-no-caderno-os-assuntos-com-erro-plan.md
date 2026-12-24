@@ -3,14 +3,14 @@ title: 'Ver no caderno os assuntos com erro'
 type: feature
 ticket: 1
 created: '2026-12-24'
-status: in-review
+status: built
 baseline_revision: '87a88e5974eedf59e914f776c7d6b5a867aacb91'
 route: full
 route_source: auto
 risk: medium
 review: quick
 review_source: pinned
-lenses_ran: []
+lenses_ran: [quick]
 review_loop_iteration: 0
 context:
   - _bmad-output/initiative-app-estudos-concursos/tickets/epic-caderno-de-erros/tickets/story-ver-no-caderno-os-assuntos-com-erro.md
@@ -47,11 +47,14 @@ A matriz de casos é a seção Verification da história.
 
 - O caderno é calculado dos registros; `caderno.registro_ate` marca o fim do histórico. `caderno_erro` fica sem uso.
 - `useConsulta` reúne a busca que "Minhas entregas" já tinha.
-- Verificação: 238 testes do servidor e 147 no navegador passam; telas vistas em 1280 e 375 px. Depois disso, só uma borda da lista mudou, com os testes das duas telas que a usam rodados de novo.
+- Verificação: 239 testes do servidor e 147 no navegador passam; telas vistas em 1280 e 375 px. Depois disso, só uma borda da lista mudou, com os testes das duas telas que a usam rodados de novo.
 
 ## Review Triage Log
 
-- Revisão independente (lente quick) ainda não rodou: pede autorização do usuário para o subagente.
+| Achado (quick, 2026-12-24) | Veredito | Rota | Evidência |
+| --- | --- | --- | --- |
+| Id reaproveitado depois de corrigir a última sessão do histórico torna histórico um registro novo | medium | patch | Reproduzido por teste. Corrigir agora recua `caderno.registro_ate`. |
+| Encerradas não mostra o degrau (E06-REQ-11) | low | patch | Confirmado: mostra "Revisão de 30 dias", a última feita. |
 
 ## Verification
 

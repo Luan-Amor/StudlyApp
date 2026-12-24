@@ -78,7 +78,7 @@ function Conteudo({ d }: { d: Dados }) {
                       <br />
                       <span className="small muted">{i.materia}</span>
                     </span>
-                    <span className="num">{i.degrau !== null && `Revisão de ${plural(i.degrau, 'dia', 'dias')}`}</span>
+                    <span className="num">Revisão de {plural(i.degrau ?? 30, 'dia', 'dias')}</span>
                     <span className="num">{i.degrau !== null && i.data < d.hoje ? <strong>{data}</strong> : data}</span>
                   </li>
                 );

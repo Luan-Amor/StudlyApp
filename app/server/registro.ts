@@ -241,6 +241,8 @@ export function corrigir(db: DatabaseSync, pedido: unknown, agora: Date): Proxim
     }
 
     db.prepare('DELETE FROM registro_bloco WHERE bloco_id = ? AND iniciado_em = ?').run(id, iniciadoEm);
+    // Os ids apagados voltam em registros novos, que não são do histórico do caderno.
+    db.prepare('UPDATE caderno SET registro_ate = MIN(registro_ate, ?)').run(s.de - 1);
     db.prepare("UPDATE bloco_planejado SET estado = 'em_andamento', iniciado_em = ? WHERE id = ?").run(iniciadoEm, id);
     // O bloco feito mantém o plano; o parcial voltou ao ciclo com outro.
     if (parcial) {

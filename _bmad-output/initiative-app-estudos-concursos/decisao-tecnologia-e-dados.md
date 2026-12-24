@@ -206,7 +206,7 @@ O caderno não é gravado: `app/shared/caderno.ts` o calcula de `registro_bloco`
 - **Já no caderno, bloco normal:** com `novas` ≥ 10 e menos de 70%, volta ao degrau 1; senão, nada muda.
 - **Já no caderno, `atividade = 'revisao'`:** com `novas` ≥ 10, avança 1 → 7 → 30 → sai com 70% ou mais e volta a 1 abaixo disso; com menos de 10, nada muda.
 
-`caderno` tem uma linha (`id = 1`), criada na abertura que traz o esquema 7. `registro_ate` guarda o maior `registro_bloco.id` daquele momento (0 = nenhum). Dos registros até ele, só o último com questões novas de cada assunto conta.
+`caderno` tem uma linha (`id = 1`), criada na abertura que traz o esquema 7. `registro_ate` guarda o maior `registro_bloco.id` daquele momento (0 = nenhum). Dos registros até ele, só o último com questões novas de cada assunto conta. Corrigir uma sessão do histórico recua esse limite, porque o banco reaproveita os ids apagados.
 
 `caderno_erro` (`assunto_id`, `degrau`, `proxima_revisao`, `entrou_em`, `saiu_em`) existe desde o esquema 1, nunca foi usada e continua vazia: a migração não apaga nada.
 
