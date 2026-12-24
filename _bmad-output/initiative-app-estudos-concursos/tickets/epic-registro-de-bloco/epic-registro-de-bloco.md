@@ -90,8 +90,8 @@ Excluir do edital:
 
 Lembrete:
 
-- **E04-REQ-31 — Lembrete:** QUANDO chegar o fim previsto do bloco, o app deve mostrar o lembrete no título da aba e na tela inicial.
-- **E04-REQ-32 — Notificação:** ONDE as notificações estiverem permitidas, o app deve enviar uma por início de bloco, no fim previsto.
+- **E04-REQ-31 — Lembrete:** QUANDO chegar o fim previsto de um bloco em andamento que pode ser registrado, o app deve mostrar o lembrete no título da aba e na tela inicial.
+- **E04-REQ-32 — Notificação:** ONDE as notificações estiverem permitidas, o app deve enviar no máximo uma por início de bloco, no fim previsto, se o bloco ainda estiver em andamento.
 - **E04-REQ-33 — Permissão:** O app deve pedir permissão de notificação só quando o usuário acionar "Avisar no fim do bloco".
 - **E04-REQ-34 — Sem permissão:** SE a notificação for negada ou não existir no navegador, ENTÃO o app deve manter o lembrete na tela.
 - **E04-REQ-35 — Fim do lembrete:** QUANDO o bloco sair de andamento, o app deve retirar o lembrete.
@@ -175,6 +175,12 @@ Lembrete:
 - Decision: 2026-12-23 (agente, D32) — corrigir um parcial pode deixar blocos da base a mais no fim da base; nenhum outro bloco muda.
 - Decision: 2026-12-23 (agente, D33) — a aba guarda o plano de antes junto do pedido enviado; os valores do formulário vêm do servidor, no resumo.
 - Decision: 2026-12-23 (agente, D34) — parcial seguido de edição que refaz o ciclo não se corrige; o botão some enquanto outro bloco estiver em andamento na tela.
+- Decision: 2026-12-23 (agente, D35) — registrar, desfazer ou corrigir em uma aba atualiza o lembrete das outras na hora, sem busca e sem mudar o resto do painel.
+- Decision: 2026-12-23 (agente, D36) — bloco sem assunto no banco não tem lembrete, como o bloco sem hora de início.
+- Decision: 2026-12-23 (agente, D37) — pedido de permissão fechado sem decidir mantém o botão, sem mensagem.
+- Decision: 2026-12-23 (agente, D38) — depois do fim, o lembrete substitui a nota do painel e aparece também com o formulário aberto.
+- Decision: 2026-12-23 (agente, D39) — bloco corrigido depois do fim mostra título e texto, sem notificação atrasada.
+- Decision: 2026-12-23 (agente, D40) — "Avisar no fim do bloco" e a resposta ao pedido só aparecem com o formulário fechado.
 - Decision: 2026-12-23 (agente) — a história 4 espera também a 3: as duas mudam a mesma tela, e corrigir um registro põe de novo em andamento um bloco que o lembrete acompanha.
 - Assumption: dia estudado = dia com pelo menos 1 bloco concluído (vem da iniciativa).
 - Parked: INV-11 — a barra "% do edital fechado" continua pendente do épico 5; este épico não a dá como cumprida.
