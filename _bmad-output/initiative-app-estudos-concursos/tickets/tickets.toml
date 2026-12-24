@@ -1,4 +1,4 @@
-# Épicos da iniciativa, em ordem de construção. Aprovado pelo usuário em 2026-12-21.
+# Épicos da iniciativa, em ordem de construção. Aprovado pelo usuário em 2026-12-21; ampliado em 2026-12-24.
 
 [[epic]]
 id = 1
@@ -36,7 +36,7 @@ after = [{ epic = 3, needs = "bloco iniciado com duração prevista" }]
 id = 5
 slug = "epic-painel-de-entregas"
 title = "Ver o progresso por entregas"
-description = "O painel mostra blocos concluídos, tópicos fechados e acerto limpo, e a barra \"% do edital fechado\" aparece em todas as telas; horas em segundo plano."
+description = "O painel mostra blocos concluídos, tópicos fechados e acerto limpo, e a barra \"% do edital fechado\" aparece em todas as telas; horas previstas × feitas em segundo plano."
 covers = ["CAP-7"]
 after = [{ epic = 4, needs = "registros de bloco com acerto limpo por tópico" }]
 
@@ -44,7 +44,7 @@ after = [{ epic = 4, needs = "registros de bloco com acerto limpo por tópico" }
 id = 6
 slug = "epic-caderno-de-erros"
 title = "Pagar a dívida: caderno de erros com revisão espaçada"
-description = "Erros e chutes entram no caderno; revisões vencidas abrem a sessão e sobem os degraus 1 → 7 → 30 dias pelo acerto nas questões novas, e um tópico fechado que volta ao caderno reabre e derruba a barra."
+description = "Erros e chutes entram no caderno; revisões vencidas abrem a sessão e sobem os degraus 1 → 7 → 30 dias pelo acerto nas questões novas, e um tópico fechado que volta ao caderno reabre e derruba a barra. A lista tem as abas A fazer, Próximas e Encerradas."
 covers = ["CAP-6"]
 after = [
   { epic = 4, needs = "erros e chutes registrados por assunto" },
@@ -56,9 +56,28 @@ after = [
 id = 7
 slug = "epic-cronometro"
 title = "Cronômetro de apoio"
-description = "Um cronômetro opcional conta o bloco com fim definido, pausa por inatividade, avisa ao parar e já preenche o tempo no registro (épico 4)."
+description = "Um cronômetro opcional conta o bloco com fim definido, pausa por inatividade, avisa ao parar e já preenche o tempo no registro (épico 4); o modo Pomodoro é opcional e registra as pausas."
 covers = ["CAP-4"]
 after = [
   { epic = 3, needs = "botão Começar" },
   { epic = 4, needs = "campo de tempo do registro" },
+]
+
+[[epic]]
+id = 8
+slug = "epic-importar-edital"
+title = "Importar o edital colando o texto"
+description = "O usuário cola o conteúdo do edital, o app monta a árvore e ele a revisa antes de salvar, sem rede e sem IA."
+covers = ["CAP-8"]
+after = [{ epic = 1, needs = "edital em árvore e a tela que o edita" }]
+
+[[epic]]
+id = 9
+slug = "epic-nivel-inicial"
+title = "Informar o nível inicial em cada matéria"
+description = "O usuário informa o nível em cada matéria, e o ciclo o usa na prioridade enquanto não há acertos registrados."
+covers = ["CAP-9"]
+after = [
+  { epic = 2, needs = "cálculo da prioridade do ciclo" },
+  { epic = 8, needs = "tela do edital já com a importação" },
 ]

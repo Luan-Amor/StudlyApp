@@ -34,10 +34,12 @@ O usuário, que hoje faz questões aleatórias e perde a constância, abre o app
 | CAP-1 | Onboarding: edital em árvore (matéria → assunto → tópico) com peso por matéria, data da prova e semana-tipo (trabalho, curso, sono); ao final entrega o 1º ciclo | epic-onboarding | — |
 | CAP-2 | Ciclo de estudos em 2 faixas: base (Português, Raciocínio Lógico) em doses diárias + específicas em rotação, ambas dimensionadas pelo tempo livre do dia; prioridade = peso × (1 − acerto limpo) | epic-ciclo-de-estudos | — |
 | CAP-3 | Tela "Próximo bloco": uma única coisa (matéria, assunto, atividade, duração, filtro do QConcursos) e o botão Começar | epic-proximo-bloco | — |
-| CAP-4 | Cronômetro de apoio, opcional: blocos com fim definido, pausa por inatividade, aviso ao parar | epic-cronometro | — |
+| CAP-4 | Cronômetro de apoio, opcional: blocos com fim definido, pausa por inatividade, aviso ao parar; Pomodoro opcional, com as pausas registradas | epic-cronometro | — |
 | CAP-5 | Registro de fim de bloco em ~10 s: assunto, tempo, questões feitas/certas/chutes; lembrete no fim do bloco previsto | epic-registro-de-bloco | OKR-1 |
-| CAP-6 | Caderno de erros com revisão espaçada (1 → 7 → 30 dias): refazer as erradas e depois 10–20 questões novas; revisões vencidas abrem a sessão | epic-caderno-de-erros | — |
-| CAP-7 | Painel de entregas: blocos concluídos, tópicos fechados, acerto limpo e barra "% do edital fechado"; horas em segundo plano | epic-painel-de-entregas | — |
+| CAP-6 | Caderno de erros com revisão espaçada (1 → 7 → 30 dias): refazer as erradas e depois 10–20 questões novas; revisões vencidas abrem a sessão; lista em três abas (A fazer, Próximas, Encerradas) | epic-caderno-de-erros | — |
+| CAP-7 | Painel de entregas: blocos concluídos, tópicos fechados, acerto limpo e barra "% do edital fechado"; horas previstas × feitas, por semana e por dia, em segundo plano | epic-painel-de-entregas | — |
+| CAP-8 | Importar o edital colando o texto: o app monta a árvore e o usuário a revisa antes de salvar; sem rede e sem IA | epic-importar-edital | — |
+| CAP-9 | Nível inicial em cada matéria, informado pelo usuário, que orienta a prioridade enquanto não há acertos registrados | epic-nivel-inicial | — |
 
 ## Invariants
 
@@ -66,8 +68,9 @@ O usuário, que hoje faz questões aleatórias e perde a constância, abre o app
 ## Boundaries
 
 - Non-goal: SHOULD v1.1 — relatório semanal, GPS da aprovação, cenários de recuperação de atraso, dia mínimo e constância tolerante, aulas do curso como blocos fixos.
-- Non-goal: COULD — redação semanal, linha do tempo e espelho de progresso, bloqueio de distrações, percepção vs. realidade, botão "travei", mapa curso × edital, importação automática do edital.
-- Non-goal: WON'T — app nativo de iPhone ou conta Apple, banco de questões próprio, raspagem do QConcursos, nota de corte histórica, PDFs dentro do app.
+- Non-goal: COULD — redação semanal, linha do tempo e espelho de progresso, bloqueio de distrações, percepção vs. realidade, botão "travei", mapa curso × edital, importação do edital por PDF ou IA.
+- Non-goal: WON'T — app nativo de iPhone ou conta Apple, banco de questões próprio, raspagem do QConcursos, nota de corte histórica, PDFs dentro do app, catálogo de editais prontos.
+- Non-goal: vários concursos ao mesmo tempo e uso no celular (2026-12-24).
 - Touch point: QConcursos — o app aponta filtros e recebe resultados digitados; owner: CAP-3, CAP-5.
 
 ## References
@@ -89,4 +92,7 @@ O usuário, que hoje faz questões aleatórias e perde a constância, abre o app
 - Decision: 2026-12-21 — "Próximo bloco" e "Registro" ficam em épicos separados, cada um verificável sozinho (usuário aprovou).
 - Decision: 2026-12-21 — cronômetro por último, por ser opcional; o registro funciona sem ele (usuário aprovou).
 - Decision: 2026-12-21 — tecnologia e modelo de dados decididos na 1ª história do epic-onboarding, com o usuário, sem arquitetura à parte (usuário aprovou).
+- Decision: 2026-12-24 — depois da comparação com o iEstudos (https://iestudos.com.br/), entram horas previstas × feitas (CAP-7), abas de revisão (CAP-6), Pomodoro (CAP-4), importar o edital por texto (CAP-8) e nível inicial (CAP-9); ordem: painel → caderno → cronômetro → importar → nível (usuário aprovou).
+- Decision: 2026-12-24 — os degraus 1 → 7 → 30 dias com 70% ficam; as datas fixas 1, 7, 30 e 60 dias do iEstudos não entram (usuário aprovou).
+- Decision: 2026-12-24 — ficam fora vários concursos e celular, por mexerem na base do app, e o catálogo de editais, que os termos do iEstudos proíbem copiar (usuário aprovou).
 - Parked: regra para excluir um tópico que já tem registros ou está no caderno de erros — rever nos épicos 4 e 6 (levantado pela Sally em 2026-12-23).

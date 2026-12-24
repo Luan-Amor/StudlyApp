@@ -17,7 +17,7 @@ risk: medium
 
 ## Description
 
-O painel mostra o progresso em entregas, não em horas: blocos concluídos, tópicos fechados, acerto limpo e a barra "% do edital fechado", a métrica-mãe, visível em todas as telas. Horas ficam em segundo plano. Pai: [iniciativa](../../initiative-app-estudos-concursos.md), CAP-7.
+O painel mostra o progresso em entregas, não em horas: blocos concluídos, tópicos fechados, acerto limpo e a barra "% do edital fechado", a métrica-mãe, visível em todas as telas. As horas previstas × feitas, por semana e por dia, ficam em segundo plano. Pai: [iniciativa](../../initiative-app-estudos-concursos.md), CAP-7.
 
 ## Outcome
 
@@ -36,7 +36,8 @@ Nenhum: este épico não move a meta da iniciativa.
 
 ## Done when
 
-- O painel mostra blocos concluídos, tópicos fechados e acerto limpo, com horas em segundo plano.
+- O painel mostra blocos concluídos, tópicos fechados e acerto limpo.
+- As horas previstas e feitas aparecem por semana e por dia, com menos destaque que as entregas.
 - Um tópico com ≥ 70% de acerto limpo nas questões novas aparece como fechado e entra na barra (INV-3, INV-4).
 - A barra "% do edital fechado" aparece em todas as telas (INV-11).
 
@@ -49,3 +50,7 @@ Nenhum: este épico não move a meta da iniciativa.
 
 - parent — _bmad-output/initiative-app-estudos-concursos/initiative-app-estudos-concursos.md, section Capabilities (CAP-7)
 - companion — _bmad-output/initiative-app-estudos-concursos/glossary.md
+
+## Notes
+
+- Decision: 2026-12-24 — entram as horas previstas × feitas, por semana e por dia, sempre em segundo plano (usuário aprovou).

@@ -17,7 +17,7 @@ risk: high
 
 ## Description
 
-Erros e chutes levam o assunto ao caderno de erros. A revisão = refazer as erradas (filtro de erros do QConcursos) e depois 10–20 questões novas do mesmo assunto, conforme o tempo do dia; só as novas decidem. Revisões vencidas abrem a sessão; as que não cabem vão para o dia seguinte com prioridade. Pai: [iniciativa](../../initiative-app-estudos-concursos.md), CAP-6.
+Erros e chutes levam o assunto ao caderno de erros. A revisão = refazer as erradas (filtro de erros do QConcursos) e depois 10–20 questões novas do mesmo assunto, conforme o tempo do dia; só as novas decidem. Revisões vencidas abrem a sessão; as que não cabem vão para o dia seguinte com prioridade. A lista do caderno tem três abas: A fazer, Próximas e Encerradas. Pai: [iniciativa](../../initiative-app-estudos-concursos.md), CAP-6.
 
 ## Outcome
 
@@ -42,11 +42,13 @@ Nenhum: este épico não move a meta da iniciativa.
 - Um assunto com erro ou chute entra no caderno (INV-1).
 - Revisões vencidas aparecem no início da sessão, antes de matéria nova (INV-8); as que não cabem passam para o dia seguinte com prioridade.
 - Com ≥ 70% nas novas o assunto avança 1 → 7 → 30 dias e sai do caderno; com < 70% volta a 1 dia (INV-3, INV-4, INV-6).
+- O caderno mostra as revisões em três abas: A fazer (atrasadas em destaque), Próximas e Encerradas.
 - Um tópico fechado que entra no caderno reabre e a barra do edital cai (INV-7).
 
 ## Boundaries
 
 - Non-goal: listar ou refazer as questões erradas dentro do app — isso acontece no QConcursos.
+- Non-goal: revisões em datas fixas, sem depender do acerto (1, 7, 30 e 60 dias).
 - Touch point: ordem da sessão do ciclo; owner: epic-ciclo-de-estudos.
 - Touch point: barra do edital; owner: epic-painel-de-entregas.
 
@@ -54,3 +56,7 @@ Nenhum: este épico não move a meta da iniciativa.
 
 - parent — _bmad-output/initiative-app-estudos-concursos/initiative-app-estudos-concursos.md, section Capabilities (CAP-6)
 - companion — _bmad-output/initiative-app-estudos-concursos/glossary.md
+
+## Notes
+
+- Decision: 2026-12-24 — entram as abas A fazer, Próximas e Encerradas; os degraus 1 → 7 → 30 dias com 70% ficam iguais (usuário aprovou).

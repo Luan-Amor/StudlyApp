@@ -17,7 +17,7 @@ risk: low
 
 ## Description
 
-Cronômetro opcional para o bloco: tem fim definido, pausa sozinho por inatividade e avisa ao parar. O tempo contado já vai preenchido no registro (épico 4). A verdade do progresso continua vindo das entregas, não do cronômetro. Pai: [iniciativa](../../initiative-app-estudos-concursos.md), CAP-4.
+Cronômetro opcional para o bloco: tem fim definido, pausa sozinho por inatividade e avisa ao parar. Quem preferir usa o modo Pomodoro, com as pausas registradas. O tempo contado já vai preenchido no registro (épico 4). A verdade do progresso continua vindo das entregas, não do cronômetro. Pai: [iniciativa](../../initiative-app-estudos-concursos.md), CAP-4.
 
 ## Outcome
 
@@ -36,6 +36,7 @@ Nenhum: este épico não move a meta da iniciativa.
 - O cronômetro inicia pelo Começar e termina sozinho no fim previsto do bloco.
 - Sem interação por um tempo, o cronômetro pausa e desconta o tempo parado.
 - Ao parar ou pausar, o app avisa.
+- No modo Pomodoro, opcional, o app alterna foco e pausa e registra as pausas separadas do tempo de estudo.
 - O tempo contado aparece preenchido no registro, e o registro continua funcionando sem cronômetro.
 
 ## Boundaries
@@ -50,4 +51,6 @@ Nenhum: este épico não move a meta da iniciativa.
 
 ## Notes
 
+- Open question: quais as durações de foco e de pausa do Pomodoro, e elas podem ser mudadas? Owner: usuário, ao refinar o épico.
+- Decision: 2026-12-24 — entra o Pomodoro opcional, com registro das pausas (usuário aprovou).
 - Open question: quantos minutos sem interação contam como inatividade? Owner: usuário, ao refinar o épico.
