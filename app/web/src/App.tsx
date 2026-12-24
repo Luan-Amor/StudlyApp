@@ -36,6 +36,7 @@ import { achar, contarTopicos, type Ctx } from './ctx.ts';
 import { Edital } from './Edital.tsx';
 import { Data } from './Data.tsx';
 import { Semana, formVazio, temHorario, type FormFaixa } from './Semana.tsx';
+import { Entregas } from './Entregas.tsx';
 import { Faltas, type ItemFalta } from './Faltas.tsx';
 import { Inicio } from './Inicio.tsx';
 import { useLembrete } from './lembrete.ts';
@@ -50,6 +51,7 @@ type Vista =
   | { t: 'onboarding'; passo: number }
   | { t: 'inicio' }
   | { t: 'ciclo' }
+  | { t: 'entregas' }
   | { t: 'edicao'; aba: number };
 
 const ABAS: Aba[] = ['edital', 'prova', 'semana'];
@@ -531,7 +533,7 @@ export function App() {
     } else if (vista.t === 'ciclo') {
       const pede = ciclo.t === 'pronto' && (ciclo.ciclo.faltamLimites || ciclo.ciclo.provaPassada);
       if (!pede || !pendente(ABAS.indexOf(abaDoCiclo))) sairCiclo();
-    }
+    } else if (vista.t === 'entregas') setVista({ t: 'inicio' });
   });
 
   const tentarDeNovo = () => {
@@ -566,7 +568,17 @@ export function App() {
       </main>
     );
   }
-  if (vista.t === 'inicio') return <Inicio lembrete={lembrete} aoEditar={entrarEdicao} aoCiclo={() => void abrirCiclo()} />;
+  if (vista.t === 'inicio') {
+    return (
+      <Inicio
+        lembrete={lembrete}
+        aoEditar={entrarEdicao}
+        aoCiclo={() => void abrirCiclo()}
+        aoEntregas={() => setVista({ t: 'entregas' })}
+      />
+    );
+  }
+  if (vista.t === 'entregas') return <Entregas aoVoltar={() => setVista({ t: 'inicio' })} />;
 
   const edicao = vista.t === 'edicao';
   const i = vista.t === 'edicao' ? vista.aba : vista.t === 'onboarding' ? vista.passo : ABAS.indexOf(abaDoCiclo);

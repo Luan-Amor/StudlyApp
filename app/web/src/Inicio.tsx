@@ -56,7 +56,17 @@ const ID_REGISTRAR = 'registrar-bloco';
 const emAndamento = (p: DoBloco, tela: Tela) => tela.t === 'andamento' && tela.bloco.id === p.id && tela.iniciadoEm === p.iniciadoEm;
 
 /** Tela inicial: só o próximo bloco, ou o que está em andamento. Busca o estado sempre que é aberta. */
-export function Inicio({ lembrete, aoEditar, aoCiclo }: { lembrete: Lembrete; aoEditar(): void; aoCiclo(): void }) {
+export function Inicio({
+  lembrete,
+  aoEditar,
+  aoCiclo,
+  aoEntregas,
+}: {
+  lembrete: Lembrete;
+  aoEditar(): void;
+  aoCiclo(): void;
+  aoEntregas(): void;
+}) {
   const [tela, setTela] = useState<Tela>({ t: 'abrindo' });
   const [aviso, setAviso] = useState('');
   const [enviando, setEnviando] = useState(false);
@@ -460,9 +470,12 @@ export function Inicio({ lembrete, aoEditar, aoCiclo }: { lembrete: Lembrete; ao
         <h1 ref={titulo} tabIndex={-1}>
           {tela.t === 'andamento' ? 'Bloco em andamento' : 'Próximo bloco'}
         </h1>
-        <div className="topo">
+        <div className="topo links">
           <button type="button" className="link" onClick={aoCiclo}>
             Meu ciclo
+          </button>
+          <button type="button" className="link" onClick={aoEntregas}>
+            Minhas entregas
           </button>
           <button type="button" className="link" onClick={aoEditar}>
             Editar cadastro

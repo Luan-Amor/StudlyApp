@@ -12,7 +12,7 @@ import {
   type Modo,
 } from '../../shared/cadastro.ts';
 import type { Ciclo } from '../../shared/ciclo.ts';
-import type { EditalFechado } from '../../shared/entregas.ts';
+import type { EditalFechado, Entregas } from '../../shared/entregas.ts';
 import type { PedidoComecar, PedidoCorrigir, PedidoDesfazer, Proximo } from '../../shared/proximo.ts';
 import type { ErrosRegistro, PedidoRegistro } from '../../shared/registro.ts';
 
@@ -304,6 +304,12 @@ export const api = {
     const r = await pedir('GET', EDITAL_FECHADO);
     if (!r.ok) throw new FalhaRede('recusado');
     return r.corpo as EditalFechado;
+  },
+  /** `semana`: um dia dela; nulo = a atual. */
+  entregas: async (semana: string | null): Promise<Entregas> => {
+    const r = await pedir('GET', `/api/entregas${semana ? `?semana=${semana}` : ''}`);
+    if (!r.ok) throw new FalhaRede('recusado');
+    return r.corpo as Entregas;
   },
   proximo: () => pedirProximo('GET', '/api/proximo'),
   comecar: ({ materia, assunto, duracao, leitura }: PedidoComecar) =>

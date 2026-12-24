@@ -7,7 +7,7 @@ import { openDb, resolveDbPath, schemaVersion, transacao } from './db/open.ts';
 import { concluir, lerCadastro, salvarEdital, salvarProva, salvarSemana, type Resultado } from './cadastro.ts';
 import { atualizarCiclo, lerCiclo } from './ciclo.ts';
 import { comecar, desfazer, proximoEmDia } from './proximo.ts';
-import { editalFechado } from './entregas.ts';
+import { editalFechado, lerEntregas } from './entregas.ts';
 import { corrigir, diasEstudados, registrar } from './registro.ts';
 
 export const DEFAULT_PORT = 5317;
@@ -187,6 +187,13 @@ export function createHandler(db: DatabaseSync, webDir: string) {
       if (url.pathname === '/api/edital-fechado') {
         if (req.method !== 'GET') metodo(res);
         else sendJson(res, 200, editalFechado(db));
+        return;
+      }
+      if (url.pathname === '/api/entregas') {
+        const entregas = lerEntregas(db, url.searchParams.get('semana'), hojeLocal());
+        if (req.method !== 'GET') metodo(res);
+        else if (entregas) sendJson(res, 200, entregas);
+        else sendJson(res, 400, { erros: ['semana inválida: use ?semana=AAAA-MM-DD'] });
         return;
       }
       if (url.pathname === '/api/dias-estudados') {

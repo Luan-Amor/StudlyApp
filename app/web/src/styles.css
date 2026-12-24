@@ -623,6 +623,42 @@ select[aria-invalid='true'] {
 .proximo dd {
   margin: 0 0 12px;
 }
+.links {
+  flex-wrap: wrap;
+}
+/* Minhas entregas */
+.entregas {
+  padding: 14px 18px;
+  margin-top: 16px;
+  max-width: 720px;
+  overflow-wrap: anywhere;
+}
+.entregas ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.entregas li {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.4fr;
+  gap: 2px 16px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.entregas ul.totais {
+  margin-bottom: 14px;
+}
+.entregas .totais li {
+  display: block;
+  border: 0;
+  padding: 2px 0;
+}
+.entregas p {
+  margin: 4px 0;
+}
+.entregas .acoes {
+  margin: 8px 0 12px;
+}
 /* Registro do fim do bloco */
 .registro {
   border-top: 1px solid var(--line);
@@ -698,6 +734,9 @@ dialog::backdrop {
   .blocos li {
     grid-template-columns: 1fr;
     gap: 2px;
+  }
+  .entregas li {
+    grid-template-columns: 1fr;
   }
   .wrap {
     padding: 16px;

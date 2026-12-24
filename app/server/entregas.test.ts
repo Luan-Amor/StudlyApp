@@ -1,4 +1,4 @@
-// História 5.1: tópicos fechados e "% do edital fechado".
+// Histórias 5.1 (tópicos fechados e "% do edital fechado") e 5.2 ("Minhas entregas").
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -6,10 +6,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Materia } from '../shared/cadastro.ts';
-import { porcentoFechado, topicosFechados } from '../shared/entregas.ts';
+import { porcentoFechado, segundaDe, textoAcerto, textoAtivoPassivo, textoFeito, textoSemana, topicosFechados } from '../shared/entregas.ts';
 import { concluir, lerCadastro, salvarEdital, salvarProva, salvarSemana } from './cadastro.ts';
 import { openDb } from './db/open.ts';
-import { editalFechado } from './entregas.ts';
+import { editalFechado, lerEntregas } from './entregas.ts';
 import { start } from './index.ts';
 
 const tmp = mkdtempSync(join(tmpdir(), 'studly-entregas-'));
@@ -31,7 +31,7 @@ const B = materia('B', 10, { b: ['b1', 'b2'] });
 interface Caso {
   db: DatabaseSync;
   /** Grava um registro no assunto ou no tópico com esse nome. O início avança uma hora a cada um. */
-  reg(onde: string, novas: number, certas: number, extra?: { chutes?: number; consultadas?: number; inicio?: string }): void;
+  reg(onde: string, novas: number, certas: number, extra?: { chutes?: number; consultadas?: number; inicio?: string; minutos?: number; atividade?: 'questoes' | 'leitura' }): void;
   editar(fn: (e: Materia[]) => Materia[]): void;
   /** Confere a porcentagem. */
   da(porcento: number, msg?: string): void;
@@ -46,13 +46,13 @@ function com(edital: unknown[], fn: (c: Caso) => void, fechar = true) {
     if (fechar) assert.ok(concluir(db, HOJE, new Date(2026, 11, 23, 9)).ok);
     fn({
       db,
-      reg(onde, novas, certas, { chutes = 0, consultadas = 0, inicio } = {}) {
+      reg(onde, novas, certas, { chutes = 0, consultadas = 0, inicio, minutos = 40, atividade = 'questoes' } = {}) {
         const t = db.prepare('SELECT id, assunto_id FROM topico WHERE nome = ?').get(onde) as { id: number; assunto_id: number } | undefined;
         const a = t?.assunto_id ?? (db.prepare('SELECT id FROM assunto WHERE nome = ?').get(onde) as { id: number }).id;
         db.prepare(
           `INSERT INTO registro_bloco (assunto_id, topico_id, atividade, tempo_tipo, iniciado_em, minutos, novas, novas_certas, novas_chutes, novas_consultadas)
-           VALUES (?, ?, 'questoes', 'ativo', ?, 40, ?, ?, ?, ?)`,
-        ).run(a, t?.id ?? null, inicio ?? `2026-12-23T${String(++hora).padStart(2, '0')}:00:00`, novas, certas, chutes, consultadas);
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ).run(a, t?.id ?? null, atividade, atividade === 'leitura' ? 'passivo' : 'ativo', inicio ?? `2026-12-23T${String(++hora).padStart(2, '0')}:00:00`, minutos, novas, certas, chutes, consultadas);
       },
       editar: (f) => assert.ok(salvarEdital(db, { modo: 'aba', edital: f(lerCadastro(db).edital) }, HOJE).ok),
       da: (p, msg) => assert.deepEqual(editalFechado(db), { porcento: p }, msg),
@@ -183,6 +183,146 @@ test('E05-REQ-07: GET /api/edital-fechado; outro método é recusado', async () 
   try {
     const url = `http://127.0.0.1:${app.port}/api/edital-fechado`;
     assert.deepEqual(await (await fetch(url)).json(), { porcento: 0 });
+    assert.equal((await fetch(url, { method: 'POST' })).status, 405);
+  } finally {
+    await app.close();
+  }
+});
+
+// História 5.2. HOJE é quarta-feira; a semana vai de 21 a 27 de dezembro. ----------------
+
+const ler = (db: DatabaseSync, semana: string | null = null, hoje = HOJE) => lerEntregas(db, semana, hoje)!;
+const limitar = (db: DatabaseSync, limites: number[]) =>
+  assert.ok(salvarSemana(db, { modo: 'aba', semana: SONO, limites }, HOJE).ok);
+/** Por dia_semana: 2 h de segunda a sexta. */
+const uteis = (min: number) => [0, min, min, min, min, min, 0];
+const concluidoEm = (db: DatabaseSync, dia: string) => db.prepare('UPDATE cadastro SET concluido_em = ?').run(`${dia}T09:00:00`);
+
+test('E05-REQ-12/14/19: blocos, acerto e horas contam o que saiu do edital, em linha própria', () =>
+  com([A, materia('C', 5, { c: ['c1'] }), B], ({ db, reg, editar }) => {
+    reg('a1', 10, 7);
+    reg('a2', 9, 3);
+    reg('c1', 14, 9, { chutes: 1, consultadas: 1 });
+    editar((e) => e.filter((m) => m.nome !== 'C'));
+    const e = ler(db);
+    assert.equal(e.blocos, 2);
+    assert.deepEqual(
+      e.materias.map((m) => [m.nome, m.fechados, m.total, textoAcerto(m)]),
+      [
+        ['A', 1, 3, '52% em 19 questões'],
+        ['B', 0, 2, null],
+      ],
+    );
+    assert.equal(textoAcerto(e.retirados), '50% em 14 questões');
+    assert.equal(textoAcerto(e.total, 'questão nova', 'questões novas'), '51% em 33 questões novas');
+    assert.equal(e.semana.ativo, 120);
+  }));
+
+test('E05-REQ-13: os tópicos fechados são os da barra', () =>
+  com([A, B], ({ db, reg, da }) => {
+    reg('a1', 10, 7);
+    reg('b1', 10, 7);
+    const { materias } = ler(db);
+    assert.deepEqual(
+      materias.map((m) => [m.fechados, m.total]),
+      [
+        [1, 3],
+        [1, 2],
+      ],
+    );
+    assert.equal(porcentoFechado(lerCadastro(db).edital, materias), 37);
+    da(37);
+  }));
+
+test('E05-REQ-17: previsto do cadastro atual, sem os dias anteriores à conclusão', () =>
+  com([A], ({ db, reg }) => {
+    limitar(db, uteis(120));
+    concluidoEm(db, '2026-12-01');
+    assert.equal(ler(db).semana.previsto, 600);
+    concluidoEm(db, '2026-12-23');
+    const { semana } = ler(db);
+    assert.deepEqual(
+      semana.dias.map((d) => [d.dia, d.previsto]),
+      [
+        ['2026-12-21', null],
+        ['2026-12-22', null],
+        ['2026-12-23', 120],
+        ['2026-12-24', 120],
+        ['2026-12-25', 120],
+        ['2026-12-26', 0],
+        ['2026-12-27', 0],
+      ],
+    );
+    assert.equal(semana.previsto, 360);
+    // Mudar o limite muda também a semana passada.
+    concluidoEm(db, '2026-12-01');
+    reg('a1', 10, 7, { inicio: '2026-12-15T10:00:00' });
+    limitar(db, uteis(180));
+    const passada = ler(db, '2026-12-16').semana;
+    assert.deepEqual([passada.dias[0].dia, passada.previsto, passada.dias[1].previsto], ['2026-12-14', 900, 180]);
+    // Semana inteira antes da conclusão.
+    concluidoEm(db, '2026-12-23');
+    assert.equal(ler(db, '2026-12-16').semana.previsto, null);
+  }));
+
+test('E05-REQ-17: o previsto é limitado pelo tempo livre do dia', () =>
+  com([A], ({ db }) => {
+    concluidoEm(db, '2026-12-01');
+    limitar(db, Array(7).fill(1440));
+    // 24 h menos 8 h de sono.
+    assert.deepEqual(ler(db).semana.dias.map((d) => d.previsto), Array(7).fill(960));
+  }));
+
+test('E05-REQ-18/19 / INV-10: ativo e passivo separados, no dia em que o bloco começou, com os parciais', () =>
+  com([A], ({ db, reg }) => {
+    const inicio = '2026-12-22T14:00:00';
+    reg('a1', 0, 0, { inicio, minutos: 20, atividade: 'leitura' });
+    reg('a1', 5, 3, { inicio, minutos: 40 });
+    reg('a1', 10, 7, { inicio: '2026-12-20T23:40:00', minutos: 40 });
+    reg('a1', 10, 7, { inicio: '2026-12-27T23:40:00', minutos: 30 });
+    const atual = ler(db).semana;
+    assert.deepEqual([atual.ativo, atual.passivo], [70, 20]);
+    assert.deepEqual([atual.dias[1].ativo, atual.dias[1].passivo, atual.dias[6].ativo], [40, 20, 30]);
+    const antes = ler(db, '2026-12-20').semana;
+    assert.deepEqual([antes.ativo, antes.dias[6].dia, antes.dias[6].ativo], [40, '2026-12-20', 40]);
+  }));
+
+test('E05-REQ-20: da semana do primeiro registro à atual', () =>
+  com([A], ({ db, reg }) => {
+    const pontas = (semana: string | null) => {
+      const { dias, temAnterior, temProxima } = ler(db, semana).semana;
+      return [dias[0].dia, temAnterior, temProxima];
+    };
+    assert.deepEqual(pontas(null), ['2026-12-21', false, false]);
+    reg('a1', 10, 7, { inicio: '2026-12-13T10:00:00' }); // domingo, duas semanas antes
+    assert.deepEqual(pontas(null), ['2026-12-21', true, false]);
+    assert.deepEqual(pontas('2026-12-14'), ['2026-12-14', true, true]);
+    assert.deepEqual(pontas('2026-12-07'), ['2026-12-07', false, true]);
+    assert.deepEqual(pontas('2020-01-01'), ['2026-12-07', false, true]);
+    assert.deepEqual(pontas('2030-01-01'), ['2026-12-21', true, false]);
+    assert.equal(lerEntregas(db, '2026-02-30', HOJE), null);
+  }));
+
+test('E05-REQ-14/15/17: textos', () => {
+  assert.deepEqual(['2026-12-27', '2026-12-28', '2027-01-01'].map(segundaDe), ['2026-12-21', '2026-12-28', '2026-12-28']);
+  assert.equal(textoSemana('2026-12-21'), 'Semana de 21 a 27 de dezembro');
+  assert.equal(textoSemana('2026-12-28'), 'Semana de 28 de dezembro a 3 de janeiro');
+  assert.equal(textoAcerto({ limpas: 0, novas: 0 }), null);
+  assert.equal(textoAcerto({ limpas: 0, novas: 1 }), '0% em 1 questão');
+  assert.equal(textoFeito({ previsto: 120, ativo: 60, passivo: 20 }), '1 h 20 min de 2 h');
+  assert.equal(textoFeito({ previsto: null, ativo: 40, passivo: 0 }), '40 min');
+  assert.equal(textoAtivoPassivo({ previsto: 0, ativo: 0, passivo: 0 }), null);
+  assert.equal(textoAtivoPassivo({ previsto: 0, ativo: 60, passivo: 20 }), 'Ativo 1 h · Passivo 20 min');
+});
+
+test('GET /api/entregas: método e semana inválidos são recusados; ler não muda o banco', async () => {
+  const app = await start({ port: 0, dbPath: join(tmp, 'rota2.db'), webDir: tmp });
+  try {
+    const url = `http://127.0.0.1:${app.port}/api/entregas`;
+    const antes = app.db.prepare('SELECT total_changes() AS n').get();
+    assert.equal((await fetch(url)).status, 200);
+    assert.deepEqual(app.db.prepare('SELECT total_changes() AS n').get(), antes);
+    assert.equal((await fetch(`${url}?semana=ontem`)).status, 400);
     assert.equal((await fetch(url, { method: 'POST' })).status, 405);
   } finally {
     await app.close();
