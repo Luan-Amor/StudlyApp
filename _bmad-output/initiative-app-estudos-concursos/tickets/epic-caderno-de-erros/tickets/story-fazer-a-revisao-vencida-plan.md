@@ -95,7 +95,7 @@ Status: built
 
 - Resumo: a revisão vencida abre a sessão, é registrada com as refeitas e move os degraus do caderno. A revisão independente (thorough) corrigiu a recusa no servidor e o resumo de um pedido repetido, e acrescentou testes.
 - Arquivos da revisão: `app/server/registro.ts` (recusa sem as refeitas), `app/server/caderno.ts` (situação até um registro), `app/shared/registro.ts` (singular e plural), `app/server/ciclo.ts` (só comentário), `app/server/caderno.test.ts` (8 testes novos), `app/e2e/caderno.spec.ts` (corrige a revisão curta). O código da história está no commit 937d78d.
-- Achados: 27. Corrigidas 10 causas: 0 high, 4 medium e 6 low. Nenhum adiado. Recusados: 11, com o motivo de cada um em "Review Triage Log".
+- Achados: 27. Corrigidas 10 causas: 0 high, 4 medium e 6 low. Nenhum adiado. Recusados: 12, com o motivo de cada um em "Review Triage Log".
 - Nova revisão recomendada: não. Foram corrigidas 4 causas medium, mas não resta risco sem verificar que se possa nomear: uma era a recusa no servidor, agora testada, e três eram só falta de teste, com o código já certo.
 - Verificação: `npm test`, 264 de 264; `npm run typecheck`, sem erros; `vite build` e `playwright test --workers=6 --fully-parallel`, 175 de 175 em 4,1 min.
 - Risco restante, já previsto: até a história 3, as revisões vencidas não têm limite no dia, e um assunto com menos de 10 questões novas disponíveis continua na frente do ciclo.
