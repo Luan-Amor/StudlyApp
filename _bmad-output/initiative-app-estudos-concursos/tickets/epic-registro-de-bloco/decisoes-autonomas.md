@@ -571,3 +571,45 @@ Termos usados abaixo:
 - Descartadas: mostrar sempre — mais uma parada do Tab e uma ação alheia ao registro, contra a D7.
 - Fontes: D7, D13, D23; E04-REQ-08 e 33; app/web/src/Inicio.tsx:327-374; app/e2e/registro.spec.ts:72-78 (botões com o formulário fechado e aberto)
 - Para trocar: mover o botão para fora da parte que some com o formulário.
+
+## D41 — Tempo do dia de sessão concluída cujo bloco foi apagado
+- Data: 2026-12-23 · Marcação: segura · Ticket: epic-registro-de-bloco (correção de R1)
+- Pergunta: Excluir a matéria apaga o bloco concluído (D18), e a duração planejada, usada pela D21, deixa de existir. Quanto descontar do dia por essa sessão, em que dia e em que faixa?
+- Decisão: Os minutos gravados da sessão (leitura ou resumo mais questões), no dia em que ela começou e na faixa da matéria, como no parcial (D8). O banco não muda. É a **única exceção à D21**: com o bloco ainda no banco, inclusive de assunto retirado, o concluído continua a descontar a duração planejada.
+  - O que resta de hoje é, no máximo, o limite menos os minutos descontados do dia. Sobra menor que 15 min não vira bloco.
+  - Exemplo: limite de 60 min, bloco planejado de 30, matéria excluída. Tempo gravado de 30 → restam 30 hoje. De 20 → restam 40. De 50 ou de 90 → nada mais hoje; o próximo bloco vai para o dia seguinte.
+  - Efeito aceito: se o tempo real difere do planejado, excluir a matéria muda o resto de hoje pela diferença. Quem estudou menos recebe a diferença; quem estudou mais recebe menos.
+  - Bloco adiantado: o tempo sai do dia em que foi feito, e não mais do dia planejado, que fica livre. Hoje pode perder blocos pendentes por isso.
+  - Sessão começada ontem não gasta o tempo de hoje, mesmo que o bloco fosse de hoje.
+  - Bloco em andamento apagado com a matéria, sem registro: nada a descontar, como hoje.
+  - Matéria devolvida ao edital com o id antigo (D25): os blocos não voltam, então a sessão continua a contar pelos minutos gravados.
+- Motivo: "O ciclo nunca passa do limite" é decisão do usuário, e retirar os blocos também. Os minutos gravados são o único dado que resta e cumprem as duas. O motivo da D21 para não usar o tempo real era não replanejar o dia a cada registro; aqui a edição do edital já refaz os pendentes.
+- Descartadas: guardar a duração planejada no registro — muda o esquema por um caso raro e não serve aos registros já gravados; manter o bloco feito — contraria a decisão do usuário; deixar como está, como fez a triagem da história 4.1 — passa do limite.
+- Fontes: epic-ciclo-de-estudos.md:113; D8, D18, D21, D25; app/server/ciclo.ts:95-118 (`usadosDe`); app/shared/ciclo.ts:239-245 (`sobra`, que limita o dia ao que está livre); story-excluir-do-edital-sem-perder-registros-plan.md:125. Exemplos, adiantado e sessão de ontem conferidos numa cópia com `HAVING MAX(r.novas) < ? OR r.bloco_id IS NULL`.
+- Para trocar: gravar a duração planejada em `registro_bloco` (esquema novo) e usá-la em `usadosDe` quando `bloco_id` for nulo.
+
+## D42 — Teste que compara com um cadastro sem a matéria
+- Data: 2026-12-23 · Marcação: segura · Ticket: epic-registro-de-bloco (correção de R1)
+- Pergunta: O teste "matéria retirada não entra em pesos, faltas nem ciclo" exige hoje um ciclo igual ao de quem nunca teve a matéria, mas o cenário tem 30 min estudados hoje. A expectativa pode mudar?
+- Decisão: Sim, só a de hoje, com o cenário mantido e valores exatos. O ciclo de hoje deve ser igual ao do cadastro sem a matéria, salvo o primeiro bloco, que passa a 30 min, 10 questões e 10 min de leitura (60 menos os 30 já estudados). Todos os outros blocos, com seus dias, e as comparações de edital, faltas e ciclo seguinte (`AMANHA`) ficam como estão.
+  - Forma: `const [p, ...resto] = visto(so, HOJE)` e comparar `visto(db, HOJE)` com `[{ ...p, duracao: 30, questoes: 10, leitura: 10 }, ...resto]`, com um comentário que cite a D41.
+  - Não trocar a comparação por outra mais fraca, como "menor que" ou só o tamanho da lista.
+  - O limite do dia (R1) ganha teste próprio: concluir, excluir a matéria e conferir que os minutos gravados mais os pendentes de hoje não passam do limite. Incluir tempo real diferente do planejado e bloco adiantado.
+  - A igualdade dos dias seguintes vale para este cenário, não como regra geral: se o que sobra hoje não comporta os mesmos blocos, a sequência continua a mesma e as datas andam.
+- Motivo: A expectativa antiga exigia o próprio defeito: 30 min estudados mais 60 planejados, com limite de 60. A regra que o teste protege, matéria retirada fora de pesos, faltas e sequência, continua verificada por igualdade; o tempo já gasto é do dia, não da matéria.
+- Descartadas: passar a sessão para ontem — o teste voltaria a passar sem mostrar o desconto, e o cenário com bloco em andamento e registro de hoje se perderia; apagar a comparação de hoje — afrouxa o teste.
+- Fontes: app/server/excluir.test.ts:239-285; D18, D41; regras.md (Honestidade). Numa cópia com a correção e esta expectativa, o teste passou.
+- Para trocar: mudar a data do segundo registro para ontem e cobrir hoje só no teste novo.
+
+## D43 — Campo "Tópico" depois da recusa do servidor
+- Data: 2026-12-23 · Marcação: segura · Ticket: epic-registro-de-bloco (correção de R2)
+- Pergunta: Depois que o servidor recusa o tópico e o usuário escolhe outro valor, o campo fica na tela? A lista antiga da aba, com o tópico retirado e sem o novo, precisa ser relida?
+- Decisão: O campo aparece com o motivo assim que o servidor recusa o tópico e **fica na tela** até o registro ser salvo ou o formulário fechar, como já acontece ao recarregar. A lista **não é relida**.
+  - Ao escolher "O assunto todo", o motivo some, o campo e o foco ficam, e "Salvar registro" envia.
+  - "Voltar" e reabrir: o campo pode sumir. Se o tópico retirado ainda estiver escolhido, o próximo envio é recusado e mostra o campo e o motivo de novo.
+  - A lista segue com o nome do tópico retirado. Escolhê-lo outra vez leva à mesma recusa, com o motivo.
+  - Com um só tópico no edital, "O assunto todo" grava o id do tópico novo (D1). Com vários, grava nulo. Para escolher um tópico novo pelo nome, basta recarregar: o rascunho fica.
+- Motivo: Um campo que some debaixo do usuário tira o foco e esconde o que ele acabou de escolher. Com o motivo à vista, E04-REQ-07 é cumprido, e há sempre uma saída que grava certo. O caso pede duas abas, e com dois ou mais tópicos a lista antiga já é assim.
+- Descartadas: esconder o campo ao mudar — perde o foco; reler o bloco depois da recusa — mais um pedido, com falha e concorrência próprias, para um caso raro e fora do escopo da correção.
+- Fontes: E04-REQ-07; D1, D9; app/web/src/Registro.tsx:151-162, 174-177 e 261-276; app/server/registro.ts:191-193; app/web/src/Inicio.tsx:132-136 (a recusa não muda a tela). Decidido pela leitura do código; o comportamento na tela deve ser coberto por e2e na correção.
+- Para trocar: buscar o próximo bloco depois da recusa por tópico; a tela já sabe mostrar "Tópico retirado do edital".
