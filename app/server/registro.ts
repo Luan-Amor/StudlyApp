@@ -7,6 +7,7 @@ import {
   conferir,
   dividirMinutos,
   NOVAS_MIN,
+  REFEITAS_VAZIO,
   TOPICO_SAIU,
   type Comeco,
   type ErrosRegistro,
@@ -164,7 +165,7 @@ function resumoDe(db: DatabaseSync, s: Sessao, p: Pick<PedidoRegistro, 'id' | 'i
     chutes: s.chutes,
     consultadas: s.consultadas,
     ...(s.revisao
-      ? { revisao: { refeitas: s.refeitas, refeitasCertas: s.refeitasCertas, situacao: situacaoDe(db, s.assuntoId) } }
+      ? { revisao: { refeitas: s.refeitas, refeitasCertas: s.refeitasCertas, situacao: situacaoDe(db, s.assuntoId, s.ate) } }
       : {}),
     diaConta: diasEstudados(db, dia, dia)!.total > 0,
     ...corrigir,
@@ -173,8 +174,9 @@ function resumoDe(db: DatabaseSync, s: Sessao, p: Pick<PedidoRegistro, 'id' | 'i
 
 /**
  * Registra o bloco em andamento se ele ainda é o que a tela mostrava: 10 ou mais questões novas o
- * concluem; com menos, ele volta a pendente. A revisão termina de todo jeito: com menos, continua vencida. Repetir o pedido devolve a sessão já gravada. Com
- * `soConferir`, só procura essa sessão. Nulo se o corpo não tem a forma esperada.
+ * concluem; com menos, ele volta a pendente. A revisão termina de todo jeito: com menos, continua
+ * vencida. Repetir o pedido devolve a sessão já gravada. Com `soConferir`, só procura essa sessão.
+ * Nulo se o corpo não tem a forma esperada.
  */
 export function registrar(db: DatabaseSync, pedido: unknown, agora: Date): Proximo | { erros: ErrosRegistro } | null {
   if (!ehRegistro(pedido)) return null;
@@ -199,6 +201,8 @@ export function registrar(db: DatabaseSync, pedido: unknown, agora: Date): Proxi
     const { bloco } = atual.estado;
     const { assuntoId } = atual;
     if (assuntoId === null) return semGravar();
+    // `conferir` não sabe que o bloco é de revisão; uma aba de versão anterior não manda as refeitas.
+    if (bloco.revisao && n.refeitas === undefined) return { erros: { refeitas: REFEITAS_VAZIO } };
 
     const topicos = topicosDe(c, assuntoId);
     if (pedido.topico !== null && !topicos.some((t) => t.id === pedido.topico)) return { erros: { topico: TOPICO_SAIU } };

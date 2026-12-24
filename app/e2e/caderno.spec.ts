@@ -138,6 +138,8 @@ test('E06-REQ-14 a 17: a revisão abre a sessão; registrar, corrigir e seguir p
   await botao(page, 'Salvar registro').click();
   await expect(resumo).toContainText(`Próxima revisão em 7 dias, ${br(dia(7))}.`);
   // Sem outra revisão vencida, o ciclo segue.
+  await expect(titulo(page)).toHaveText('Próximo bloco');
+  await expect(painel).toContainText('questões');
   await expect(painel).not.toContainText('Revisão');
   await botao(page, 'Caderno de erros').click();
   await aba(page, 'Próximas (1)').click();
@@ -160,5 +162,12 @@ test('E06-REQ-14/20: desfazer oferece a mesma revisão; com menos de 10 novas el
   await botao(page, 'Salvar registro').click();
   await expect(page.locator('.resumo')).toContainText('A revisão continua vencida.');
   await expect(page.locator('.proximo')).toContainText('Revisão (ativo)');
-  await expect(botao(page, 'Corrigir registro')).toBeVisible();
+  // Corrigir a revisão curta reabre a mesma, e com 10 novas ela avança.
+  await botao(page, 'Corrigir registro').click();
+  await expect(titulo(page)).toHaveText('Bloco em andamento');
+  await expect(page.getByLabel('Questões refeitas', { exact: true })).toHaveValue('0');
+  await page.getByLabel('Questões feitas', { exact: true }).fill('10');
+  await page.getByLabel('Certas', { exact: true }).fill('10');
+  await botao(page, 'Salvar registro').click();
+  await expect(page.locator('.resumo')).toContainText(`Próxima revisão em 7 dias, ${br(dia(7))}.`);
 });

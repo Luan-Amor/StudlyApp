@@ -2,7 +2,7 @@
 // dividem e os textos do resumo. A tela e o servidor usam as mesmas regras. Tudo puro: quem chama
 // informa "agora".
 import type { Situacao } from './caderno.ts';
-import { dataBr, diaMes, diasAte, hojeLocal, limiteMinutos } from './cadastro.ts';
+import { dataBr, diaMes, diasAte, hojeLocal, limiteMinutos, plural } from './cadastro.ts';
 
 /** Questões novas para o bloco contar como concluído (INV-5). */
 export const NOVAS_MIN = 10;
@@ -283,7 +283,7 @@ export function textoResumo(r: Resumo, agora: Date): string {
   }
   if (r.revisao) {
     const { refeitas, refeitasCertas } = r.revisao;
-    if (refeitas) frases.unshift(`Refeitas: ${refeitasCertas} certas de ${refeitas}.`);
+    if (refeitas) frases.unshift(`Refeitas: ${plural(refeitasCertas, 'certa', 'certas')} de ${refeitas}.`);
     frases.push(fraseDaRevisao(r));
   }
   return [...frases, fraseDoDia(r, hojeLocal(agora))].join(' ');

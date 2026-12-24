@@ -373,3 +373,110 @@ test('E06-REQ-16: recusas das refeitas; fora da revisão os campos não existem'
   assert.deepEqual(erros('0', ''), { ...numeros, refeitas: 0, refeitasCertas: 0 });
   assert.deepEqual(conferir(base), { ok: true, numeros });
 });
+
+test('E06-REQ-16: o servidor recusa a revisão sem as refeitas e não grava nada', () =>
+  com((db) => {
+    reg(db, 'b1', '2026-12-22', 10, 8);
+    const e = comecarRevisao(db, as(HOJE));
+    const { refeitas: _, refeitasCertas: __, ...sem } = pedidoRev(e, 10, 8);
+    const vazio = { erros: { refeitas: 'Informe quantas questões erradas você refez. Se não refez nenhuma, escreva 0.' } };
+    assert.deepEqual(registrar(db, sem, as(HOJE, 15)), vazio);
+    assert.deepEqual(registrar(db, { ...sem, refeitas: '3', refeitasCertas: '4' }, as(HOJE, 15)), {
+      erros: { refeitasCertas: 'As certas (4) não podem passar das refeitas (3).' },
+    });
+    assert.deepEqual(proximoEmDia(db, as(HOJE, 15)).estado, e);
+    assert.deepEqual(nomes(db).aFazer, ['b1 1 2026-12-23']);
+  }));
+
+test('E06-REQ-14 / INV-9: refazer o plano do dia depois de uma revisão mantém dias e durações do ciclo', () => {
+  for (const feitas of [10, 5]) {
+    com((db) => {
+      // Vencida desde ontem: a curta deixa a dívida, e o bloco do ciclo só começa sem ela.
+      reg(db, 'b1', '2026-12-21', 10, 8);
+      proximoEmDia(db, as(HOJE));
+      const ciclo = doCiclo(db);
+      revisar(db, HOJE, feitas, feitas === 10 ? 8 : 5);
+      if (feitas < 10) revisar(db, HOJE, 10, 8);
+      const { estado } = proximoEmDia(db, as(HOJE, 16));
+      assert.ok(estado.t === 'bloco' && !estado.bloco.revisao);
+      const e = comecar(db, estado.bloco, as(HOJE, 16))!.estado;
+      assert.ok(e.t === 'andamento');
+      // Desfazer distribui os pendentes de novo.
+      desfazer(db, { id: e.bloco.id, iniciadoEm: e.iniciadoEm }, as(HOJE, 17));
+      assert.equal(doCiclo(db), ciclo);
+    });
+  }
+});
+
+test('E06-REQ-14 / INV-8: a revisão vencida é oferecida mesmo sem bloco do ciclo que caiba até a prova', () =>
+  com((db) => {
+    reg(db, 'b1', '2026-12-22', 10, 8);
+    const limites = Array(7).fill(60);
+    limites[new Date(`${HOJE}T12:00:00`).getDay()] = 0;
+    assert.ok(salvarSemana(db, { modo: 'aba', semana: SONO, limites }, HOJE).ok);
+    assert.ok(salvarProva(db, { modo: 'aba', data: HOJE }, HOJE).ok);
+    assert.match(revisar(db, HOJE, 10, 8), /Próxima revisão em 7 dias/);
+    assert.equal(proximoEmDia(db, as(HOJE, 16)).estado.t, 'nadaAteProva');
+    // Com a prova passada, o app pede a data nova antes de tudo.
+    assert.equal(proximoEmDia(db, as('2027-01-10')).estado.t, 'provaPassada');
+  }));
+
+test('E06-REQ-20: a revisão curta deixa a mesma na frente de outra vencida depois', () =>
+  com((db) => {
+    reg(db, 'b1', '2026-12-21', 10, 8);
+    reg(db, 'a1', '2026-12-22', 10, 8);
+    revisar(db, HOJE, 9, 5);
+    assert.deepEqual(nomes(db).aFazer, ['b1 1 2026-12-22', 'a1 1 2026-12-23']);
+    const { estado } = proximoEmDia(db, as(HOJE, 16));
+    assert.ok(estado.t === 'bloco' && estado.bloco.revisao && estado.bloco.assunto === 'b1');
+  }));
+
+test('E06-REQ-17: revisão começada antes da meia-noite conta do dia em que começou, também ao corrigir', () =>
+  com((db) => {
+    reg(db, 'b1', '2026-12-22', 10, 8);
+    const e = comecarRevisao(db, as(HOJE, 23));
+    const amanha = as('2026-12-24', 1);
+    const texto = (feitas: number, certas: number) => textoResumo(gravar(db, pedidoRev(e, feitas, certas), amanha).registro!, amanha);
+    assert.match(texto(10, 8), /Próxima revisão em 7 dias, 30\/12\/2026\./);
+    const ciclo = doCiclo(db);
+    assert.deepEqual(corrigir(db, { id: e.bloco.id, iniciadoEm: e.iniciadoEm, plano: null }, amanha)!.estado, e);
+    assert.equal(doCiclo(db), ciclo);
+    // Vence no próprio dia do registro: a mesma matéria volta a abrir a sessão.
+    assert.match(texto(10, 6), /Abaixo de 70%, a revisão volta a 1 dia: 24\/12\/2026\./);
+    assert.deepEqual(nomes(db, '2026-12-24').aFazer, ['b1 1 2026-12-24']);
+  }));
+
+test('E06-REQ-17: o pedido repetido depois de outro bloco do assunto mostra o resultado daquela revisão', () =>
+  com((db) => {
+    reg(db, 'b1', '2026-12-22', 10, 8);
+    const p = pedidoRev(comecarRevisao(db, as(HOJE)), 10, 8, { refeitas: '1', refeitasCertas: '1' });
+    const { registro } = gravar(db, p, as(HOJE, 15));
+    assert.match(textoResumo(registro!, as(HOJE, 15)), /^Refeitas: 1 certa de 1\. .*Próxima revisão em 7 dias, 30\/12\/2026\./);
+    reg(db, 'b1', '2026-12-24', 10, 2);
+    const depois = gravar(db, { ...p, soConferir: true }, as('2026-12-24')).registro!;
+    assert.deepEqual(depois.revisao, registro!.revisao);
+  }));
+
+test('E06-REQ-14: corrigir a revisão depois de editar o edital mantém o ciclo já refeito', () =>
+  com((db) => {
+    reg(db, 'b1', '2026-12-22', 10, 8);
+    const e = comecarRevisao(db, as(HOJE));
+    gravar(db, pedidoRev(e, 10, 8), as(HOJE, 15));
+    const edital = lerCadastro(db).edital.map((m) => (m.nome === 'A' ? { ...m, peso: 40 } : m));
+    assert.ok(salvarEdital(db, { modo: 'aba', edital }, HOJE).ok);
+    const ciclo = doCiclo(db);
+    assert.deepEqual(corrigir(db, { id: e.bloco.id, iniciadoEm: e.iniciadoEm, plano: null }, as(HOJE, 16))!.estado, e);
+    assert.equal(doCiclo(db), ciclo);
+  }));
+
+test('E06-REQ-01/14: bloco com erro de ontem, registrado hoje, já traz a revisão', () =>
+  com((db) => {
+    const { estado } = proximoEmDia(db, as(HOJE));
+    assert.ok(estado.t === 'bloco');
+    const e = comecar(db, estado.bloco, as(HOJE, 22))!.estado;
+    assert.ok(e.t === 'andamento');
+    const p = { id: e.bloco.id, iniciadoEm: e.iniciadoEm, feitas: '10', certas: '8', chute: '0', consulta: '0', tempo: '30', comeco: 'direto', topico: null };
+    const seguinte = gravar(db, p, as('2026-12-24', 9)).estado;
+    assert.ok(seguinte.t === 'bloco' && seguinte.bloco.revisao);
+    assert.equal(seguinte.bloco.assunto, e.bloco.assunto);
+  }));
