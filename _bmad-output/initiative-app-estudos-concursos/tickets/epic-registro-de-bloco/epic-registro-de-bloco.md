@@ -87,6 +87,7 @@ Excluir do edital:
 - **E04-REQ-28 — Contagens mantidas:** O app deve manter dias estudados e blocos concluídos iguais depois de uma exclusão no edital.
 - **E04-REQ-29 — Histórico volta:** QUANDO o usuário desfizer a exclusão, o app deve ligar o item de novo aos registros dele.
 - **E04-REQ-30 — Dados existentes:** QUANDO um banco da versão anterior for aberto, o app deve manter cadastro, ciclo e registros iguais.
+- **E04-REQ-36 — Tempo já estudado:** SE o bloco concluído for apagado com a matéria, ENTÃO o app deve descontar do dia os minutos gravados na sessão.
 
 Lembrete:
 
@@ -104,6 +105,7 @@ Lembrete:
 | **2** | Registrar o bloco, ver o resultado e seguir para o próximo | E04-REQ-01 a E04-REQ-23 | INV-1, INV-2, INV-5, INV-9, INV-10, INV-12 | OKR-1 |
 | **3** | Corrigir o registro recém-salvo e a mudança no banco (esquema 6) | E04-REQ-24 a E04-REQ-26, E04-REQ-30 | INV-9 | — |
 | **4** | Lembrete no fim previsto do bloco | E04-REQ-31 a E04-REQ-35 | — | — |
+| **5** (correção) | Limite do dia ao excluir a matéria e motivo da recusa do tópico | E04-REQ-07, E04-REQ-19, E04-REQ-36 | — | — |
 
 ## Done when
 
@@ -182,5 +184,9 @@ Lembrete:
 - Decision: 2026-12-23 (agente, D39) — bloco corrigido depois do fim mostra título e texto, sem notificação atrasada.
 - Decision: 2026-12-23 (agente, D40) — "Avisar no fim do bloco" e a resposta ao pedido só aparecem com o formulário fechado.
 - Decision: 2026-12-23 (agente) — a história 4 espera também a 3: as duas mudam a mesma tela, e corrigir um registro põe de novo em andamento um bloco que o lembrete acompanha.
+- Decision: 2026-12-23 (agente, D41) — sessão concluída cujo bloco foi apagado com a matéria desconta os minutos gravados, no dia em que começou e na faixa da matéria; é a única exceção à D21.
+- Decision: 2026-12-23 (agente, D42) — no teste que compara com um cadastro sem a matéria, só o primeiro bloco de hoje muda, com valores exatos.
+- Decision: 2026-12-23 (agente, D43) — recusado pelo servidor, o campo "Tópico" aparece com o motivo e fica até salvar ou fechar o formulário; a lista não é relida.
+- Decision: 2026-12-23 (agente) — a história 5 corrige R1 e R2 da retrospectiva e espera a 1 e a 3, que têm a exclusão e a correção; R3 a R9 estão em deferred-work.md.
 - Assumption: dia estudado = dia com pelo menos 1 bloco concluído (vem da iniciativa).
 - Parked: INV-11 — a barra "% do edital fechado" continua pendente do épico 5; este épico não a dá como cumprida.

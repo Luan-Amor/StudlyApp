@@ -58,3 +58,16 @@ references = ["architecture — _bmad-output/initiative-app-estudos-concursos/de
 hitl = false
 risk = "low"
 refine = true
+
+[[entry]]
+id = 5
+type = "bug"
+title = "Dia passa do limite ao excluir matéria e tópico recusado sem motivo"
+description = "Excluir do edital a matéria de um bloco concluído hoje não devolve o tempo dele ao planejamento. Ao salvar o registro, a recusa do tópico pelo servidor aparece sempre no campo \"Tópico\"."
+verify = "Com limite de 120 min, concluir dois blocos, excluir a matéria do segundo e salvar deixa o planejado mais o estudado em até 120 min; recusar o tópico depois de \"Corrigir registro\" mostra o motivo no campo."
+covers = ["E04-REQ-07", "E04-REQ-19", "E04-REQ-36"]
+after = [1, 3]
+hitl = false
+risk = "medium"
+references = ["retrospective — _bmad-output/initiative-app-estudos-concursos/tickets/epic-registro-de-bloco/epic-registro-de-bloco-retrospective.md, section Findings (R1 e R2)"]
+refine = true
