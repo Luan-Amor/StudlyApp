@@ -500,3 +500,74 @@ Termos usados abaixo:
 - Descartadas: recriar o bloco com o plano da aba — duplica o que a edição já refez; trocar o bloco em andamento pelo corrigido — perde o início do outro; manter o botão visível nesse caso — o aviso diria que o ciclo mudou quando a tela já mostrava isso.
 - Fontes: D10, D17, D18, D30; E04-REQ-26; app/server/ciclo.ts (`lidoPeloCiclo`, `refazerCiclo`); app/server/db/schema.sql (`registro_bloco.bloco_id`, `ON DELETE SET NULL`); app/web/src/Inicio.tsx (`pedir`). Conferido com o protótipo: mudar o peso recusou 1208 de 1208 parciais e nenhum dos 2392 concluídos.
 - Para trocar: mostrar o botão sempre; o servidor já recusa.
+
+## D35 — Lembrete quando outra aba registra, desfaz ou corrige
+- Data: 2026-12-23 · Marcação: segura · Ticket: story-ser-lembrado-no-fim-do-bloco
+- Pergunta: Outra aba registra ou desfaz o bloco depois do fim. A aba antiga tira o lembrete na hora?
+- Decisão: Sim. A aba que recebe do servidor a confirmação avisa as outras, com o id e o `iniciado_em` do bloco. Completa a D14.
+  - **Depois do fim:** a aba antiga devolve o título "Studly", fecha a notificação que ela abriu e tira o texto do lembrete. Volta a nota "Quando terminar, registre o resultado. Leva uns 10 segundos."
+  - **O resto do painel não muda:** bloco, linha de horário, botões, formulário e rascunho ficam até o usuário agir ou a tela buscar o estado. Receber o aviso não faz busca. Agir ali dá o resumo ou o aviso de hoje (D15, D30).
+  - **Antes do fim:** na hora do fim, a aba avisada não mostra título, texto nem notificação. Com permissão, ela ainda busca o estado no fim e mostra o novo, como manda a D14. Sem permissão, não busca.
+  - **Outra aba corrige o registro:** também avisa. A aba que ainda mostra esse bloco volta a tratá-lo como em andamento: depois do fim, título e texto voltam, sem notificação (D39); antes do fim, o aviso no fim volta a valer.
+  - O estado vindo do servidor prevalece sobre o aviso de outra aba. Aviso sobre outro id ou outro início é ignorado.
+- Motivo: E04-REQ-35 pede retirar o lembrete quando o bloco sai de andamento. A notificação que ficou na tela pode ser a da aba antiga, e só ela consegue fechá-la.
+- Descartadas: deixar até a aba agir — lembrete e notificação falsos; manter o texto e tirar só o título — a mesma aba diria duas coisas; buscar o estado ao receber — tira da tela o formulário aberto e muda os avisos da D15, que os testes atuais cobrem.
+- Fontes: E04-REQ-35; D14, D15, D30; app/web/src/Inicio.tsx:157-164 (busca só se o dia virou ou falta conferir); app/e2e/registro.spec.ts:295 e app/e2e/proximo.spec.ts:192 (aba antiga); research-ser-lembrado-no-fim-do-bloco.md (medido: a notificação da segunda aba troca a da primeira, que não consegue mais fechá-la); https://developer.mozilla.org/en-US/docs/Web/API/BroadcastChannel (mesma origem; quem envia não recebe; em todos os navegadores desde março de 2022)
+- Para trocar: tirar o canal entre abas; cada aba passa a retirar o lembrete só quando agir ou buscar.
+
+## D36 — Lembrete em bloco sem assunto
+- Data: 2026-12-23 · Marcação: segura · Ticket: story-ser-lembrado-no-fim-do-bloco
+- Pergunta: Bloco sem assunto no banco (`semAssunto`) não pode ser registrado, e o painel manda desfazer o início. Tem lembrete?
+- Decisão: Não. Título "Studly", sem texto de lembrete, sem notificação e sem "Avisar no fim do bloco", como no bloco sem hora de início.
+  - A mensagem atual, que manda desfazer o início, continua. A linha de horário segue a regra comum e vai para o passado depois do fim.
+  - Não vale para assunto retirado do edital: esse bloco se registra e tem lembrete, com o texto "Raciocínio Lógico. Registre o resultado."
+- Motivo: O lembrete diria "Registre o bloco", e a tela não deixa. A instrução certa já está no painel desde o começo.
+- Descartadas: lembrete igual — manda fazer o que não dá; texto próprio, "desfaça o início" — mais textos para um caso que só vem de banco antigo ou gravação direta.
+- Fontes: app/web/src/Inicio.tsx:327 e 341-347; app/server/proximo.ts:38; app/server/cadastro.ts:216-219 (o assunto do bloco em andamento é guardado, não apagado); D13, D14, D28
+- Para trocar: tirar a condição `semAssunto` do lembrete e escolher o texto.
+
+## D37 — Pedido de permissão fechado sem decidir
+- Data: 2026-12-23 · Marcação: segura · Ticket: story-ser-lembrado-no-fim-do-bloco
+- Pergunta: O usuário fecha o pedido do navegador sem aceitar nem negar. O que aparece?
+- Decisão: O botão "Avisar no fim do bloco" continua, sem mensagem. Acionar de novo pede de novo.
+  - Vale a permissão lida depois do pedido: `default` mantém o botão; `denied` mostra o texto de negada e tira o botão, mesmo que o navegador tenha bloqueado sozinho.
+  - Se a resposta só vier depois do fim previsto, não há "O aviso vai aparecer às 15:01." nem notificação atrasada para esse início.
+- Motivo: Quem fechou não negou, e o lembrete na tela funciona igual. A mensagem de bloqueio seria falsa.
+- Descartadas: tratar como negada — diz que o navegador bloqueou, e não bloqueou; mensagem própria — texto a mais para nada que o usuário precise fazer; esconder o botão — tira a oferta por um clique fora.
+- Fontes: E04-REQ-33 e 34; D13; https://developer.mozilla.org/en-US/docs/Web/API/Notification/requestPermission_static (`default` = decisão desconhecida; pedir em resposta a uma ação)
+- Para trocar: mostrar uma mensagem quando a resposta for `default`.
+
+## D38 — Lembrete e nota do painel
+- Data: 2026-12-23 · Marcação: segura · Ticket: story-ser-lembrado-no-fim-do-bloco
+- Pergunta: O texto do lembrete substitui "Quando terminar, registre o resultado. Leva uns 10 segundos." ou se soma a ela? E com o formulário aberto?
+- Decisão: Substitui. Depois do fim, o painel mostra "O fim previsto chegou. Registre o bloco quando terminar.", com o formulário fechado ou aberto, logo abaixo da linha de horário.
+  - Antes do fim, tudo como na D7: a nota com o formulário fechado e nenhuma com ele aberto.
+  - A chegada do fim não abre nem fecha o formulário, não move o foco e não muda o digitado. Abrir ou fechar o formulário não anuncia o lembrete de novo.
+  - Bloco sem hora de início mantém a nota sempre.
+- Motivo: As duas frases dizem a mesma coisa. "Corrigir registro" reabre o formulário, e E04-REQ-35 pede o lembrete de volta nesse caso.
+- Descartadas: somar — duas instruções iguais; só com o formulário fechado — descumpre "o app deve mostrar o lembrete de novo" ao corrigir.
+- Fontes: E04-REQ-31 e 35; D7, D13, D17; app/web/src/Inicio.tsx:325-345 e 403-412 (região `role="status"` já na página)
+- Para trocar: mostrar a nota também depois do fim, ou o lembrete só com o formulário fechado.
+
+## D39 — Registro corrigido depois do fim, sem notificação enviada
+- Data: 2026-12-23 · Marcação: segura · Ticket: story-ser-lembrado-no-fim-do-bloco
+- Pergunta: O bloco foi registrado antes do fim e corrigido depois dele. Nenhuma notificação saiu. Ela sai atrasada?
+- Decisão: Não. Voltam só o título e o texto do painel.
+  - Registrar às 14:50 e corrigir às 15:05 um bloco com fim às 15:01: sem notificação.
+  - Registrar às 14:50 e corrigir às 14:55: a notificação sai às 15:01.
+  - A notificação só é decidida quando a página percebe o fim, uma vez por início. Se ali o bloco não estava em andamento ou não havia permissão, ela não sai mais. Perceber tarde, por suspensão, continua a notificar (D14).
+- Motivo: Quem corrige está com o app na frente e o formulário aberto; a notificação serve a quem está em outra janela.
+- Descartadas: notificar ao corrigir — interrompe quem já está registrando.
+- Fontes: E04-REQ-32 e 35; D14 ("só de uma página que estava aberta antes do fim", "Sem adiar"); D17
+- Para trocar: decidir a notificação de novo quando o bloco volta a andamento.
+
+## D40 — "Avisar no fim do bloco" com o formulário aberto
+- Data: 2026-12-23 · Marcação: segura · Ticket: story-ser-lembrado-no-fim-do-bloco
+- Pergunta: O botão aparece com o formulário aberto? O requisito diz "o painel deve mostrar", e a D7 deixa só as ações do registro.
+- Decisão: Só com o formulário fechado, ao lado da nota e fora dos botões principais. "Voltar" o traz de volta, se o fim não chegou.
+  - A resposta ao pedido ("O aviso vai aparecer às 15:01." ou "O navegador bloqueou as notificações. O lembrete aparece nesta tela e no título da aba.") segue a mesma regra e fica no lugar do botão. As duas somem no fim previsto, quando entra o lembrete.
+  - Abrir o formulário não cancela o aviso já permitido.
+- Motivo: Quem abriu o formulário está registrando, e o aviso já não ajuda. Um pedido do navegador no meio da digitação atrapalha os 10 segundos.
+- Descartadas: mostrar sempre — mais uma parada do Tab e uma ação alheia ao registro, contra a D7.
+- Fontes: D7, D13, D23; E04-REQ-08 e 33; app/web/src/Inicio.tsx:327-374; app/e2e/registro.spec.ts:72-78 (botões com o formulário fechado e aberto)
+- Para trocar: mover o botão para fora da parte que some com o formulário.
