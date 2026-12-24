@@ -189,7 +189,7 @@ As decisões D59 a D65 respondem às dúvidas da pesquisa da história 6.3. "Pro
   - Sai da D54 a frase "Numa redistribuição, o tempo já gasto por revisão adiantada em dia futuro é descontado daquele dia…". O resto dela continua.
   - O gasto futuro continua a valer em dois lugares: na conta das próximas revisões adiantadas para aquele dia (D53) e no próprio dia, quando ele vira hoje.
   - Os blocos do ciclo adiantados seguem como antes: descontam do dia planejado.
-  - Teste: T de 60 hoje e 120 amanhã, 5 vencidas. Feitas a revisão e o ciclo de hoje e uma revisão de 30 de amanhã, começar e desfazer o primeiro bloco do ciclo de amanhã deixa todos os pendentes iguais. Quando amanhã chega, as revisões ainda têm só 30 min, e o ciclo, 60.
+  - Teste: T de 60 hoje e 120 amanhã, 5 vencidas. Feitos, com 10 de 10, a revisão de 30 e o ciclo de hoje e as duas revisões de 30 de amanhã, começar e desfazer o primeiro bloco do ciclo de amanhã deixa todos os pendentes iguais. Quando amanhã chega, não cabe mais revisão, o ciclo tem 60 min, e as outras duas vencidas passam. Conferido no protótipo.
   - Efeito aceito: "Meu ciclo" mostra amanhã com o tempo inteiro, mesmo com revisão já adiantada. É a previsão otimista da D54. Quem adiantar também o ciclo pode estudar mais que o T de amanhã, por escolha própria; nada mais é marcado para aquele dia.
 - Motivo: Com a letra da D54, o mesmo dia aparecia inteiro ou descontado conforme a pessoa tivesse ou não desfeito um bloco. A regra nova é uma só, cumpre "Começar e desfazer: tudo igual" (D58) e combina com "só hoje é dosado".
 - Descartadas: manter a letra da D54 — desfazer muda os pendentes; redistribuir já ao começar a adiantada — quebra o "tudo igual" da D58.
