@@ -179,3 +179,113 @@ As contas foram conferidas em 2026-12-24 com um script sobre `dividirDia` e `div
 - Descartadas: manter as durações também na curta — o dia passaria do limite ou sobraria tempo; gastar a duração planejada na curta — contraria a D8.
 - Fontes: story-fazer-a-revisao-vencida.md (Invariants & Boundaries, "história 3"); INV-9; E06-REQ-25; D8, D21, D31 e D32; app/server/caderno.test.ts ("começar, desfazer, registrar e corrigir a revisão não mudam o ciclo")
 - Para trocar: nada a trocar sem rever a D51.
+
+As decisões D59 a D65 respondem às dúvidas da pesquisa da história 6.3. "Protótipo" é uma cópia descartável do app, fora do repositório, feita pelo decisor em 2026-12-24 sobre o commit 8978d8b. Nela rodaram os testes de servidor e uma simulação de 30 cadastros por 45 dias, com erros, revisões curtas, blocos desfeitos e registros no dia seguinte. As telas não foram testadas.
+
+## D59 — Revisão adiantada e os dias futuros do ciclo
+- Data: 2026-12-24 · Marcação: segura · Ticket: história 6.3 · **Corrige a D54**
+- Pergunta: Com uma revisão adiantada já gasta em amanhã, começar e desfazer um bloco do ciclo redistribui os pendentes e desconta amanhã. Descontar já, como diz a D54, ou só quando o dia chegar?
+- Decisão: Só quando o dia chegar. Ao distribuir o ciclo, o app desconta revisões apenas de hoje. A redistribuição não olha revisão concluída ou em andamento com `dia` futuro.
+  - Sai da D54 a frase "Numa redistribuição, o tempo já gasto por revisão adiantada em dia futuro é descontado daquele dia…". O resto dela continua.
+  - O gasto futuro continua a valer em dois lugares: na conta das próximas revisões adiantadas para aquele dia (D53) e no próprio dia, quando ele vira hoje.
+  - Os blocos do ciclo adiantados seguem como antes: descontam do dia planejado.
+  - Teste: T de 60 hoje e 120 amanhã, 5 vencidas. Feitas a revisão e o ciclo de hoje e uma revisão de 30 de amanhã, começar e desfazer o primeiro bloco do ciclo de amanhã deixa todos os pendentes iguais. Quando amanhã chega, as revisões ainda têm só 30 min, e o ciclo, 60.
+  - Efeito aceito: "Meu ciclo" mostra amanhã com o tempo inteiro, mesmo com revisão já adiantada. É a previsão otimista da D54. Quem adiantar também o ciclo pode estudar mais que o T de amanhã, por escolha própria; nada mais é marcado para aquele dia.
+- Motivo: Com a letra da D54, o mesmo dia aparecia inteiro ou descontado conforme a pessoa tivesse ou não desfeito um bloco. A regra nova é uma só, cumpre "Começar e desfazer: tudo igual" (D58) e combina com "só hoje é dosado".
+- Descartadas: manter a letra da D54 — desfazer muda os pendentes; redistribuir já ao começar a adiantada — quebra o "tudo igual" da D58.
+- Fontes: D53, D54 e D58; app/server/ciclo.ts (`usadosDe`, `devolverBloco`); pesquisa da história, contradição 1. Protótipo, com a D60: descontando os dias futuros, 178 de 1.320 desfazer mudaram os pendentes; sem descontar, 0 de 1.289. Nos dois, nenhum dia passou de T.
+- Para trocar: passar a `montarCiclo` também o gasto de revisão dos dias futuros.
+
+## D60 — Blocos da base a mais ao corrigir um bloco normal
+- Data: 2026-12-24 · Marcação: segura · Ticket: história 6.3 · **Completa a D54 e a D58; não muda a D32 nem o E04-REQ-25**
+- Pergunta: Bloco do ciclo começado ontem, registrado hoje com erro e corrigido: a revisão vence hoje, o ciclo encolhe e cria base no fim, e a correção não a tira. Estender a tolerância da D32 aos concluídos?
+- Decisão: Não. O app evita criar o bloco a mais:
+  - Quando o único motivo para redistribuir é a dose das revisões de hoje, ou o "Desfazer início", o app só muda dia, duração e leitura dos pendentes que já existem. Não cria bloco da base.
+  - **Exceção:** se a base tem parte hoje, falta pendente da base para preenchê-la e ainda há específica pendente, o app redistribui criando a base, como sempre. Sem isso, hoje perderia tempo de estudo.
+  - Pendente atrasado, ciclo novo, edição, data da prova e parcial continuam a criar base como antes.
+  - Corrigir um bloco concluído devolve todos os blocos, com os mesmos ids. O teste app/server/registro.test.ts:940 fica **como está**, com a igualdade total. Se o contador `comSobra` ficar abaixo de 10, entram mais sementes; o 10 não baixa.
+  - A tolerância da D32 vale onde já valia: no parcial e, pela D58, na revisão curta corrigida.
+  - Efeito aceito: depois de o ciclo encolher, "Meu ciclo" pode mostrar os últimos dias com específicas e sem base. Ela aparece quando o dia chega ou numa redistribuição das outras.
+- Motivo: O E04-REQ-25 pede igualdade no concluído, e afrouxar o teste não é opção. A causa era criar cedo uma base de que ninguém precisa hoje. Criá-la só quando falta resolve sem coluna nova.
+- Descartadas: estender a D32 — muda o requisito do épico 4 e afrouxa o teste; apagar a base do fim ao corrigir — pode tirar bloco que já estava lá (D32); gravar o maior id antes de cada registro — migração do banco para um caso raro; nunca criar base ao dosar — perde a base dos últimos dias.
+- Fontes: E04-REQ-25; D31 e D32; app/shared/ciclo.ts (`montarCiclo`, `geraBase`); app/server/ciclo.ts (`atualizarCiclo`, `devolverBloco`). Protótipo:
+  - o teste `:940` passa sem mudança; com 60 sementes, 0 de 1.241 concluídos corrigidos ficam diferentes, contra 2 de 1.241 criando sempre;
+  - na simulação, 0 de 1.484 contra 5 de 1.522; revisão corrigida com base a mais, 1 de 1.373;
+  - nenhuma segunda abertura gravou, nenhum dia passou de T e os minutos de base por dia não caíram;
+  - sem erros (25 cadastros por 60 dias), o banco fica idêntico ao do código atual.
+- Para trocar: criar a base sempre e estender a tolerância da D32, com mudança no E04-REQ-25 e no teste.
+
+## D61 — Revisão de ontem registrada hoje abaixo de 70%
+- Data: 2026-12-24 · Marcação: segura · Ticket: história 6.3 · **Corrige a D58**
+- Pergunta: A D58 diz que registrar com 10 ou mais novas deixa tudo igual. Se a revisão começou ontem e ficou abaixo de 70%, ela vence hoje, e o dia é dosado de novo. Qual a regra?
+- Decisão: "Tudo igual" vale enquanto o registro não põe o assunto entre as vencidas de hoje.
+  - Começada hoje, com 10 ou mais novas: tudo igual, com qualquer resultado; abaixo de 70%, ela só vence amanhã.
+  - Começada em dia anterior, com 10 ou mais e 70% ou mais: tudo igual.
+  - Começada em dia anterior, com 10 ou mais e menos de 70%: a revisão volta a 1 dia, contado de quando começou, e já vence hoje. Entra na fila de hoje pela ordem do E06-REQ-22, e o dia é dosado. Mudam dia, duração e leitura; a sequência não.
+  - O tempo de ontem não gasta hoje. Se era uma adiantada com `dia` de hoje, gasta a duração planejada de hoje, como diz a D53, e só volta hoje se couber.
+  - A regra é a mesma para o bloco normal começado ontem e registrado hoje com erro.
+  - Corrigir devolve os pendentes de antes.
+  - Teste: T = 120, revisão começada ontem às 23 h e registrada hoje, sem outra vencida. Com 6 de 10, a tela oferece a mesma revisão com 60 min, e o ciclo de hoje passa de 120 para 60. Com 8 de 10, o ciclo continua com 120, idêntico.
+- Motivo: E06-REQ-17 e 19 contam do dia da revisão, e o INV-8 põe a vencida na frente. Adiá-la para amanhã só para manter os pendentes iguais inventaria uma data.
+- Descartadas: contar do dia do registro — contraria o E06-REQ-17 e o teste que já existe; deixar vencida sem dosar hoje — soma passa de T.
+- Fontes: E06-REQ-14, 17, 19 e 21; INV-6 e INV-8; app/server/caderno.test.ts ("revisão começada antes da meia-noite…"). Os dois exemplos e a correção foram conferidos no protótipo.
+- Para trocar: nada a trocar sem rever o E06-REQ-17.
+
+## D62 — Prova hoje e dia sem estudo
+- Data: 2026-12-24 · Marcação: segura · Ticket: história 6.3
+- Pergunta: Com T = 0 hoje e a prova hoje, a revisão vencida deixa de ser oferecida. Está certo? O que app/server/caderno.test.ts:411 deve exigir?
+- Decisão: Está certo. O teste se divide em dois, e nenhuma verificação sai:
+  - **Cabe a revisão e nenhum bloco do ciclo:** hoje com T = 40, prova hoje. A revisão é oferecida com 40 min; feita com 8 de 10, diz "Próxima revisão em 7 dias"; depois, `nadaAteProva`; com a prova passada, `provaPassada`. São as mesmas verificações de hoje, mais a duração.
+  - **Não cabe nada:** hoje com T = 0, prova hoje. A tela inicial dá `nadaAteProva`, a revisão não é oferecida e continua em "A fazer", e "Meu ciclo" informa 1 revisão que não cabe até a data da prova.
+- Motivo: O E06-REQ-21 só garante uma revisão "se o dia comportar um bloco", e zero é o descanso escolhido pelo usuário. O primeiro caso guarda o que o teste protegia: falta de bloco do ciclo não esconde a dívida que cabe.
+- Descartadas: oferecer mesmo com T = 0 — passa do limite do dia; só trocar o T do teste — deixaria sem teste o comportamento novo.
+- Fontes: E06-REQ-14, 21 e 24; E02-REQ-01; D49, D53 e D55. Os dois cenários passaram no protótipo, menos a frase de "Meu ciclo", que não foi prototipada.
+- Para trocar: oferecer a primeira vencida, com 30 min, quando não houver dia de estudo até a prova.
+
+## D63 — Teste "a dívida abre a sessão; depois dela, o ciclo"
+- Data: 2026-12-24 · Marcação: segura · Ticket: história 6.3 · **Corrige a "Atenção" da D51**
+- Pergunta: app/server/caderno.test.ts:273 compara o bloco oferecido no fim com o de antes da dívida. Com T = 120 ele falha, porque o ciclo agora é menor. Qual comparação mantém a força?
+- Decisão: Com T = 120, a referência passa a ser o primeiro bloco do ciclo (`lerCiclo`), lido **depois** de a dívida existir e de o ciclo ser posto em dia, e **antes** da primeira revisão.
+  - No fim, `deepEqual` do estado inteiro com essa referência: id, matéria, assunto, duração, questões, leitura e dia.
+  - A mais: esse bloco tem o mesmo id, matéria e assunto do bloco de antes da dívida, e as durações são escritas no teste: 30 e 30 nas revisões e 20 no bloco. São 120 − 60 de revisões − 40 do registro de `b2`, que gasta o dia (D41).
+  - A recusa `proximoMudou` ao começar o bloco antigo continua no teste.
+  - O melhor T comum para os testes da história 2 é 120, e não os 240 que a D51 sugere: com 150 ou mais, outro teste do arquivo quebra.
+- Motivo: É a base de comparação da D58: o ciclo já em dia, antes da ação. A igualdade continua total, e o teste passa a conferir também a dose.
+- Descartadas: comparar só id e assunto — verifica menos; tirar o registro de `b2` — perde o "só vence amanhã"; ler a referência depois das revisões — não provaria que elas não mudam o ciclo.
+- Fontes: D41, D51 e D58; app/server/caderno.test.ts:255-274. No protótipo, a igualdade total passou, e o bloco tem o mesmo id, matéria e assunto nas duas leituras, com 60 min antes e 20 depois da dívida.
+- Para trocar: só o teste muda.
+
+## D64 — Faixa que fica com zero nos dias com dívida
+- Data: 2026-12-24 · Marcação: **revisar** · Ticket: história 6.3 · **Completa a D49 e a D57**
+- Pergunta: Com T = 60 e uma vencida, sobram 30 min, e a faixa com menos da metade do peso fica com zero. Se a dívida for diária, essa faixa quase para, inclusive a das específicas. Aceitar ou tratar?
+- Decisão: Aceitar, para as duas faixas, sem regra nem aviso novo. O tempo que sobra passa por `dividirDia`, com o piso de 15 min de sempre.
+  - Nenhum bloco é descartado: os da faixa com zero esperam, na mesma sequência, o primeiro dia em que couberem.
+  - Enquanto as específicas não andam, o ciclo não termina, e a base continua a receber blocos.
+  - Teste: T = 60, uma vencida, base 60% e específicas 40% → revisão de 30, base 30, específicas 0; no primeiro dia sem vencida, base 36 e específicas 24, com a mesma primeira específica.
+  - T a partir do qual as duas faixas recebem tempo todo dia, com uma vencida, pelo peso da faixa menor: 50% → 60 min; 45% → 65; 40% → 73; 30% → 97; 25% → 115; 20% → 133. Sem dívida, com 40%, bastam 37.
+- **O usuário deve conferir:** com 60 min por dia, a dívida pode ser quase diária, e o efeito é grande. Simulação de 90 dias, com erro em todo bloco novo e cerca de 85% de revisões boas:
+
+  | T | Pesos (base / específicas) | Minutos de base / específicas | Dias com revisão |
+  | --- | --- | --- | --- |
+  | 60 | 60 / 40 | 2.766 / 264 (91% / 9%) | 79 |
+  | 60 | 40 / 60 | 168 / 2.742 (6% / 94%) | 83 |
+  | 90 | 60 / 40 | 2.592 / 1.728 (60% / 40%) | 84 |
+
+  Por isso, a frase da D57 "a fila tende a acabar" não vale para T de 60 ou mais: ali entram blocos novos todo dia, e cada um pode criar revisão.
+- Motivo: Dividir 30 min em 18 e 12 contraria o piso confirmado pelo usuário, e o E02-REQ-07 manda passar a parte pequena para a outra faixa. A regra do dia é, portanto, a "proporção de sempre". Qualquer compensação entre dias seria uma regra nova, que cabe ao usuário.
+- Descartadas: alternar as faixas nos dias com dívida — contraria o E02-REQ-07, que dá o tempo à outra faixa, e depende do que foi feito antes; blocos menores que 15 min — contraria o piso; encurtar a revisão — contraria os 30 min mínimos; aviso na tela — fora do escopo (D57).
+- Fontes: E02-REQ-06 e 07 e Notes do épico 2 (piso confirmado pelo usuário); E06-REQ-23 e 25; D49 e D57; app/shared/ciclo.ts (`dividirDia`). Limiares calculados com `dividirDia`, com T de 45 a 960.
+- Para trocar: (a) sem código, um limite diário maior, pela lista acima; (b) nos dias em que a dívida zera uma faixa, dar o tempo que sobra à que está mais atrás da sua proporção. A opção (b) pede a aprovação do usuário para uma exceção ao E02-REQ-07.
+
+## D65 — Cadastro concluído com peso faltando
+- Data: 2026-12-24 · Marcação: **revisar** · Ticket: história 6.3
+- Pergunta: Sem o peso de uma matéria, o app não mexe no ciclo, mas a revisão continua oferecida. O ciclo de hoje não encolhe, e a soma pode passar de T. Qual o comportamento?
+- Decisão: A revisão é oferecida com a dose normal, calculada só com T e o que já foi gasto. O ciclo fica como está, sem gravar nada, até o edital ficar completo. Ao salvar o peso, ele é refeito com a dose de hoje.
+  - Nesse estado, e só nele, revisões mais ciclo podem passar de T. O ciclo sozinho não aumenta, e as revisões seguem o limite da D49.
+  - Vale para qualquer falta que já deixa o ciclo parado, menos os limites e a prova passada, que continuam sem revisões (D55).
+  - "Meu ciclo" mostra as revisões e os blocos parados, com os mesmos textos, sem aviso novo.
+  - Teste: T = 120, uma vencida, um peso nulo no banco. A tela oferece a revisão de 60; os blocos do ciclo não mudam e somam 120 hoje. Salvo o peso, o ciclo de hoje soma 60. "Nunca passa de T" vale para o cadastro completo.
+- Motivo: Sem todos os pesos não há como dividir o resto do dia. Desde a D45 do épico 5, o app não deixa chegar a esse estado; só um banco já atingido pelo defeito antigo pode estar assim, e preencher o peso o corrige. Esconder a dívida contrariaria o INV-8.
+- Descartadas: não oferecer revisões até haver peso — contraria o INV-8; esconder os blocos do ciclo que não cabem — respeita T, mas cria uma regra de leitura só para um estado que o app já não produz; dividir pelos pesos que existem — inventa uma proporção.
+- Fontes: app/server/ciclo.ts (`pronto`, `atualizarCiclo`); D45 e D46 em tickets/epic-painel-de-entregas/decisoes-autonomas.md; INV-8; pesquisa da história, "Não encontrado". O exemplo foi conferido no protótipo.
+- Para trocar: enquanto faltar peso, mostrar e oferecer os blocos de hoje, em ordem, só até T menos as revisões.
