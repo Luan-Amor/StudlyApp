@@ -7,11 +7,13 @@ import {
   NAO_SALVOU_UM,
   NAO_SALVOU_VARIOS,
   INICIO_IGUAL_FIM,
+  JA_CONCLUIDO,
   ordenarDias,
   plural,
   textoConflito,
   type Aba,
   type Alvo,
+  type Cadastro,
 } from '../../shared/cadastro.ts';
 import {
   api,
@@ -28,6 +30,7 @@ import {
   trocarSecao,
   type Dados,
   type FaixaT,
+  type Resposta,
   type MateriaT,
   type AssuntoT,
   type TopicoT,
@@ -92,6 +95,9 @@ export function App() {
   const [form, setFormState] = useState<FormFaixa>(formVazio());
   const formRef = useRef<FormFaixa>(form);
   const [falhaSalvar, setFalhaSalvar] = useState(false);
+  /** O servidor recusou um rascunho porque o cadastro já foi concluído. A referência é para quem espera a fila. */
+  const [jaConcluido, setJaConcluido] = useState(false);
+  const jaConcluidoRef = useRef(false);
   const [msg, setMsg] = useState('');
   const [ciclo, setCiclo] = useState<EstadoCiclo>({ t: 'abrindo' });
   const [sairAberto, setSairAberto] = useState(false);
@@ -145,16 +151,24 @@ export function App() {
   // Gravação do primeiro acesso: seção inteira, com os últimos valores válidos.
   const fila = useRef<Fila | null>(null);
   if (!fila.current) {
+    /** O cadastro gravado, ou erro se foi recusado. Recusa que chega já fora do primeiro acesso não avisa. */
+    const aceito = (r: Resposta): Cadastro => {
+      if (r.ok) return r.cadastro;
+      if (r.erros.includes(JA_CONCLUIDO) && modo.current === 'onboarding') {
+        jaConcluidoRef.current = true;
+        setJaConcluido(true);
+      }
+      throw new Error(r.erros.join(' '));
+    };
     fila.current = new Fila(
       async (aba) => {
         const d = dadosRef.current;
         if (aba === 'edital') {
           const { edital, chaves } = editalParaEnvio(d.edital, 'rascunho');
           if (ultimo.current.edital === JSON.stringify(edital)) return;
-          const r = await api.edital(edital, 'rascunho');
-          if (!r.ok) throw new Error(r.erros.join(' '));
-          ultimo.current.edital = JSON.stringify(r.cadastro.edital);
-          const mapa = mapaIds(chaves, r.cadastro.edital);
+          const c = aceito(await api.edital(edital, 'rascunho'));
+          ultimo.current.edital = JSON.stringify(c.edital);
+          const mapa = mapaIds(chaves, c.edital);
           const n = copia(dadosRef.current);
           aplicarIds(n.edital, mapa);
           dadosRef.current = n;
@@ -167,18 +181,18 @@ export function App() {
           });
         } else if (aba === 'prova') {
           if (ultimo.current.prova === JSON.stringify(d.provaValida)) return;
-          const r = await api.prova(d.provaValida, 'rascunho');
-          if (!r.ok) throw new Error(r.erros.join(' '));
-          ultimo.current.prova = JSON.stringify(r.cadastro.prova);
+          const c = aceito(await api.prova(d.provaValida, 'rascunho'));
+          ultimo.current.prova = JSON.stringify(c.prova);
         } else {
           const envio = semanaParaEnvio(d, 'rascunho');
           if (ultimo.current.semana === JSON.stringify(envio)) return;
-          const r = await api.semana(envio, 'rascunho');
-          if (!r.ok) throw new Error(r.erros.join(' '));
+          aceito(await api.semana(envio, 'rascunho'));
           ultimo.current.semana = JSON.stringify(envio);
         }
       },
-      () => setFalhaSalvar(fila.current!.falhas.size > 0),
+      () => {
+        if (modo.current === 'onboarding') setFalhaSalvar(fila.current!.falhas.size > 0);
+      },
     );
   }
 
@@ -225,6 +239,16 @@ export function App() {
     setDesfazer(null);
     setMsg('');
     setFalhaSalvar(false);
+    jaConcluidoRef.current = false;
+    setJaConcluido(false);
+  };
+
+  /** Saída da tela antiga do primeiro acesso: descarta o digitado e abre o que está gravado. */
+  const irAoInicio = () => {
+    limparAvisos();
+    setTocados(new Set());
+    setForm(() => formVazio());
+    void abrir();
   };
 
   /** Troca de passo (primeiro acesso) ou de aba (edição). */
@@ -393,6 +417,13 @@ export function App() {
   // Conclusão do primeiro acesso.
   const concluirCadastro = async () => {
     refazerConcluir.current = false;
+    /** O cadastro já foi concluído: leva o foco ao aviso. */
+    const avisou = () => {
+      if (jaConcluidoRef.current) focar('ja-concluido');
+      return jaConcluidoRef.current;
+    };
+    const saiu = () => modo.current !== 'onboarding';
+    if (avisou()) return;
     if (temHorario(formRef.current) && !adicionarFaixa()) return;
     const f = faltas(regra(dadosRef.current), hoje);
     setErrosServidor([]);
@@ -403,6 +434,7 @@ export function App() {
     }
     const q = fila.current!;
     await q.ocioso();
+    if (saiu() || avisou()) return;
     if (q.falhas.size) {
       refazerConcluir.current = true;
       setFalhaSalvar(true);
@@ -410,10 +442,22 @@ export function App() {
     }
     try {
       const r = await api.concluir();
+      if (saiu() || avisou()) return;
       if (!r.ok) {
         setErrosServidor(r.erros);
         setMostrarFaltas(true);
         focar('faltas');
+        return;
+      }
+      // O que mudou durante o pedido é recusado: sair do campo o envia, e a tela só muda depois da resposta.
+      const campo = document.activeElement instanceof HTMLInputElement ? document.activeElement : null;
+      campo?.blur();
+      await q.ocioso();
+      if (saiu() || avisou()) return;
+      if (q.falhas.size) {
+        refazerConcluir.current = true;
+        setFalhaSalvar(true);
+        if (document.activeElement === document.body) campo?.focus();
         return;
       }
       const d = deCadastro(r.cadastro);
@@ -425,6 +469,7 @@ export function App() {
       setForm(() => formVazio());
       setVista({ t: 'inicio' });
     } catch {
+      if (saiu() || avisou()) return;
       refazerConcluir.current = true;
       setFalhaSalvar(true);
     }
@@ -610,7 +655,18 @@ export function App() {
 
   const avisos = (
     <>
-      {falhaSalvar && (
+      {jaConcluido && (
+        <div className="gaps" id="ja-concluido" role="alert" tabIndex={-1}>
+          <h2>{JA_CONCLUIDO}</h2>
+          <p style={{ margin: '6px 0 0' }}>
+            O que você acabou de mudar aqui não foi salvo. Para mudar o cadastro, vá para a tela inicial e use “Editar cadastro”.
+          </p>
+          <button type="button" className="link" onClick={irAoInicio}>
+            Ir para a tela inicial
+          </button>
+        </div>
+      )}
+      {falhaSalvar && !jaConcluido && (
         <div className="gaps" role="alert">
           <h2>Não consegui salvar.</h2>
           <p style={{ margin: '6px 0 0' }}>
@@ -621,7 +677,7 @@ export function App() {
           </button>
         </div>
       )}
-      {itens.length > 0 && (
+      {itens.length > 0 && !jaConcluido && (
         <Faltas titulo={vista.t === 'onboarding' ? 'Falta isto para concluir' : 'Corrija antes de salvar'} itens={itens} aoIr={irFalta} />
       )}
       {desfazer && (

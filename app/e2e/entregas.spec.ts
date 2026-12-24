@@ -1,6 +1,7 @@
 // E2E da história 5.2 ("Minhas entregas"), com o servidor de verdade e banco temporário.
 import { expect, type Page } from '@playwright/test';
 import { DatabaseSync } from 'node:sqlite';
+import { segundaDe, somarDias, textoSemana } from '../shared/entregas.ts';
 import { dia, noBanco, test, type App } from './app.ts';
 
 const titulo = (p: Page) => p.getByRole('heading', { level: 1 });
@@ -168,4 +169,130 @@ test('E05-REQ-20: clique duplo não desfaz a troca, e a semana atual volta a ser
   const pedido = page.waitForRequest(ROTA);
   await focar(page);
   expect(new URL((await pedido).url()).search).toBe('');
+});
+
+// Ticket 5.3 -------------------------------------------------------------------
+
+/** O título da semana de `n` semanas atrás. */
+const semanaDe = (n: number) => textoSemana(somarDias(segundaDe(dia(0)), -7 * n));
+
+test('E05-REQ-14: o acerto do que saiu do edital fica na linha "Itens retirados do edital"', async ({ page, app }) => {
+  await app.semear();
+  const m = (nome: string, peso: number, assuntos: Record<string, string[]>) => ({
+    nome,
+    peso,
+    faixaBase: false,
+    assuntos: Object.entries(assuntos).map(([a, t]) => ({ nome: a, topicos: t.map((x) => ({ nome: x })) })),
+  });
+  await app.put('edital', { modo: 'aba', edital: [m('A', 30, { a: ['a1', 'a2', 'a3'], d: ['d1'] }), m('B', 10, { b: ['b1', 'b2'] })] });
+  expect((await fetch(`${app.url}/api/cadastro/concluir`, { method: 'POST' })).status).toBe(200);
+  await noBanco(
+    app,
+    `INSERT INTO registro_bloco (assunto_id, topico_id, atividade, tempo_tipo, iniciado_em, minutos, novas, novas_certas)
+     SELECT assunto_id, id, 'questoes', 'ativo', '${dia(0)}T08:00:00', 30, CASE nome WHEN 'a1' THEN 10 ELSE 14 END, 7
+       FROM topico WHERE nome IN ('a1', 'd1')`,
+  );
+  await page.goto(app.url);
+  await page.getByRole('button', { name: 'Editar cadastro' }).click();
+  await botao(page, 'Excluir assunto d').click();
+  await botao(page, 'Salvar edital').click();
+  await expect(page.getByText('Alterações salvas.')).toBeVisible();
+  await botao(page, 'Voltar à tela inicial').click();
+  await botao(page, 'Minhas entregas').click();
+  await expect(lista(page, 'Por matéria')).toHaveText([
+    'A1 de 3 tópicos70% em 10 questões',
+    'B0 de 2 tópicosAinda sem questões registradas',
+    'Itens retirados do edital50% em 14 questões',
+  ]);
+  await expect(totais(page).last()).toHaveText('Acerto limpo: 58% em 24 questões novas');
+});
+
+test('E05-REQ-16: se a troca de semana falhar, "Tentar de novo" abre a semana pedida, não a atual', async ({ page, app }) => {
+  await app.semear({ concluir: true });
+  await noBanco(app, registro('Sintaxe', 10, 7, 45, 14));
+  await abrir(page, app);
+  await expect(semana(page)).toHaveText(semanaDe(0));
+  const rota = '**/api/entregas?semana=*';
+  await page.route(rota, (r) => r.abort());
+  await botao(page, 'Semana anterior').click();
+  await expect(page.getByRole('alert')).toHaveText(/^Não consegui abrir suas entregas\./);
+  await page.unroute(rota);
+  await botao(page, 'Tentar de novo').click();
+  await expect(semana(page)).toHaveText(semanaDe(1));
+});
+
+test('E05-REQ-20: a resposta atrasada de uma troca de semana não desfaz a mais nova', async ({ page, app }) => {
+  await app.semear({ concluir: true });
+  await noBanco(app, registro('Sintaxe', 10, 7, 45, 28));
+  await abrir(page, app);
+  /** Prende a resposta do próximo pedido de semana. */
+  const prenderUma = async () => {
+    let soltar = () => {};
+    const espera = new Promise<void>((ok) => (soltar = ok));
+    let avisar = () => {};
+    const chegou = new Promise<void>((ok) => (avisar = ok));
+    await page.route(
+      '**/api/entregas?semana=*',
+      async (r) => {
+        const velha = await r.fetch();
+        avisar();
+        await espera;
+        await r.fulfill({ response: velha });
+      },
+      { times: 1 },
+    );
+    return {
+      chegou,
+      async soltar() {
+        const resposta = page.waitForResponse(ROTA);
+        soltar();
+        await resposta;
+        // Tempo para a troca errada aparecer, se houvesse.
+        await page.waitForTimeout(200);
+      },
+    };
+  };
+
+  // Duas vezes "Semana anterior", com a primeira resposta por último.
+  const a = await prenderUma();
+  await botao(page, 'Semana anterior').click();
+  await a.chegou;
+  await botao(page, 'Semana anterior').click();
+  await expect(semana(page)).toHaveText(semanaDe(1));
+  await a.soltar();
+  await expect(semana(page)).toHaveText(semanaDe(1));
+
+  // Os dois cliques acima pedem a mesma semana. Aqui a resposta presa é de outra.
+  const b = await prenderUma();
+  await botao(page, 'Semana anterior').click();
+  await b.chegou;
+  await botao(page, 'Próxima semana').click();
+  await expect(semana(page)).toHaveText(semanaDe(0));
+  await b.soltar();
+  await expect(semana(page)).toHaveText(semanaDe(0));
+});
+
+test('E05-REQ-13: o registro que termina de salvar com o painel aberto entra nos totais, sem recarregar', async ({ page, app }) => {
+  await app.semear({ concluir: true });
+  await page.goto(app.url);
+  // Preso antes de chegar ao servidor: o painel abre sem o bloco.
+  let soltar = () => {};
+  const espera = new Promise<void>((ok) => (soltar = ok));
+  await page.route('**/api/proximo/registrar', async (r) => {
+    await espera;
+    await r.continue();
+  });
+  await botao(page, 'Começar').click();
+  await botao(page, 'Registrar bloco').click();
+  for (const [nome, valor] of [['Questões feitas', '10'], ['Certas', '7'], ['Certas no chute', '0']]) await campo(page, nome).fill(valor);
+  const pedido = page.waitForRequest('**/api/proximo/registrar');
+  await botao(page, 'Salvar registro').click();
+  await pedido;
+  await botao(page, 'Minhas entregas').click();
+  await expect(totais(page).first()).toHaveText('0 blocos concluídos');
+  await page.evaluate(() => void ((window as any).marca = 1));
+  soltar();
+  await expect(totais(page).first()).toHaveText('1 bloco concluído');
+  await expect(totais(page).last()).toHaveText('Acerto limpo: 70% em 10 questões novas');
+  expect(await page.evaluate(() => (window as any).marca)).toBe(1);
 });

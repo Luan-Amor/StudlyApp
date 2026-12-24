@@ -20,7 +20,8 @@ export interface TopicosMateria {
 }
 /** O que a barra recebe de GET /api/edital-fechado. */
 export interface EditalFechado {
-  porcento: number;
+  /** Nulo = não dá para calcular: cadastro concluído sem matéria ou com matéria sem peso. */
+  porcento: number | null;
 }
 
 /**
@@ -45,13 +46,14 @@ export function topicosFechados(edital: readonly Materia[], registros: readonly 
   });
 }
 
-/** Cada matéria vale o seu peso, dividido por igual entre os tópicos dela. Inteiro, para baixo. */
-export function porcentoFechado(edital: readonly Materia[], topicos: readonly TopicosMateria[]): number {
+/** Cada matéria vale o seu peso, dividido por igual entre os tópicos dela. Inteiro, para baixo; nulo se faltar matéria ou peso. */
+export function porcentoFechado(edital: readonly Materia[], topicos: readonly TopicosMateria[]): number | null {
+  if (!edital.length || edital.some((m) => m.peso === null)) return null;
   const total = topicos.reduce((n, t) => n + t.total, 0);
   const fechados = topicos.reduce((n, t) => n + t.fechados, 0);
   if (!fechados) return 0;
   if (fechados === total) return 100;
-  const peso = edital.map((m) => m.peso ?? 0);
+  const peso = edital.map((m) => m.peso!);
   const soma = peso.reduce((a, b) => a + b, 0);
   const parte = topicos.reduce((n, t, i) => n + (t.total ? (peso[i] * t.fechados) / t.total : 0), 0);
   // A folga desfaz o erro das frações: 29,999999999 é 30. Só chega a 100 com tudo fechado.

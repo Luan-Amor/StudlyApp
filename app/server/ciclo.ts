@@ -38,7 +38,7 @@ const soBase = (c: Cadastro) => c.edital.every((m) => m.faixaBase) || especifica
 const cicloAtual = (db: DatabaseSync) =>
   db.prepare('SELECT id, registro_ate FROM ciclo ORDER BY id DESC LIMIT 1').get() as CicloAtual | undefined;
 
-/** Concluído, com edital e semana completos: um rascunho pela metade não mexe no ciclo. */
+/** Concluído, com edital e semana completos: com peso ou limite faltando, o cadastro concluído não mexe no ciclo. */
 const pronto = (c: Cadastro, hoje: string) =>
   c.concluido && !faltas(c, hoje, 'edital').length && !faltas(c, hoje, 'semana').length;
 

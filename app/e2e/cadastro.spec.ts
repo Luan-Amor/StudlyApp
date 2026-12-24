@@ -593,3 +593,434 @@ test('E04-REQ-29: em duas abas, "Desfazer" e salvar na aba antiga devolve o assu
   expect(retirados(app)).toEqual([]);
   expect(registrosDe(app)).toEqual(registros);
 });
+
+// Ticket 5.3: aba esquecida no primeiro acesso, com o cadastro já concluído em outra ----------
+
+const TEXTO_AVISO =
+  'O cadastro foi concluído enquanto esta tela estava aberta.' +
+  'O que você acabou de mudar aqui não foi salvo. Para mudar o cadastro, vá para a tela inicial e use “Editar cadastro”.' +
+  'Ir para a tela inicial';
+const aviso = (p: Page) => p.getByRole('alert').filter({ hasText: 'O cadastro foi concluído' });
+const naoSalvou = (p: Page) => p.getByRole('alert').filter({ hasText: 'Não consegui salvar.' });
+const faltaIsto = (p: Page) => p.getByRole('heading', { name: 'Falta isto para concluir' });
+const inicio = (p: Page) => p.getByRole('heading', { name: 'Próximo bloco' });
+const passo3 = (p: Page) => p.getByRole('heading', { name: 'Como é a sua semana?' });
+const concluirNaTela = (p: Page) => p.getByRole('button', { name: 'Concluir cadastro' }).click();
+const irAoInicio = (p: Page) => p.getByRole('button', { name: 'Ir para a tela inicial' }).click();
+const foto = async (app: App) => ({ cadastro: await app.ler(), registros: consultar(app, 'SELECT * FROM registro_bloco ORDER BY id') });
+
+/** Só o aviso da conclusão, com a barra (INV-11) em 37%. */
+async function soOAviso(p: Page) {
+  await expect(aviso(p)).toHaveCount(1);
+  await expect(aviso(p)).toHaveText(TEXTO_AVISO);
+  await expect(naoSalvou(p)).toHaveCount(0);
+  await expect(p.getByRole('button', { name: 'Tentar de novo' })).toHaveCount(0);
+  await expect(faltaIsto(p)).toHaveCount(0);
+  await expect(p.locator('header.barra')).toHaveText('Edital fechado: 37%');
+}
+
+/** Grava pela API pesos 30 e 10, prova e semana. */
+async function completar(app: App) {
+  const { edital } = await app.ler();
+  await app.put('edital', { modo: 'aba', edital: edital.map((m: any, i: number) => ({ ...m, peso: [30, 10][i] })) });
+  await app.put('prova', { modo: 'aba', data: dia(90) });
+  await app.put('semana', {
+    modo: 'aba',
+    semana: [0, 1, 2, 3, 4, 5, 6].map((d) => ({ tipo: 'sono', dia: d, inicio: 1380, fim: 420 })),
+    limites: Array(7).fill(60),
+  });
+}
+
+/** Abre o primeiro acesso com A e B, sem peso, prova nem semana; ou com tudo preenchido. */
+async function abaAntiga(p: Page, app: App, completa: boolean) {
+  const m = (nome: string, topicos: string[]) => ({
+    nome,
+    peso: null,
+    faixaBase: false,
+    assuntos: [{ nome: `Assunto ${nome}`, topicos: topicos.map((t) => ({ nome: t })) }],
+  });
+  await app.put('edital', { modo: 'rascunho', edital: [m('A', ['a1', 'a2', 'a3']), m('B', ['b1', 'b2'])] });
+  if (completa) await completar(app);
+  await p.goto(app.url);
+  await expect(nomeMateria(p).first()).toHaveValue('A');
+}
+
+/** Fecha a1 e b1: 37%. Com o app aberto, porque `noBanco` o reiniciaria em outra porta. */
+function fecharTopicos(app: App) {
+  const db = new DatabaseSync(app.dbPath);
+  for (const t of ['a1', 'b1'])
+    db.exec(`INSERT INTO registro_bloco (assunto_id, topico_id, atividade, tempo_tipo, iniciado_em, minutos, novas, novas_certas)
+             SELECT assunto_id, id, 'questoes', 'ativo', '${dia(0)}T08:00:00', 30, 10, 7 FROM topico WHERE nome = '${t}'`);
+  db.close();
+}
+
+/** Por fora da aba aberta: completa, conclui e registra. De volta à janela, a barra marca 37%. Devolve o que ficou gravado. */
+async function concluirPorFora(p: Page, app: App) {
+  await completar(app);
+  expect((await fetch(`${app.url}/api/cadastro/concluir`, { method: 'POST' })).status).toBe(200);
+  fecharTopicos(app);
+  await p.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(p.locator('header.barra')).toHaveText('Edital fechado: 37%');
+  return foto(app);
+}
+
+/** Conta os pedidos de conclusão feitos pela tela. */
+function contarConclusoes(p: Page) {
+  const c = { n: 0 };
+  p.on('request', (r) => {
+    if (r.url().endsWith('/api/cadastro/concluir')) c.n++;
+  });
+  return c;
+}
+
+/** Segura os pedidos da rota até `soltar`; com `depois`, o servidor já os atendeu; com `perder`, a resposta se perde. `chegou`: há um preso. */
+async function reter(p: Page, rota: string, depois = false, perder = false) {
+  let soltar = () => {};
+  const espera = new Promise<void>((ok) => (soltar = ok));
+  let avisar = () => {};
+  const chegou = new Promise<void>((ok) => (avisar = ok));
+  await p.route(rota, async (r) => {
+    const resposta = depois ? await r.fetch() : null;
+    avisar();
+    await espera;
+    if (perder) await r.abort();
+    else if (resposta) await r.fulfill({ response: resposta });
+    else await r.continue();
+  });
+  return { soltar, chegou };
+}
+
+/** "Editar cadastro" com o que está gravado, sem avisos. */
+async function edicaoComOGravado(p: Page) {
+  await expect(p.getByRole('heading', { name: 'Seu cadastro' })).toBeVisible();
+  await expect(p.getByRole('alert').filter({ hasText: /./ })).toHaveCount(0);
+  await expect(nomeMateria(p)).toHaveCount(2);
+  await expect(nomeMateria(p).nth(0)).toHaveValue('A');
+  await expect(nomeMateria(p).nth(1)).toHaveValue('B');
+  await expect(p.getByRole('textbox', { name: 'Peso de A' })).toHaveValue('30');
+  await expect(p.getByRole('textbox', { name: 'Peso de B' })).toHaveValue('10');
+  await p.getByRole('tab', { name: 'Data da prova' }).click();
+  await expect(p.locator('#data')).toHaveValue(dia(90));
+  await p.getByRole('tab', { name: 'Semana-tipo' }).click();
+  for (const d of [0, 1, 2, 3, 4, 5, 6]) await expect(p.locator(`#limite-${d}`)).toHaveValue('1 h');
+  await expect(p.getByRole('button', { name: /^Sono de .*Alterar$/ })).not.toHaveCount(0);
+  await expect(p.getByRole('button', { name: /^Trabalho de .*Alterar$/ })).toHaveCount(0);
+  await expect(p.getByRole('alert').filter({ hasText: /./ })).toHaveCount(0);
+}
+
+test('E05-REQ-22: mudar o nome na aba antiga avisa, mantém o foco e o digitado, e nada muda no banco', async ({ page, app }) => {
+  await abaAntiga(page, app, false);
+  const gravado = await concluirPorFora(page, app);
+  await nomeMateria(page).first().fill('A mudada');
+  await page.keyboard.press('Tab');
+  await soOAviso(page);
+  await expect(nomeMateria(page).first()).toHaveValue('A mudada');
+  await expect(page.getByRole('textbox', { name: 'Peso de A mudada' })).toBeFocused();
+  expect(await foto(app)).toEqual(gravado);
+  // Desfazer a mudança à mão não gera pedido, mas o aviso continua.
+  await nomeMateria(page).first().fill('A');
+  await page.keyboard.press('Tab');
+  await page.waitForTimeout(200);
+  await soOAviso(page);
+});
+
+test('E05-REQ-22: o aviso vale nos passos 2 e 3 e fica, um só, ao trocar de passo e mudar outra coisa', async ({ page, app }) => {
+  await abaAntiga(page, app, false);
+  const gravado = await concluirPorFora(page, app);
+  await passo(page, 'Data da prova').click();
+  await page.locator('#data').fill(dia(30));
+  await soOAviso(page);
+  await expect(page.locator('#data')).toBeFocused();
+  await expect(page.locator('#data')).toHaveValue(dia(30));
+
+  await passo(page, 'Semana-tipo').click();
+  await soOAviso(page);
+  await page.getByRole('button', { name: 'Todos os dias' }).click();
+  await page.locator('#f-inicio').fill('08:00');
+  await page.locator('#f-fim').fill('09:00');
+  const recusa = page.waitForResponse('**/api/cadastro/semana');
+  await page.getByRole('button', { name: 'Adicionar faixa' }).click();
+  expect((await recusa).status()).toBe(422);
+  await expect(page.getByRole('button', { name: /08:00–09:00.*Alterar$/ })).toHaveCount(7);
+  await soOAviso(page);
+  await passo(page, 'Data da prova').click();
+  await soOAviso(page);
+  await expect(page.locator('#data')).toHaveValue(dia(30));
+  expect(await foto(app)).toEqual(gravado);
+});
+
+test('E05-REQ-22: no passo 3, a primeira mudança já traz o aviso', async ({ page, app }) => {
+  await abaAntiga(page, app, false);
+  const gravado = await concluirPorFora(page, app);
+  await passo(page, 'Semana-tipo').click();
+  await page.locator('#limite-1').fill('2');
+  await page.keyboard.press('Tab');
+  await expect(aviso(page)).toHaveText(TEXTO_AVISO);
+  await expect(naoSalvou(page)).toHaveCount(0);
+  await expect(page.locator('#limite-1')).toHaveValue('2');
+  await expect(page.locator('#limite-2')).toBeFocused();
+  expect(await foto(app)).toEqual(gravado);
+});
+
+test('E05-REQ-22: o aviso toma o lugar de "Não consegui salvar."', async ({ page, app }) => {
+  await abaAntiga(page, app, false);
+  await page.route('**/api/cadastro/edital', (r) => r.abort());
+  await nomeMateria(page).first().fill('A mudada');
+  await page.keyboard.press('Tab');
+  await expect(naoSalvou(page)).toBeVisible();
+  const gravado = await concluirPorFora(page, app);
+  await page.unroute('**/api/cadastro/edital');
+  await page.getByRole('button', { name: 'Tentar de novo' }).click();
+  await soOAviso(page);
+  await expect(nomeMateria(page).first()).toHaveValue('A mudada');
+  expect(await foto(app)).toEqual(gravado);
+});
+
+for (const completa of [true, false]) {
+  test(`E05-REQ-22: com o aviso à vista, "Concluir cadastro" só leva o foco a ele (aba ${completa ? 'completa' : 'com faltas'})`, async ({ page, app }) => {
+    await abaAntiga(page, app, completa);
+    const gravado = await concluirPorFora(page, app);
+    const conclusoes = contarConclusoes(page);
+    await nomeMateria(page).first().fill('A mudada');
+    await page.keyboard.press('Tab');
+    await expect(aviso(page)).toBeVisible();
+    await passo(page, 'Semana-tipo').click();
+    await concluirNaTela(page);
+    await expect(aviso(page)).toBeFocused();
+    await soOAviso(page);
+    await expect(passo3(page)).toBeVisible();
+    await expect(faltaIsto(page)).toHaveCount(0);
+    expect(conclusoes.n).toBe(0);
+    expect(await foto(app)).toEqual(gravado);
+  });
+}
+
+test('E05-REQ-22: "Concluir cadastro" com a última mudança ainda em envio, e recusada, leva ao aviso', async ({ page, app }) => {
+  await abaAntiga(page, app, true);
+  const gravado = await concluirPorFora(page, app);
+  const conclusoes = contarConclusoes(page);
+  await passo(page, 'Semana-tipo').click();
+  const envio = await reter(page, '**/api/cadastro/semana');
+  await page.locator('#limite-1').fill('2');
+  await concluirNaTela(page);
+  await envio.chegou;
+  await expect(aviso(page)).toHaveCount(0);
+  envio.soltar();
+  await expect(aviso(page)).toBeFocused();
+  await expect(aviso(page)).toHaveText(TEXTO_AVISO);
+  await expect(naoSalvou(page)).toHaveCount(0);
+  await expect(passo3(page)).toBeVisible();
+  await expect(page.locator('#limite-1')).toHaveValue('2');
+  expect(conclusoes.n).toBe(0);
+  expect(await foto(app)).toEqual(gravado);
+});
+
+test('E05-REQ-22: "Ir para a tela inicial" abre o que está gravado; "Editar cadastro" não traz o digitado', async ({ page, app }) => {
+  await abaAntiga(page, app, false);
+  const gravado = await concluirPorFora(page, app);
+  await nomeMateria(page).first().fill('A mudada');
+  await page.keyboard.press('Tab');
+  await passo(page, 'Data da prova').click();
+  await page.locator('#data').fill(dia(30));
+  await soOAviso(page);
+  await irAoInicio(page);
+  await expect(inicio(page)).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: /./ })).toHaveCount(0);
+  await expect(page.locator('header.barra')).toHaveText('Edital fechado: 37%');
+  await page.getByRole('button', { name: 'Editar cadastro' }).click();
+  await edicaoComOGravado(page);
+  expect(await foto(app)).toEqual(gravado);
+});
+
+test('E05-REQ-22: se a leitura falhar na saída, "Não consegui abrir seu cadastro"; "Tentar de novo" abre a tela inicial', async ({ page, app }) => {
+  await abaAntiga(page, app, false);
+  await concluirPorFora(page, app);
+  await nomeMateria(page).first().fill('A mudada');
+  await page.keyboard.press('Tab');
+  await expect(aviso(page)).toBeVisible();
+  await page.route('**/api/cadastro', (r) => r.abort());
+  await irAoInicio(page);
+  await expect(page.getByRole('heading', { name: 'Não consegui abrir seu cadastro' })).toBeVisible();
+  await expect(page.locator('header.barra')).toHaveText('Edital fechado: 37%');
+  await page.unroute('**/api/cadastro');
+  await page.getByRole('button', { name: 'Tentar de novo' }).click();
+  await expect(inicio(page)).toBeVisible();
+  await expect(aviso(page)).toHaveCount(0);
+});
+
+test('E05-REQ-22: recusa que chega depois da saída não mostra aviso em "Editar cadastro"', async ({ page, app }) => {
+  await abaAntiga(page, app, true);
+  await concluirPorFora(page, app);
+  await passo(page, 'Semana-tipo').click();
+  await page.locator('#limite-1').fill('2');
+  await page.keyboard.press('Tab');
+  await expect(aviso(page)).toBeVisible();
+  const envio = await reter(page, '**/api/cadastro/semana');
+  // O campo com foco grava ao clicar na saída.
+  await page.locator('#limite-2').fill('3');
+  await irAoInicio(page);
+  await envio.chegou;
+  await expect(inicio(page)).toBeVisible();
+  await page.getByRole('button', { name: 'Editar cadastro' }).click();
+  await expect(page.getByRole('heading', { name: 'Seu cadastro' })).toBeVisible();
+  const recusa = page.waitForResponse('**/api/cadastro/semana');
+  envio.soltar();
+  expect((await recusa).status()).toBe(422);
+  await page.waitForTimeout(200);
+  await edicaoComOGravado(page);
+});
+
+test('aba antiga sem mudança: completa, "Concluir cadastro" abre a tela inicial, sem aviso', async ({ page, app }) => {
+  await abaAntiga(page, app, true);
+  await concluirPorFora(page, app);
+  await passo(page, 'Semana-tipo').click();
+  await concluirNaTela(page);
+  await expect(inicio(page)).toBeVisible();
+  await expect(aviso(page)).toHaveCount(0);
+});
+
+test('aba antiga sem mudança: com faltas, mostra o que falta; o aviso vem na primeira mudança', async ({ page, app }) => {
+  await abaAntiga(page, app, false);
+  const gravado = await concluirPorFora(page, app);
+  await passo(page, 'Semana-tipo').click();
+  await concluirNaTela(page);
+  await expect(faltaIsto(page)).toBeVisible();
+  await expect(aviso(page)).toHaveCount(0);
+  await passo(page, 'Edital').click();
+  await page.getByRole('textbox', { name: 'Peso de A' }).fill('5');
+  await page.keyboard.press('Tab');
+  await soOAviso(page);
+  expect(await foto(app)).toEqual(gravado);
+});
+
+test('rascunho recusado por outro motivo continua em "Não consegui salvar.", e "Tentar de novo" grava', async ({ page, app }) => {
+  await abaAntiga(page, app, false);
+  await page.route('**/api/cadastro/edital', (r) => r.fulfill({ status: 422, json: { erros: ['Outro motivo.'] } }));
+  await nomeMateria(page).first().fill('A mudada');
+  await page.keyboard.press('Tab');
+  await expect(naoSalvou(page)).toBeVisible();
+  await expect(aviso(page)).toHaveCount(0);
+  await page.unroute('**/api/cadastro/edital');
+  await page.getByRole('button', { name: 'Tentar de novo' }).click();
+  await expect(naoSalvou(page)).toHaveCount(0);
+  await expect.poll(async () => (await app.ler()).edital[0].nome).toBe('A mudada');
+});
+
+/** "Concluir cadastro" nesta aba, com a resposta presa depois de gravada; com `perder`, ela nunca chega. */
+async function concluindo(p: Page, app: App, perder = false) {
+  await abaAntiga(p, app, true);
+  await passo(p, 'Semana-tipo').click();
+  const resposta = await reter(p, '**/api/cadastro/concluir', true, perder);
+  await concluirNaTela(p);
+  await resposta.chegou;
+  return { ...resposta, gravado: await foto(app) };
+}
+
+test('E05-REQ-22: mudança durante o "Concluir cadastro", no campo ainda com foco: fica no passo 3, com o aviso', async ({ page, app }) => {
+  const { soltar, gravado } = await concluindo(page, app);
+  expect(gravado.cadastro.concluido).toBe(true);
+  await page.locator('#limite-1').fill('2');
+  await expect(page.locator('#limite-1')).toBeFocused();
+  soltar();
+  await expect(aviso(page)).toBeFocused();
+  await expect(aviso(page)).toHaveText(TEXTO_AVISO);
+  await expect(naoSalvou(page)).toHaveCount(0);
+  await expect(passo3(page)).toBeVisible();
+  await expect(page.locator('#limite-1')).toHaveValue('2');
+  expect(await foto(app)).toEqual(gravado);
+  await irAoInicio(page);
+  await expect(inicio(page)).toBeVisible();
+  await expect(aviso(page)).toHaveCount(0);
+});
+
+test('E05-REQ-22: mudança já recusada quando chega a resposta do "Concluir cadastro": fica no passo 3', async ({ page, app }) => {
+  const { soltar, gravado } = await concluindo(page, app);
+  await page.locator('#limite-1').fill('2');
+  await page.keyboard.press('Tab');
+  await expect(aviso(page)).toBeVisible();
+  await expect(page.locator('#limite-2')).toBeFocused();
+  soltar();
+  await expect(aviso(page)).toBeFocused();
+  await expect(passo3(page)).toBeVisible();
+  await expect(page.locator('#limite-1')).toHaveValue('2');
+  expect(await foto(app)).toEqual(gravado);
+});
+
+test('mudança durante o "Concluir cadastro" que falha por outro motivo: "Não consegui salvar.", e tentar de novo leva ao aviso', async ({ page, app }) => {
+  const { soltar, gravado } = await concluindo(page, app);
+  await page.route('**/api/cadastro/semana', (r) => r.abort());
+  await page.locator('#limite-1').fill('2');
+  soltar();
+  await expect(naoSalvou(page)).toBeVisible();
+  await expect(aviso(page)).toHaveCount(0);
+  await expect(passo3(page)).toBeVisible();
+  await expect(page.locator('#limite-1')).toBeFocused();
+  await expect(page.locator('#limite-1')).toHaveValue('2');
+  await page.unroute('**/api/cadastro/semana');
+  await page.getByRole('button', { name: 'Tentar de novo' }).click();
+  await expect(aviso(page)).toBeFocused();
+  await expect(naoSalvou(page)).toHaveCount(0);
+  await expect(passo3(page)).toBeVisible();
+  expect(await foto(app)).toEqual(gravado);
+});
+
+test('a resposta atrasada do "Concluir cadastro" não tira o usuário de "Editar cadastro"', async ({ page, app }) => {
+  const { soltar } = await concluindo(page, app);
+  await page.locator('#limite-1').fill('2');
+  await page.keyboard.press('Tab');
+  await irAoInicio(page);
+  await expect(inicio(page)).toBeVisible();
+  await page.getByRole('button', { name: 'Editar cadastro' }).click();
+  const resposta = page.waitForResponse('**/api/cadastro/concluir');
+  soltar();
+  await resposta;
+  await page.waitForTimeout(200);
+  await edicaoComOGravado(page);
+});
+
+test('E05-REQ-22: resposta do "Concluir cadastro" perdida, com a mudança já recusada: foco no aviso, no passo 3', async ({ page, app }) => {
+  const { soltar } = await concluindo(page, app, true);
+  await page.locator('#limite-1').fill('2');
+  await page.keyboard.press('Tab');
+  await expect(aviso(page)).toBeVisible();
+  soltar();
+  await expect(aviso(page)).toBeFocused();
+  await expect(naoSalvou(page)).toHaveCount(0);
+  await expect(passo3(page)).toBeVisible();
+});
+
+test('a perda da resposta do "Concluir cadastro" depois da saída não mostra aviso em "Editar cadastro"', async ({ page, app }) => {
+  const { soltar } = await concluindo(page, app, true);
+  await page.locator('#limite-1').fill('2');
+  await page.keyboard.press('Tab');
+  await irAoInicio(page);
+  await expect(inicio(page)).toBeVisible();
+  await page.getByRole('button', { name: 'Editar cadastro' }).click();
+  const perdida = page.waitForEvent('requestfailed', (r) => r.url().endsWith('/api/cadastro/concluir'));
+  soltar();
+  await perdida;
+  await page.waitForTimeout(200);
+  await edicaoComOGravado(page);
+});
+
+test('E05-REQ-22: "Concluir cadastro" recusado, com a mudança já recusada: foco no aviso, sem a lista de faltas', async ({ page, app }) => {
+  await abaAntiga(page, app, true);
+  await concluirPorFora(page, app);
+  await passo(page, 'Semana-tipo').click();
+  let soltar = () => {};
+  const espera = new Promise<void>((ok) => (soltar = ok));
+  await page.route('**/api/cadastro/concluir', async (r) => {
+    await espera;
+    await r.fulfill({ status: 422, json: { erros: ['Falta algo.'] } });
+  });
+  const pedido = page.waitForRequest('**/api/cadastro/concluir');
+  await concluirNaTela(page);
+  await pedido;
+  await page.locator('#limite-1').fill('2');
+  await page.keyboard.press('Tab');
+  await expect(aviso(page)).toBeVisible();
+  soltar();
+  await expect(aviso(page)).toBeFocused();
+  await soOAviso(page);
+  await expect(passo3(page)).toBeVisible();
+});

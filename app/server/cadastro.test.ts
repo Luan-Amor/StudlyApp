@@ -4,7 +4,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { start, type Running } from './index.ts';
-import { hojeLocal, LIMITE_ALTO, LIMITE_NEGATIVO, LIMITE_TEXTO, SEMANA_CURTA, SEMANA_SEM_ESTUDO, type Cadastro, type Materia } from '../shared/cadastro.ts';
+import { hojeLocal, JA_CONCLUIDO, LIMITE_ALTO, LIMITE_NEGATIVO, LIMITE_TEXTO, SEMANA_CURTA, SEMANA_SEM_ESTUDO, type Cadastro, type Materia } from '../shared/cadastro.ts';
 
 const tmp = mkdtempSync(join(tmpdir(), 'studly-cadastro-'));
 after(() => rmSync(tmp, { recursive: true, force: true }));
@@ -264,6 +264,73 @@ test('entrada malformada = 400; método errado = 405', async () => {
     assert.equal((await a.api.raw('POST', '/api/cadastro/edital', {})).status, 405);
     const r = await fetch(`http://127.0.0.1:${a.port}/api/cadastro/prova`, { method: 'PUT', body: '{' });
     assert.equal(r.status, 400);
+  } finally {
+    await a.close();
+  }
+});
+
+/** Edital, prova, semana e limites gravados, concluídos, com um registro de questões. */
+async function concluido() {
+  const a = await app();
+  await a.api.edital(EDITAL);
+  await a.api.prova(dia(30));
+  await a.api.semana(SONO_TODOS, 'rascunho', LIMITES);
+  assert.equal((await a.api.concluir()).status, 200);
+  a.db.exec(`INSERT INTO registro_bloco (assunto_id, atividade, tempo_tipo, iniciado_em, minutos, novas, novas_certas)
+             SELECT id, 'questoes', 'ativo', '${dia(0)}T08:00:00', 30, 10, 7 FROM assunto WHERE nome = 'Sintaxe'`);
+  return a;
+}
+
+test('E05-REQ-21: com o cadastro concluído, o rascunho das três seções é recusado só com esse motivo, e nada muda', async () => {
+  assert.equal(JA_CONCLUIDO, 'O cadastro foi concluído enquanto esta tela estava aberta.');
+  const a = await concluido();
+  try {
+    const { edital } = (await a.api.get()).body as Cadastro;
+    const foto = () =>
+      ['cadastro', 'materia', 'assunto', 'topico', 'prova', 'faixa_horario', 'limite_dia', 'bloco_planejado', 'registro_bloco'].map((t) =>
+        a.db.prepare(`SELECT * FROM ${t}`).all(),
+      );
+    const antes = foto();
+    assert.ok(antes.every((l) => l.length > 0));
+    const mudancas = () => (a.db.prepare('SELECT total_changes() AS n').get() as { n: number }).n;
+    const n = mudancas();
+    const trabalho = { tipo: 'trabalho', dia: 1, inicio: 480, fim: 1020 };
+    const casos: [string, () => Promise<Resp>][] = [
+      ['edital igual', () => a.api.edital(edital)],
+      ['edital sem pesos', () => a.api.edital(edital.map((m) => ({ ...m, peso: null })))],
+      ['edital vazio', () => a.api.edital([])],
+      ['prova vazia', () => a.api.prova(null)],
+      ['outra data', () => a.api.prova(dia(60))],
+      ['semana e limites vazios', () => a.api.semana([], 'rascunho', SEM_LIMITES)],
+      ['semana sem limites no corpo', () => a.api.semana([])],
+      // Com outros erros de conteúdo, o motivo continua um só.
+      ['matéria sem nome e peso negativo', () => a.api.edital([{ nome: ' ', peso: -1, faixaBase: false, assuntos: [] }])],
+      ['prova passada', () => a.api.prova(dia(-1))],
+      ['faixas sobrepostas', () => a.api.semana([trabalho, { ...trabalho, tipo: 'curso' }], 'rascunho', LIMITES)],
+      ['limite negativo', () => a.api.semana(SONO_TODOS, 'rascunho', LIMITES.map(() => -1))],
+    ];
+    for (const [nome, pedir] of casos) {
+      assert.deepEqual(await pedir(), { status: 422, body: { erros: [JA_CONCLUIDO] } }, nome);
+      assert.deepEqual(foto(), antes, nome);
+      assert.equal(mudancas(), n, nome);
+    }
+  } finally {
+    await a.close();
+  }
+});
+
+test('com o cadastro concluído, o rascunho malformado continua 400', async () => {
+  const a = await concluido();
+  try {
+    const { edital } = (await a.api.get()).body as Cadastro;
+    const casos: [string, () => Promise<Resp>][] = [
+      ['edital não é lista', () => a.api.edital('x')],
+      ['id repetido', () => a.api.edital([edital[0], edital[0]])],
+      ['semana não é lista', () => a.api.semana('x')],
+      ['limites com uma posição', () => a.api.semana(SONO_TODOS, 'rascunho', [60])],
+      ['data não é texto', () => a.api.raw('PUT', '/api/cadastro/prova', { modo: 'rascunho', data: 5 })],
+    ];
+    for (const [nome, pedir] of casos) assert.equal((await pedir()).status, 400, nome);
   } finally {
     await a.close();
   }

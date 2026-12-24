@@ -224,3 +224,51 @@ test('E05-REQ-08: a barra muda com o usuário digitando: foco, cursor e texto fi
   await page.keyboard.type('4');
   await expect(feitas).toHaveValue('14');
 });
+
+// Ticket 5.3 -------------------------------------------------------------------
+
+test('E05-REQ-10/23: concluído com pesos faltando: aviso no lugar da barra, o resto funciona, e salvar os pesos a traz de volta', async ({ page, app }) => {
+  await semear(app);
+  await noBanco(
+    app,
+    `INSERT INTO registro_bloco (assunto_id, topico_id, atividade, tempo_tipo, iniciado_em, minutos, novas, novas_certas)
+     SELECT assunto_id, id, 'questoes', 'ativo', '${dia(0)}T08:00:00', 30, 10, 7 FROM topico WHERE nome = 'a1';
+     UPDATE materia SET peso = NULL;`,
+  );
+  await page.goto(app.url);
+  await expect(titulo(page)).toHaveText('Próximo bloco');
+  await expect(barra(page)).toHaveText(FALHA);
+  await expect(barra(page).locator('.trilho')).toHaveCount(0);
+  await marcar(page);
+  await botao(page, 'Minhas entregas').click();
+  await expect(page.locator('.totais li').first()).toHaveText('1 bloco concluído');
+  await expect(barra(page)).toHaveText(FALHA);
+  await botao(page, 'Voltar à tela inicial').click();
+  await page.getByRole('button', { name: 'Editar cadastro' }).click();
+  await page.getByRole('textbox', { name: 'Peso de A' }).fill('30');
+  await page.getByRole('textbox', { name: 'Peso de B' }).fill('10');
+  await botao(page, 'Salvar edital').click();
+  await expect(page.getByText('Alterações salvas.')).toBeVisible();
+  await da(page, 25);
+  await semRecarregar(page);
+});
+
+test('E05-REQ-02: a revisão, com "O assunto todo" pré-escolhido, fecha todos os tópicos do assunto', async ({ page, app }) => {
+  await semear(app);
+  await noBanco(
+    app,
+    `INSERT INTO registro_bloco (assunto_id, topico_id, atividade, tempo_tipo, iniciado_em, minutos, novas, novas_certas)
+     SELECT assunto_id, id, 'questoes', 'ativo', '${dia(-2)}T08:00:00', 30, 10, 6 FROM topico WHERE nome = 'a1'`,
+  );
+  await page.goto(app.url);
+  await expect(page.locator('.proximo')).toContainText('Revisão (ativo)');
+  await da(page, 0);
+  await botao(page, 'Começar').click();
+  await botao(page, 'Registrar bloco').click();
+  await expect(campo(page, 'Tópico').locator('option:checked')).toHaveText('O assunto todo');
+  for (const [nome, valor] of [['Questões refeitas', '0'], ['Questões feitas', '10'], ['Certas', '7'], ['Certas no chute', '0']])
+    await campo(page, nome).fill(valor);
+  await botao(page, 'Salvar registro').click();
+  await expect(page.locator('.resumo')).toBeVisible();
+  await da(page, 75);
+});

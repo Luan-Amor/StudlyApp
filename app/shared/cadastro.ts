@@ -149,6 +149,8 @@ export function textoConflito(c: Conflito): string {
 
 export const NAO_SALVOU_UM = 'A faixa não foi salva. Mude o horário de uma das duas.';
 export const NAO_SALVOU_VARIOS = 'Nenhum dos dias foi salvo. Mude o horário ou tire os dias em conflito.';
+/** Recusa do rascunho com o cadastro concluído; a tela a reconhece por este texto e o usa no aviso. */
+export const JA_CONCLUIDO = 'O cadastro foi concluído enquanto esta tela estava aberta.';
 export const INICIO_IGUAL_FIM = 'O início e o fim são iguais. Mude um dos dois.';
 
 /** Todos os pares em conflito numa semana inteira (o servidor confere assim). */

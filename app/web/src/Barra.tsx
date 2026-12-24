@@ -16,7 +16,7 @@ export function Barra() {
     const n = ++pedido.current;
     let r: number | 'falha';
     try {
-      r = (await api.editalFechado()).porcento;
+      r = (await api.editalFechado()).porcento ?? 'falha';
     } catch {
       r = 'falha';
     }

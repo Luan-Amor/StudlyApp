@@ -7,6 +7,7 @@ import {
   faltas,
   dataErro,
   hojeLocal,
+  JA_CONCLUIDO,
   limiteErro,
   LIMITE_TEXTO,
   NOME_DIA,
@@ -185,6 +186,14 @@ function protegido(fn: () => Resultado): Resultado {
   }
 }
 
+/**
+ * O rascunho é do primeiro acesso: com o cadastro concluído, vem de uma tela antiga e apagaria o que está
+ * gravado. Vem depois de conferir a forma do corpo (400) e antes das regras de conteúdo.
+ */
+function recusarRascunho(db: DatabaseSync, modo: Modo): Resultado | null {
+  return modo === 'rascunho' && lerCadastro(db).concluido ? { ok: false, status: 422, erros: [JA_CONCLUIDO] } : null;
+}
+
 // Edital --------------------------------------------------------------------
 
 /**
@@ -256,6 +265,8 @@ export function salvarEdital(db: DatabaseSync, corpo: unknown, hoje = hojeLocal(
         });
       });
     });
+    const recusa = recusarRascunho(db, modo);
+    if (recusa) return recusa;
     if (modo === 'aba') {
       for (const f of faltas({ edital, prova: null, semana: [], limites: [] }, hoje, 'edital')) erros.push(f.texto);
     }
@@ -337,6 +348,8 @@ export function salvarProva(db: DatabaseSync, corpo: unknown, hoje = hojeLocal()
     const b = obj(corpo);
     const modo = modoDe(b.modo);
     const data = b.data === null || b.data === undefined || b.data === '' ? null : texto(b.data);
+    const recusa = recusarRascunho(db, modo);
+    if (recusa) return recusa;
     // Rascunho aceita apagar a data (fica sem data); o que vier preenchido segue a mesma regra da tela.
     if (data !== null || modo === 'aba') {
       const e = dataErro(data, hoje);
@@ -364,6 +377,8 @@ export function salvarSemana(db: DatabaseSync, corpo: unknown, hoje = hojeLocal(
     const semana = lerSemana(b.semana);
     const { limites, erros } =
       b.limites === undefined ? { limites: lerCadastro(db).limites, erros: [] as string[] } : lerLimites(b.limites);
+    const recusa = recusarRascunho(db, modo);
+    if (recusa) return recusa;
 
     for (const f of semana) {
       const e = faixaErro(f);
