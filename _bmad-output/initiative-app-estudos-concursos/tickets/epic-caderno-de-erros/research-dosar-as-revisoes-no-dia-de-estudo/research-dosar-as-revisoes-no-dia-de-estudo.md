@@ -82,11 +82,11 @@ O `NOT EXISTS` precisa do filtro `atividade = 'revisao'`: um bloco do ciclo conc
 
 ## Testes existentes
 
-Quebram 9 dos 264 (medido):
+Quebram 9 dos 264 (medido). Os ajustes de T e o do banco v2 foram testados no protótipo; os outros são sugestão:
 
-| Teste | Por quê | Ajuste conferido |
+| Teste | Por quê | Ajuste |
 | --- | --- | --- |
-| `server/caderno.test.ts:255` (dívida primeiro) | Duas revisões no dia, e `reg(b2, HOJE)` gasta 40 min de hoje (sem bloco, D41) | T = 120 resolve a `:263`; a `:273` não passa com nenhum T testado: ver contradição 5 |
+| `server/caderno.test.ts:255` (dívida primeiro) | Duas revisões no dia, e `reg(b2, HOJE)` gasta 40 min de hoje (sem bloco, D41) | T = 120 resolve a `:263`; a `:273` ainda falha com 120: ver contradição 5 |
 | `:332` (curta grava tempo ativo) | Curta de 30 consome a cota de 30 | T = 120 |
 | `:391` (refazer o plano mantém o ciclo) | Idem | T = 120. Com 150 ou mais, quebra |
 | `:424` (curta deixa a mesma na frente) | Idem | T = 120 |
@@ -110,7 +110,7 @@ Não pesquisado: a história só usa contas e padrões do próprio projeto, e ne
 - **Contradição 2, corrigir um bloco normal.** Bloco do ciclo começado ontem e registrado hoje com erro: a revisão vence hoje, o ciclo encolhe e cria base; corrigir devolve tudo, mas a base a mais fica. O E04-REQ-25 exige igualdade nos concluídos, e a D32 só tolera a sobra no parcial; a D58 só fala de corrigir revisão. Raro: 1 de 720 registros do teste.
 - **Contradição 3, "com 10 ou mais, tudo igual" (D58).** Falha se a revisão começou ontem, foi registrada hoje e ficou abaixo de 70%: ela vence hoje, e hoje é dosado de novo. É o que o E06-REQ-19 pede; falta a exceção no texto.
 - **Contradição 4, D53 e o teste `:411`.** Com T = 0 hoje e a prova hoje, a história 2 oferecia a revisão; agora ela não é oferecida.
-- **Contradição 5, D51, "as verificações ficam".** A `:273` compara o ciclo com o de antes da dívida, que agora é maior. Comparar com o 1º bloco lido depois de criar a dívida mantém a igualdade total.
+- **Contradição 5, D51, "as verificações ficam".** A `:273` compara o ciclo com o de antes da dívida, que agora é maior. Comparar com o 1º bloco lido depois de criar a dívida manteria a igualdade total (não testado).
 - Com T = 60 e dívida, sobram 30 min, e a faixa com menos de 50% do peso fica com zero. Se for a das específicas, elas não andam enquanto houver dívida diária. A D49 aceita isso para a base; o caso inverso não aparece nas decisões.
 - O tempo da simulação sem erros foi de 11,6 s para 30,4 s, porque o protótipo refaz a leitura do caderno várias vezes por pedido. Ler uma vez e repassar reduz isso.
 
