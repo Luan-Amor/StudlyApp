@@ -67,7 +67,7 @@ A barra fica no topo, na largura da página, acima do título, e não é clicáv
 
 ## Verification
 
-Edital dos exemplos: matéria A, peso 30, com 3 tópicos; matéria B, peso 10, com 2 tópicos. Cada tópico de A vale 25%; cada um de B, 5%.
+Edital dos exemplos: matéria A, peso 30, com 3 tópicos; matéria B, peso 10, com 2 tópicos. Cada tópico de A vale 25%; cada um de B, 12,5%.
 
 | Case / ID | Input / Condition | Expected Observable Output | Check Method |
 | --- | --- | --- | --- |
@@ -80,7 +80,7 @@ Edital dos exemplos: matéria A, peso 30, com 3 tópicos; matéria B, peso 10, c
 | E05-REQ-02 | Os 3 tópicos de A no mesmo assunto; "O assunto todo", 14 novas, 10 limpas | Os 3 fecham; 75% | Teste automático |
 | E05-REQ-02, 04 | Em seguida, um deles com 10 novas, 5 limpas | Só esse reabre; 50% | Teste automático |
 | E05-REQ-03 | Assunto sem tópico ao lado de um assunto com 1 tópico | A matéria conta 2 tópicos; o assunto fecha pelos próprios registros | Teste automático |
-| E05-REQ-05 | Fechar 1 tópico de A e 1 de B | 30% | Teste automático |
+| E05-REQ-05 | Fechar 1 tópico de A e 1 de B | 37% (37,5% para baixo) | Teste automático |
 | E05-REQ-05 | Excluir do edital a matéria B, com 1 tópico de A e 1 de B fechados | 33%: só A conta | Teste automático |
 | E05-REQ-06 | Pesos 20 e 10, 3 tópicos em cada; 1 fechado na de peso 20 (22,2%); todos fechados | 22%; 100% | Teste automático |
 | E05-REQ-07 | Passos 1 a 3, tela inicial, "Meu ciclo", "Seu cadastro", tela de falha | A barra aparece em todas, em 1280 e 375 px, sem rolagem lateral | Teste e2e |
@@ -104,4 +104,5 @@ Verify: Com duas matérias de pesos 30 (3 tópicos) e 10 (2 tópicos), registrar
 - Risco high: esta conta é a métrica-mãe do app. Conferência extra: comparar a barra com uma conta à mão em um banco com pelo menos 10 registros.
 - Decision: 2026-12-24 — a barra fica no topo, não é clicável e tem preenchimento escuro, em vez de verde ou azul (usuário aprovou).
 - Decision: 2026-12-24 — se todos os tópicos de um assunto saírem do edital, ele passa a contar como um tópico, com todos os registros que já tinha (usuário aprovou).
+- Correção: 2026-12-24 — os exemplos diziam 5% por tópico de B e 30% no total; a regra aprovada (peso dividido por igual) dá 12,5% e 37%. A regra não mudou.
 - Sem dependência npm nova e sem mudança no banco.

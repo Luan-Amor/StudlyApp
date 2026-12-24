@@ -12,6 +12,7 @@ import {
   type Modo,
 } from '../../shared/cadastro.ts';
 import type { Ciclo } from '../../shared/ciclo.ts';
+import type { EditalFechado } from '../../shared/entregas.ts';
 import type { PedidoComecar, PedidoCorrigir, PedidoDesfazer, Proximo } from '../../shared/proximo.ts';
 import type { ErrosRegistro, PedidoRegistro } from '../../shared/registro.ts';
 
@@ -225,7 +226,33 @@ export class FalhaRede extends Error {}
 /** Recusa (422): `erros` como veio, uma lista ou, no registro, um motivo por campo. */
 type Bruta = { ok: true; corpo: unknown } | { ok: false; erros: unknown };
 
+const EDITAL_FECHADO = '/api/edital-fechado';
+/** Pedidos que podem mudar a "% do edital fechado". */
+const MUDAM_A_BARRA = ['/api/cadastro/edital', '/api/cadastro/concluir', '/api/proximo/registrar', '/api/proximo/corrigir'];
+const ouvintes = new Set<(mudou: boolean) => void>();
+
+/**
+ * Avisa depois de cada pedido, menos o da própria barra: `mudou` = a conta pode ter mudado, mesmo que
+ * a resposta tenha se perdido; senão, é só um pedido que deu certo. Devolve como parar de ouvir.
+ */
+export function aoResponder(ao: (mudou: boolean) => void): () => void {
+  ouvintes.add(ao);
+  return () => void ouvintes.delete(ao);
+}
+
 async function pedir(method: string, path: string, body?: unknown): Promise<Bruta> {
+  const mudou = MUDAM_A_BARRA.includes(path);
+  let respondeu = false;
+  try {
+    const r = await enviar(method, path, body);
+    respondeu = true;
+    return r;
+  } finally {
+    if (mudou || (respondeu && path !== EDITAL_FECHADO)) for (const ao of ouvintes) ao(mudou);
+  }
+}
+
+async function enviar(method: string, path: string, body?: unknown): Promise<Bruta> {
   const texto = body === undefined ? undefined : JSON.stringify(body);
   let r: Response;
   try {
@@ -272,6 +299,11 @@ export const api = {
     const r = await pedir('GET', '/api/ciclo');
     if (!r.ok) throw new FalhaRede('recusado');
     return r.corpo as Ciclo;
+  },
+  editalFechado: async (): Promise<EditalFechado> => {
+    const r = await pedir('GET', EDITAL_FECHADO);
+    if (!r.ok) throw new FalhaRede('recusado');
+    return r.corpo as EditalFechado;
   },
   proximo: () => pedirProximo('GET', '/api/proximo'),
   comecar: ({ materia, assunto, duracao, leitura }: PedidoComecar) =>
