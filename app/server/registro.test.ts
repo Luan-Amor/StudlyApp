@@ -1,4 +1,4 @@
-// Histórias 4.2 e 4.3: registrar o fim do bloco, contar os dias estudados e corrigir o registro.
+// Histórias 4.2 e 4.3 e ticket 4.5: registrar o fim do bloco, contar os dias estudados, corrigir o registro e descontar o tempo do dia.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -982,6 +982,183 @@ test('E04-REQ-25 / INV-9: cadastros variados: corrigir cada registro devolve os 
     }, edital, limites);
   }
   assert.ok(Object.values(casos).every((x) => x >= 10), JSON.stringify(casos));
+});
+
+// Tempo do dia depois de excluir do edital (ticket 4.5) ------------------------
+
+const semMateria = (nome: string) => (e: Linha[]) => e.filter((m) => m.nome !== nome);
+const LP = 'Língua Portuguesa';
+const DIREITO = 'Direito Administrativo';
+/** Língua Portuguesa (base), Direito Administrativo, com dois assuntos, e Informática, com estes pesos. */
+const tresMaterias = (lp: number, direito: number, informatica: number) => [
+  materia(LP, lp, true, { Sintaxe: ['Regência'] }),
+  materia(DIREITO, direito, false, { Atos: ['Atributos'], Poderes: ['Polícia'] }),
+  materia('Informática', informatica, false, { Redes: ['Protocolos'] }),
+];
+const EDITAL_A = tresMaterias(25, 50, 6);
+const EDITAL_B = tresMaterias(25, 28, 28);
+const EDITAL_C = [materia(LP, 20, true, { Sintaxe: ['Regência'] }), materia(DIREITO, 25, false, { Atos: ['Atributos'] })];
+const DUAS_HORAS = Array(7).fill(120);
+/** Minutos pendentes a `d` dias de hoje: [base, específica]. */
+const minutos = (db: DatabaseSync, d = 0) =>
+  ['base', 'especifica'].map((f) => pendentes(db).filter((b) => b.dia === dia(d) && b.faixa === f).reduce((t, b) => t + b.duracao_min, 0));
+/** Começa o primeiro bloco pendente da matéria. */
+const forcarDe = (db: DatabaseSync, nome: string, inicio?: string) =>
+  forcar(db, `b.materia_id = (SELECT id FROM materia WHERE nome = '${nome}')`, inicio);
+const gravados = (db: DatabaseSync) => registros(db).reduce((t, r) => t + r.minutos, 0);
+
+test('BUG-01/04 (E04-REQ-36): dois blocos concluídos no tempo planejado, e a matéria do segundo excluída: 120 min no total', () =>
+  com((db) => {
+    for (const [nome, duracao, inicio] of [[LP, 37, '2026-12-23T09:00:00'], [DIREITO, 42, '2026-12-23T10:00:00']] as const) {
+      const e = forcarDe(db, nome, inicio);
+      assert.equal(e.bloco.duracao, duracao);
+      reg(db, pedido(e, { tempo: String(duracao) }));
+    }
+    assert.deepEqual(minutos(db), [0, 41]);
+    editar(db, semMateria(DIREITO));
+    const [base, especifica] = minutos(db);
+    assert.equal(base + especifica, 41);
+    assert.equal(gravados(db) + base + especifica, 120);
+  }, EDITAL_A, DUAS_HORAS));
+
+test('BUG-01/04 (E04-REQ-36): matéria devolvida ao edital com o id antigo: os blocos não voltam, e os minutos gravados seguem descontados', () =>
+  com((db) => {
+    reg(db, pedido(forcarDe(db, LP, '2026-12-23T09:00:00'), { tempo: '37' }));
+    reg(db, pedido(forcarDe(db, DIREITO, '2026-12-23T10:00:00'), { tempo: '42' }));
+    const { edital } = lerCadastro(db);
+    editar(db, semMateria(DIREITO));
+    editar(db, () => edital);
+    assert.deepEqual(linhas(db, 'SELECT id FROM materia WHERE retirado_em IS NOT NULL'), []);
+    const deDireito = registros(db).filter((r) => r.iniciado_em === '2026-12-23T10:00:00');
+    assert.deepEqual(deDireito.map((r) => [r.bloco_id, r.minutos]), [[null, 14], [null, 28]]);
+    assert.deepEqual(minutos(db), [0, 41]);
+    assert.equal(gravados(db) + 41, 120);
+  }, EDITAL_A, DUAS_HORAS));
+
+test('BUG-01/04 (E04-REQ-36): tempo real diferente do planejado: a matéria excluída desconta os minutos gravados', () => {
+  // Sem a base, o ciclo tem um bloco só: ele encolhe para caber hoje ou vai inteiro para amanhã.
+  for (const [tempo, resta, amanha] of [['20', 40, 0], ['30', 30, 0], ['50', 0, 60], ['90', 0, 60]] as const) {
+    com((db) => {
+      reg(db, pedido(forcarDe(db, LP), { tempo }));
+      editar(db, semMateria(LP));
+      assert.deepEqual(minutos(db), [0, resta], tempo);
+      assert.deepEqual(minutos(db, 1), [0, amanha], tempo);
+    }, EDITAL_C);
+  }
+});
+
+test('BUG-01 (E04-REQ-36): bloco de amanhã concluído hoje: a matéria excluída gasta o tempo de hoje, e amanhã fica livre', () =>
+  com((db) => {
+    const e = forcar(db, `b.faixa = 'base' AND b.dia = '${dia(1)}'`);
+    reg(db, pedido(e, { tempo: '20' }));
+    assert.equal(bloco(db, e.bloco.id).dia, dia(1));
+    editar(db, semMateria(LP));
+    assert.deepEqual([minutos(db), minutos(db, 1)], [[0, 40], [0, 60]]);
+  }, tresMaterias(20, 50, 10)));
+
+test('BUG-01 (E04-REQ-36): sessão começada ontem: a matéria excluída não gasta o tempo de hoje', () =>
+  com((db) => {
+    reg(db, pedido(forcarDe(db, LP, '2026-12-22T23:40:00'), { tempo: '50' }));
+    editar(db, semMateria(LP));
+    assert.deepEqual(minutos(db), [0, 60]);
+  }, EDITAL_C));
+
+test('BUG-02/03 (E04-REQ-36): leitura e questões da matéria excluída: a soma sai uma vez, da faixa dela', () =>
+  com((db) => {
+    const e = forcarDe(db, DIREITO);
+    assert.deepEqual([e.bloco.duracao, e.bloco.leitura], [42, 14]);
+    reg(db, pedido(e));
+    assert.deepEqual(registros(db).map((r) => [r.atividade, r.minutos]), [['leitura', 14], ['questoes', 28]]);
+    editar(db, semMateria(DIREITO));
+    assert.ok(registros(db).every((r) => r.bloco_id === null));
+    assert.deepEqual(minutos(db), [57, 21]);
+  }, EDITAL_B, DUAS_HORAS));
+
+test('BUG-05 (D21): concluído com o bloco no banco: excluir só o assunto desconta a duração planejada, não os minutos gravados', () => {
+  for (const tempo of ['20', '60']) {
+    com((db) => {
+      const e = forcarDe(db, DIREITO);
+      reg(db, pedido(e, { tempo }));
+      editar(db, semAssunto(e.bloco.assunto!));
+      assert.deepEqual([bloco(db, e.bloco.id).estado, bloco(db, e.bloco.id).duracao_min], ['feito', 42]);
+      assert.deepEqual(minutos(db), [37, 41], tempo);
+    }, EDITAL_B, DUAS_HORAS);
+  }
+});
+
+test('BUG-06 (E04-REQ-19): parcial: excluir o assunto ou a matéria continua a descontar os minutos gravados, na faixa dela', () => {
+  for (const [excluir, esperado] of [['assunto', [37, 63]], ['matéria', [57, 43]]] as const) {
+    com((db) => {
+      const e = forcarDe(db, DIREITO);
+      reg(db, pedido(e, { ...CINCO, tempo: '20' }));
+      editar(db, excluir === 'assunto' ? semAssunto(e.bloco.assunto!) : semMateria(DIREITO));
+      assert.deepEqual(minutos(db), esperado, excluir);
+    }, EDITAL_B, DUAS_HORAS);
+  }
+});
+
+test('BUG-06/12 (E04-REQ-19): parcial de matéria da base excluída, com outra base no edital: os minutos saem da base', () =>
+  com((db) => {
+    reg(db, pedido(forcarDe(db, LP), { ...CINCO, tempo: '20' }));
+    editar(db, semMateria(LP));
+    assert.deepEqual(minutos(db), [17, 83]);
+  }, [...tresMaterias(25, 28, 28), materia('Raciocínio Lógico', 25, true, { Porcentagem: ['Juros'] })], DUAS_HORAS));
+
+test('BUG-04 (E04-REQ-36): cadastros variados, com concluídos, parciais e matérias excluídas: hoje não passa do limite', () => {
+  const casos = { concluidaHoje: 0, parcialHoje: 0, outra: 0 };
+  for (let semente = 201; semente <= 260; semente++) {
+    const ate = sorteio(semente);
+    const edital = Array.from({ length: 3 + ate(4) }, (_, i) =>
+      materia(`M${i}`, 5 + ate(40), i > 0 && ate(2) === 0, Object.fromEntries(Array.from({ length: 1 + ate(3) }, (_, j) => [`A${i}.${j}`, ['t']]))),
+    );
+    const limites = Array.from({ length: 7 }, (_, i) => (i && ate(4) === 0 ? 0 : 40 + ate(180)));
+    com((db) => {
+      let agora = em(0, 7, 0).getTime();
+      for (let i = 0; i < 25; i++) {
+        const chave = `semente ${semente}, passo ${i}`;
+        agora += (1 + ate(3)) * 60 * 60_000;
+        const quando = new Date(agora);
+        const hoje = hojeLocal(quando);
+        const materias = lerCadastro(db).edital;
+        if (ate(4) > 0 || materias.length === 1) {
+          reg(db, pedido(iniciar(db, quando), { ...(ate(2) ? CINCO : {}), tempo: String(1 + ate(90)) }), new Date((agora += 60_000)));
+          continue;
+        }
+        const fora = materias[ate(materias.length)];
+        const deHoje = linhas(
+          db,
+          `SELECT MAX(r.novas) AS novas FROM registro_bloco r JOIN assunto a ON a.id = r.assunto_id
+            WHERE a.materia_id = ? AND substr(r.iniciado_em, 1, 10) = ? GROUP BY r.iniciado_em`,
+          fora.id!,
+          hoje,
+        );
+        casos[deHoje.some((s) => s.novas >= 10) ? 'concluidaHoje' : deHoje.length ? 'parcialHoje' : 'outra']++;
+        const semBloco = () => registros(db).map(({ bloco_id: _, ...r }) => r);
+        const antes = [semBloco(), diasEstudados(db, HOJE, dia(30))];
+        editarEm(db, quando, semMateria(fora.nome));
+        assert.deepEqual([semBloco(), diasEstudados(db, HOJE, dia(30))], antes, chave);
+
+        // O descontado, sem a consulta do servidor: cada sessão começa em uma hora diferente.
+        const sessoes = new Map<string, Linha[]>();
+        for (const r of registros(db)) sessoes.set(r.iniciado_em, [...(sessoes.get(r.iniciado_em) ?? []), r]);
+        let descontado = 0;
+        for (const [inicio, s] of sessoes) {
+          const conta = s[0].bloco_id === null || s.every((r) => r.novas < 10);
+          if (inicio.startsWith(hoje) && conta) descontado += s.reduce((t, r) => t + r.minutos, 0);
+        }
+        let pendente = 0;
+        for (const b of blocos(db)) {
+          if (b.dia !== hoje) continue;
+          if (b.estado === 'pendente') pendente += b.duracao_min;
+          else descontado += b.duracao_min;
+        }
+        const c = lerCadastro(db);
+        const tempo = tempoEstudo(c.semana, c.limites, quando.getDay());
+        assert.ok(pendente <= Math.max(0, tempo - descontado), `${chave}: ${pendente} pendentes, ${descontado} descontados de ${tempo}`);
+      }
+    }, edital, limites);
+  }
+  assert.ok(Object.values(casos).every((x) => x >= 20), JSON.stringify(casos));
 });
 
 test('rotas: corrigir (200, 400, 405, 500)', async () => {

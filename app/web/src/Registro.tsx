@@ -149,9 +149,9 @@ export function Registro({ bloco, topicos, agora, rascunho: r, enviando, aoMudar
   const botao = useRef<HTMLButtonElement>(null);
 
   const topicoSaiu = r.topico !== null && !topicos.some((t) => t.id === r.topico);
-  /** Depois de avisar que o tópico saiu, o campo não some debaixo do usuário quando ele escolhe outro. */
+  /** Depois de avisar que o tópico saiu, pela tela ou pelo servidor, o campo não some debaixo do usuário quando ele escolhe outro (D43). */
   const mantemTopico = useRef(false);
-  mantemTopico.current ||= topicoSaiu;
+  mantemTopico.current ||= topicoSaiu || doServidor.topico !== undefined;
 
   const tempo = r.tempo ?? String(tempoPronto(r.iniciadoEm, bloco.duracao, agora));
   const comeco = bloco.leitura ? r.comeco : 'direto';

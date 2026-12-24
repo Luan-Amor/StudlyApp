@@ -1,4 +1,4 @@
-// E2E das histórias 4.2 e 4.3 (registrar o fim do bloco e corrigir o registro), com o servidor de verdade e banco temporário.
+// E2E das histórias 4.2 e 4.3 e do ticket 4.5 (registrar o fim do bloco e corrigir o registro), com o servidor de verdade e banco temporário.
 import { expect, type Page, type Route } from '@playwright/test';
 import { DatabaseSync } from 'node:sqlite';
 import { consultar, dia, noBanco, test, type App } from './app.ts';
@@ -952,4 +952,93 @@ test('E04-REQ-24/25: outra aba corrige e salva outros números: a correção tra
   await conferirValores(outra, ['14', '8', '2', '0', '30']);
   await expect(resumo(outra)).toHaveCount(0);
   await expect(aviso(outra)).toHaveCount(0);
+});
+
+// Tópico recusado pelo servidor (ticket 4.5) ----------------------------------
+
+const TOPICO_SAIU = 'Esse tópico saiu do edital. Escolha outro ou “O assunto todo”.';
+/** Troca os tópicos de Sintaxe, como em outra aba. */
+async function trocarTopicos(app: App, trocar: (t: { id?: number; nome: string }[]) => { id?: number; nome: string }[]) {
+  const { edital } = await app.ler();
+  edital[0].assuntos[0].topicos = trocar(edital[0].assuntos[0].topicos);
+  await app.put('edital', { modo: 'aba', edital });
+}
+/** Assunto com um só tópico, registrado e em correção; em outra aba, o tópico dá lugar a outro. Devolve a contagem dos envios. */
+async function corrigirComTopicoTrocado(page: Page, app: App) {
+  await app.semear({ concluir: true });
+  await trocarTopicos(app, (t) => t.slice(0, 1));
+  const envios = { total: 0 };
+  page.on('request', (r) => {
+    if (r.url().endsWith('/api/proximo/registrar')) envios.total++;
+  });
+  await page.goto(app.url);
+  await registrarBloco(page);
+  await botao(page, 'Corrigir registro').click();
+  await expect(campo(page, 'Questões feitas')).toBeFocused();
+  await expect(campo(page, 'Tópico')).toHaveCount(0);
+  await trocarTopicos(app, () => [{ nome: 'Crase' }]);
+  envios.total = 0;
+  return envios;
+}
+const conferirRecusa = async (page: Page, app: App) => {
+  await expect(page.locator('#e-registro-topico')).toHaveText(TOPICO_SAIU);
+  await expect(campo(page, 'Tópico')).toBeFocused();
+  expect(registros(app)).toEqual([]);
+};
+
+test('BUG-07/08/09 (E04-REQ-07): o servidor recusa o tópico fora da tela: campo com o motivo; "O assunto todo" salva', async ({ page, app }) => {
+  const envios = await corrigirComTopicoTrocado(page, app);
+  await botao(page, 'Salvar registro').click();
+  await conferirRecusa(page, app);
+  expect(envios.total).toBe(1);
+
+  await campo(page, 'Tópico').selectOption('O assunto todo');
+  await expect(page.locator('#e-registro-topico')).toBeHidden();
+  await expect(campo(page, 'Tópico')).toBeFocused();
+  await expect(campo(page, 'Tópico')).toHaveValue('');
+  await botao(page, 'Salvar registro').click();
+  await expect(resumo(page)).toContainText('Acerto limpo: 57% (8 de 14).');
+  expect(envios.total).toBe(2);
+  expect(sessoes(app)).toHaveLength(1);
+  // Com um só tópico no edital, "O assunto todo" grava o id dele (D1).
+  const [{ id }] = consultar(app, "SELECT id FROM topico WHERE nome = 'Crase'");
+  expect(new Set(registros(app).map((r) => r.topico_id))).toEqual(new Set([id]));
+});
+
+test('BUG-08 (E04-REQ-07): depois da recusa, "Voltar", reabrir e salvar sem mudar o tópico: a recusa com o campo de novo', async ({ page, app }) => {
+  const envios = await corrigirComTopicoTrocado(page, app);
+  await botao(page, 'Salvar registro').click();
+  await conferirRecusa(page, app);
+  await botao(page, 'Voltar').click();
+  await expect(formulario(page)).toHaveCount(0);
+  await abrir(page);
+  await botao(page, 'Salvar registro').click();
+  await conferirRecusa(page, app);
+  expect(envios.total).toBe(2);
+});
+
+test('BUG-10: assunto sem tópico ou com um só, sem recusa do servidor: o campo "Tópico" fica fora da tela', async ({ page, app }) => {
+  await app.semear({ concluir: true });
+  const { edital } = await app.ler();
+  // A matéria precisa de um tópico em algum assunto.
+  edital[0].assuntos = [{ ...edital[0].assuntos[0], topicos: [] }, { nome: 'Crase', topicos: [{ nome: 'Uso' }] }];
+  await app.put('edital', { modo: 'aba', edital });
+  await page.goto(app.url);
+  await botao(page, 'Começar').press('Enter');
+  await expect(painel(page)).toContainText('Sintaxe');
+  await abrir(page);
+  for (const topicos of [0, 1]) {
+    if (topicos) {
+      await trocarTopicos(app, () => [{ nome: 'Regência' }]);
+      await page.reload();
+    }
+    const { estado } = await (await fetch(`${app.url}/api/proximo`)).json();
+    expect(estado.topicos).toHaveLength(topicos);
+    await expect(campo(page, 'Questões feitas')).toBeVisible();
+    await expect(campo(page, 'Tópico')).toHaveCount(0);
+    // A recusa de outro campo também não o traz.
+    await botao(page, 'Salvar registro').click();
+    await expect(campo(page, 'Questões feitas')).toBeFocused();
+    await expect(campo(page, 'Tópico')).toHaveCount(0);
+  }
 });

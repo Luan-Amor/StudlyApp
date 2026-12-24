@@ -276,7 +276,9 @@ test('E04-REQ-27: matéria retirada não entra em pesos, faltas nem ciclo; salva
       assert.deepEqual(semIds(db), semIds(so));
       assert.deepEqual(faltas(lerCadastro(db), HOJE), []);
       assert.ok(visto(db, HOJE).length > 0);
-      assert.deepEqual(visto(db, HOJE), visto(so, HOJE));
+      // Só o primeiro bloco de hoje muda: os 30 min já estudados na matéria continuam descontados do dia (D41).
+      const [p, ...resto] = visto(so, HOJE);
+      assert.deepEqual(visto(db, HOJE), [{ ...p, duracao: 30, questoes: 10, leitura: 10 }, ...resto]);
       for (const d of [db, so]) fazer(d);
       assert.ok(visto(db, AMANHA).length > 0);
       assert.deepEqual(visto(db, AMANHA), visto(so, AMANHA));
