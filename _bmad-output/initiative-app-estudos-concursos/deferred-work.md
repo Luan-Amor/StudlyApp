@@ -1,23 +1,48 @@
 - source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/tickets/story-decidir-tecnologia-e-modelo-de-dados-do-app-plan.md`
   summary: Decidir no épico 4 se o registro de fim de bloco pede o tópico ou se o "tópico fechado" cai para o assunto; sem isso a barra "% do edital fechado" (épico 5) não tem como fechar tópicos.
   evidence: CAP-5 define o registro de ~10 s com assunto, tempo e questões, sem tópico; o modelo calcula tópico fechado por registro_bloco.topico_id, que é opcional (revisão da história 1.1, 2026-12-23).
+  resolved: 2026-12-23, épico 4 (D1, história 4.2) — o campo "Tópico" aparece com dois ou mais tópicos; "O assunto todo" grava nulo e conta para todos os tópicos do assunto. A barra em si é do épico 5.
 - source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-ciclo-de-estudos/tickets/story-manter-o-ciclo-em-dia-plan.md`
-  summary: Decidir nos épicos 4 e 6 o que acontece com blocos feitos e registros quando o usuário exclui um assunto do edital.
-  evidence: bloco_planejado.assunto_id vira nulo na exclusão (ON DELETE SET NULL), então o bloco feito perde o assunto; com registro, a exclusão falha (RESTRICT).
+  summary: Decidir no épico 6 como o caderno de erros trata o assunto excluído do edital. A parte de blocos feitos e registros está resolvida.
+  evidence: A D18 do épico 4 já propõe que o erro de assunto retirado fique no banco, sem gerar revisão nem contar como saída do caderno, e volte a valer se o assunto voltar; falta construir com o caderno.
+  resolved: em parte, 2026-12-23, épico 4 (D18, história 4.1) — o assunto com registro ou bloco feito fica guardado como retirado (retirado_em); os registros não mudam, e o bloco feito mantém o assunto.
 - source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-ciclo-de-estudos/tickets/story-manter-o-ciclo-em-dia-plan.md`
   summary: Na edição do edital, o clique em "Salvar edital" logo depois de digitar um peso inválido pode se perder.
   evidence: O motivo aparece ao sair do campo e empurra o botão antes de o clique terminar; visto no e2e da história 2.2, que usa Tab antes de salvar, como o da 1.2.
 - source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-proximo-bloco/tickets/story-comecar-o-proximo-bloco-plan.md`
   summary: Decidir se a tela inicial mantém o bloco em andamento e tenta de novo sozinha quando falha a busca automática da virada do dia.
   evidence: Hoje o painel some, o título volta a "Próximo bloco" e só "Tentar de novo" recupera; nenhum dado se perde (app/web/src/Inicio.tsx:69; F3 da retrospectiva do épico 3, 2026-12-23).
+  resolved: 2026-12-23, épico 4 (D16, história 4.2) — se a busca automática falha, a tela fica como está e tenta de novo sozinha.
 - source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-proximo-bloco/tickets/story-comecar-o-proximo-bloco-plan.md`
   summary: Decidir no épico 4 como registrar o primeiro terço do bloco com leitura inicial (leitura, passivo, ou resumo, ativo), separado das questões (INV-10).
   evidence: O bloco guarda uma só atividade, questoes, e registro_bloco aceita um só tempo_tipo por registro (decisao-tecnologia-e-dados.md, tabelas bloco_planejado e registro_bloco; F4 da retrospectiva do épico 3, 2026-12-23).
+  resolved: 2026-12-23, épico 4 (D2, história 4.2) — o registro grava duas partes com o mesmo início: leitura (passivo) ou resumo (ativo), e questões.
 - source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-proximo-bloco/tickets/bug-duracao-quebra-em-duas-linhas-no-proximo-bloco-plan.md`
   summary: Em "Meu ciclo", quebrar palavras muito longas de matéria e assunto para não passarem da borda.
   evidence: Uma palavra de 67 letras sem espaço passa da borda e, em 375 px, a página rola 324 px para o lado; o ticket 3.2 corrigiu só a tela inicial (app/web/src/MeuCiclo.tsx; F11 da retrospectiva do épico 3, 2026-12-23).
+- source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-registro-de-bloco/tickets/story-ser-lembrado-no-fim-do-bloco-plan.md`
+  summary: Decidir o que o lembrete faz quando outra aba começa um bloco, ou exclui a matéria de um bloco que esta aba não viu começar.
+  evidence: A aba B segue com o lembrete de um bloco que não existe mais, contra E04-REQ-35; e, se a aba que começou o bloco é fechada, a outra nunca lembra. A D35 não trata desses casos (app/web/src/lembrete.ts:170 e :182; R3 da retrospectiva do épico 4, 2026-12-23).
+- source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-registro-de-bloco/tickets/story-excluir-do-edital-sem-perder-registros-plan.md`
+  summary: Decidir se a edição do edital relê o cadastro ao abrir, para uma aba antiga não desfazer em silêncio o que outra salvou.
+  evidence: A aba antiga grava o edital inteiro com a cópia lida ao abrir a página: mudou só um peso, e a matéria criada em outra aba saiu do edital com o bloco feito dela; o registro ficou, sem o bloco (app/web/src/App.tsx:501; R4 da retrospectiva do épico 4, 2026-12-23).
+- source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-registro-de-bloco/tickets/story-corrigir-o-registro-recem-salvo-plan.md`
+  summary: Cobrir com testes regras do registro que estão certas, mas podem ser quebradas sem que npm test acuse.
+  evidence: Faltam: estado devolvido quando registrar ou corrigir é recusado depois que o dia virou (app/server/registro.ts:180 e :239); corrigir registro cujo tópico saiu do edital; dias estudados depois de excluir a matéria, com diasEstudados (app/server/excluir.test.ts:454); segundo bloco avisado na mesma página aberta; e edições do edital nos testes com sorteio (R5 da retrospectiva do épico 4, 2026-12-23).
+- source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-registro-de-bloco/tickets/story-corrigir-o-registro-recem-salvo-plan.md`
+  summary: Escrever um texto próprio para a correção recusada quando o registro não existe mais.
+  evidence: Se outra aba corrigiu o registro e desfez o início, corrigir mostra "O registro ficou como estava", o que é falso; nada mais se perde (app/server/registro.ts:238; R6 da retrospectiva do épico 4, 2026-12-23).
+- source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-registro-de-bloco/tickets/story-registrar-o-fim-do-bloco-plan.md`
+  summary: Decidir se assunto novo registrado com "Direto nas questões" e 0 feitas mantém a leitura inicial quando o ciclo é refeito.
+  evidence: O bloco volta com a leitura, mas mudar um peso o refaz sem ela (59 min com 20 de leitura vira 59 com 0), porque o registro vazio já conta como assunto visto (app/server/ciclo.ts, `vistos` em `materiasDe`; R7 da retrospectiva do épico 4, 2026-12-23).
+- source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-registro-de-bloco/tickets/story-ser-lembrado-no-fim-do-bloco-plan.md`
+  summary: Anunciar ao leitor de tela a resposta ao pedido de notificação.
+  evidence: O texto é visível, mas fica fora de região anunciada, e o foco vai ao título (app/web/src/Inicio.tsx:414; R8 da retrospectiva do épico 4, 2026-12-23).
+- source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-registro-de-bloco/tickets/story-ser-lembrado-no-fim-do-bloco-plan.md`
+  summary: Separar duas sessões do mesmo bloco começadas no mesmo segundo.
+  evidence: A sessão é achada por bloco e iniciado_em, com precisão de segundo: parcial de 5 e novo registro de 6 viram 11 no resumo, e corrigir apaga as duas. Improvável no uso real; já era assim antes da história 4.4 (app/server/registro.ts, `lerSessao`; app/e2e/registro.spec.ts:852; adiado do plano da 4.4 e R9 da retrospectiva do épico 4, 2026-12-23).
 
 ## Deferred from: code review of story-manter-o-ciclo-em-dia-plan (2026-12-23)
 
-- Excluir um assunto deixa sem assunto os blocos já feitos dele [app/server/db/schema.sql] — pré-existente (história 1.1); já anotado em deferred-work.md para os épicos 4 e 6
+- Excluir um assunto deixa sem assunto os blocos já feitos dele [app/server/db/schema.sql] — pré-existente (história 1.1); já anotado em deferred-work.md para os épicos 4 e 6. Resolvido em 2026-12-23 no épico 4 (D18, história 4.1): o bloco feito mantém o assunto, guardado como retirado
 - História 2.2 e épico 2 não registram as quatro decisões do plano [story-manter-o-ciclo-em-dia.md] — a correção edita arquivo de ticket; cabe à Sofia (PO)
