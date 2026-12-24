@@ -50,6 +50,12 @@
 - source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-painel-de-entregas/tickets/story-ver-a-barra-do-edital-em-todas-as-telas-plan.md`
   summary: Decidir como a barra e o painel tratam um registro com início no futuro.
   evidence: Só ocorre se o relógio do computador esteve adiantado: o registro decide o tópico até a data dele chegar e entra nos blocos, mas a semana dele não abre (app/server/entregas.ts:19, `registrosNovas`; R6 da retrospectiva do épico 5, relato da lente de casos de borda, 2026-12-24).
+- source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-painel-de-entregas/tickets/bug-rascunho-de-aba-antiga-apaga-os-pesos-e-a-barra-mostra-null-plan.md`
+  summary: Decidir como mostrar os avisos do primeiro acesso quando o campo em uso está longe do topo.
+  evidence: Em 375 px, com 14 matérias, mudar a última na aba antiga mostra "O cadastro foi concluído enquanto esta tela estava aberta." mais de 500 px acima da parte visível; "Não consegui salvar." fica no mesmo lugar (app/web/src/App.tsx:658, `avisos`; D45; R9 da retrospectiva do épico 5, 2026-12-24).
+- source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-painel-de-entregas/tickets/bug-rascunho-de-aba-antiga-apaga-os-pesos-e-a-barra-mostra-null-plan.md`
+  summary: Cobrir com e2e a troca de passo durante o envio de "Concluir cadastro".
+  evidence: Conferido à mão, está certo: sem mudança, abre a tela inicial; com mudança recusada, fica no passo aberto, com o aviso em foco. Os e2e da BUG-26 só cobrem o passo 3 (app/web/src/App.tsx, `concluirCadastro`; R10 da retrospectiva do épico 5, 2026-12-24).
 
 ## Deferred from: code review of story-manter-o-ciclo-em-dia-plan (2026-12-23)
 
