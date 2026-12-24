@@ -230,7 +230,7 @@ export function registrar(db: DatabaseSync, pedido: unknown, agora: Date): Proxi
     } else {
       // A leitura ou o resumo já foi feito: o bloco volta só com as questões.
       if (partes[0].atividade !== 'questoes') db.prepare('UPDATE bloco_planejado SET leitura_min = 0 WHERE id = ?').run(bloco.id);
-      devolverBloco(db, bloco.id, c, hoje);
+      devolverBloco(db, bloco.id, c, hoje, true);
     }
     return { estado: lerEstado(db, c, hoje), registro: resumoDe(db, buscarSessao(db, bloco.id, inicio)!, pedido) };
   });

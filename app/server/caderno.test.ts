@@ -8,6 +8,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { situacoes, textoData, type RegistroCaderno } from '../shared/caderno.ts';
 import { lerCaderno } from './caderno.ts';
 import { concluir, lerCadastro, salvarEdital, salvarProva, salvarSemana } from './cadastro.ts';
+import { lerCiclo } from './ciclo.ts';
 import { openDb, SCHEMA_VERSION, schemaVersion } from './db/open.ts';
 import { editalFechado } from './entregas.ts';
 import { start } from './index.ts';
@@ -32,13 +33,13 @@ const materia = (nome: string, peso: number, ...assuntos: string[]) => ({
 });
 const EDITAL = [materia('A', 10, 'a1', 'a2'), materia('B', 30, 'b1', 'b2')];
 
-function com(fn: (db: DatabaseSync, path: string) => void, edital: unknown[] = EDITAL) {
+function com(fn: (db: DatabaseSync, path: string) => void, edital: unknown[] = EDITAL, minutos = 60) {
   const path = join(tmp, `c${++n}.db`);
   const db = openDb(path);
   try {
     assert.ok(salvarEdital(db, { modo: 'aba', edital }, HOJE).ok);
     assert.ok(salvarProva(db, { modo: 'aba', data: '2027-12-01' }, HOJE).ok);
-    assert.ok(salvarSemana(db, { modo: 'aba', semana: SONO, limites: Array(7).fill(60) }, HOJE).ok);
+    assert.ok(salvarSemana(db, { modo: 'aba', semana: SONO, limites: Array(7).fill(minutos) }, HOJE).ok);
     assert.ok(concluir(db, HOJE, new Date(2026, 11, 23, 9)).ok);
     fn(db, path);
   } finally {
@@ -260,6 +261,10 @@ test('E06-REQ-14/15 / INV-8: a revisão mais atrasada abre a sessão; depois del
     reg(db, 'b1', '2026-12-20', 10, 8);
     reg(db, 'b2', HOJE, 10, 8); // Só vence amanhã.
     const e = proximoEmDia(db, as(HOJE)).estado;
+    // O ciclo já dosado, antes da primeira revisão: 120 − 60 das duas revisões − 40 do registro de hoje.
+    const { faixa: _, dia, ...bloco } = lerCiclo(db, lerCadastro(db), HOJE).blocos[0];
+    const { id, materia, assunto } = semDivida.bloco;
+    assert.deepEqual([bloco.id, bloco.materia, bloco.assunto, bloco.duracao], [id, materia, assunto, 20]);
     assert.deepEqual(e, { t: 'bloco', dia: HOJE, bloco: { id: 0, materia: 'B', assunto: 'b1', duracao: 30, questoes: 10, leitura: 0, revisao: true } });
     assert.ok(e.t === 'bloco');
     assert.equal(textoAtividade(e.bloco), 'Revisão (ativo): refazer as erradas por 10 min; depois, questões novas por 20 min');
@@ -269,9 +274,10 @@ test('E06-REQ-14/15 / INV-8: a revisão mais atrasada abre a sessão; depois del
     revisar(db, HOJE, 10, 8);
     const segunda = proximoEmDia(db, as(HOJE, 16)).estado;
     assert.ok(segunda.t === 'bloco' && segunda.bloco.assunto === 'a1' && segunda.bloco.revisao);
+    assert.equal(segunda.bloco.duracao, 30);
     revisar(db, HOJE, 10, 8);
-    assert.deepEqual(proximoEmDia(db, as(HOJE, 17)).estado, semDivida);
-  }));
+    assert.deepEqual(proximoEmDia(db, as(HOJE, 17)).estado, { t: 'bloco', dia, bloco });
+  }, EDITAL, 120));
 
 test('E06-REQ-14 / INV-9: começar, desfazer, registrar e corrigir a revisão não mudam o ciclo', () =>
   com((db) => {
@@ -339,7 +345,7 @@ test('E06-REQ-20 / INV-5, INV-10: com menos de 10 novas, grava o tempo ativo e a
     assert.deepEqual(nomes(db).aFazer, ['b1 1 2026-12-23']);
     const hoje = lerEntregas(db, null, HOJE)!.semana.dias.find((d) => d.dia === HOJE)!;
     assert.deepEqual([hoje.ativo, hoje.passivo], [60, 0]);
-  }));
+  }, EDITAL, 120));
 
 test('E06-REQ-08/14: assunto ou matéria retirados com a revisão em andamento', () => {
   for (const tirar of ['assunto', 'materia']) {
@@ -404,21 +410,39 @@ test('E06-REQ-14 / INV-9: refazer o plano do dia depois de uma revisão mantém 
       // Desfazer distribui os pendentes de novo.
       desfazer(db, { id: e.bloco.id, iniciadoEm: e.iniciadoEm }, as(HOJE, 17));
       assert.equal(doCiclo(db), ciclo);
-    });
+    }, EDITAL, 120);
   }
 });
 
-test('E06-REQ-14 / INV-8: a revisão vencida é oferecida mesmo sem bloco do ciclo que caiba até a prova', () =>
+/** A prova é hoje, e hoje tem estes minutos de estudo; os outros dias, 60. */
+function provaHoje(db: DatabaseSync, minutos: number) {
+  const limites = Array(7).fill(60);
+  limites[new Date(`${HOJE}T12:00:00`).getDay()] = minutos;
+  assert.ok(salvarSemana(db, { modo: 'aba', semana: SONO, limites }, HOJE).ok);
+  assert.ok(salvarProva(db, { modo: 'aba', data: HOJE }, HOJE).ok);
+}
+
+test('E06-REQ-14/21 / INV-8: a revisão vencida é oferecida mesmo sem bloco do ciclo que caiba até a prova', () =>
   com((db) => {
     reg(db, 'b1', '2026-12-22', 10, 8);
-    const limites = Array(7).fill(60);
-    limites[new Date(`${HOJE}T12:00:00`).getDay()] = 0;
-    assert.ok(salvarSemana(db, { modo: 'aba', semana: SONO, limites }, HOJE).ok);
-    assert.ok(salvarProva(db, { modo: 'aba', data: HOJE }, HOJE).ok);
+    provaHoje(db, 40);
+    const { estado } = proximoEmDia(db, as(HOJE));
+    assert.ok(estado.t === 'bloco' && estado.bloco.revisao);
+    assert.deepEqual([estado.bloco.duracao, estado.dia], [40, HOJE]);
     assert.match(revisar(db, HOJE, 10, 8), /Próxima revisão em 7 dias/);
     assert.equal(proximoEmDia(db, as(HOJE, 16)).estado.t, 'nadaAteProva');
     // Com a prova passada, o app pede a data nova antes de tudo.
     assert.equal(proximoEmDia(db, as('2027-01-10')).estado.t, 'provaPassada');
+  }));
+
+test('E06-REQ-21/24: prova hoje e dia sem estudo: a revisão não é oferecida e continua em "A fazer"', () =>
+  com((db) => {
+    reg(db, 'b1', '2026-12-22', 10, 8);
+    provaHoje(db, 0);
+    assert.equal(proximoEmDia(db, as(HOJE)).estado.t, 'nadaAteProva');
+    assert.deepEqual(nomes(db).aFazer, ['b1 1 2026-12-23']);
+    const { revisoes, revisoesPassam, haOutroDia } = lerCiclo(db, lerCadastro(db), HOJE);
+    assert.deepEqual([revisoes, revisoesPassam, haOutroDia], [[], 1, false]);
   }));
 
 test('E06-REQ-20: a revisão curta deixa a mesma na frente de outra vencida depois', () =>
@@ -429,7 +453,7 @@ test('E06-REQ-20: a revisão curta deixa a mesma na frente de outra vencida depo
     assert.deepEqual(nomes(db).aFazer, ['b1 1 2026-12-22', 'a1 1 2026-12-23']);
     const { estado } = proximoEmDia(db, as(HOJE, 16));
     assert.ok(estado.t === 'bloco' && estado.bloco.revisao && estado.bloco.assunto === 'b1');
-  }));
+  }, EDITAL, 120));
 
 test('E06-REQ-17: revisão começada antes da meia-noite conta do dia em que começou, também ao corrigir', () =>
   com((db) => {

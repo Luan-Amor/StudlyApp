@@ -40,6 +40,10 @@ export interface EntradaCiclo {
   pendentes?: readonly BlocoPendente[];
   /** Minutos já usados em cada dia por blocos feitos ou em andamento. */
   usados?: ReadonlyMap<string, Partes>;
+  /** Minutos de hoje que são das revisões do caderno, feitas ou por fazer. Os outros dias não os descontam. */
+  revisoesHoje?: number;
+  /** Falso = só muda dia, duração e leitura dos pendentes, sem criar bloco da base. Padrão: verdadeiro. */
+  criarBase?: boolean;
   /** Matérias (ids) dos blocos da base dos ciclos anteriores, em ordem: o rodízio continua deles. */
   baseAntes?: readonly number[];
   /** Há específica do ciclo em andamento: ele não terminou, e a base de hoje continua. */
@@ -84,6 +88,13 @@ export interface BlocoCiclo {
   questoes: number;
   leitura: number;
 }
+/** Revisão do caderno que cabe hoje e ainda não começou. */
+export interface RevisaoCiclo {
+  materia: string;
+  assunto: string;
+  duracao: number;
+  questoes: number;
+}
 export interface Ciclo {
   faltamLimites: boolean;
   /** A data da prova passou: a tela pede uma nova e não recebe blocos. */
@@ -92,10 +103,17 @@ export interface Ciclo {
   especificasNaoCabem: boolean;
   /** Há blocos na sequência, mas nenhum cabe até a data da prova. */
   nadaAteProva: boolean;
+  /** As revisões de hoje, na ordem em que são oferecidas. */
+  revisoes: RevisaoCiclo[];
+  /** Quantas revisões vencidas não cabem hoje. */
+  revisoesPassam: number;
+  /** Há dia de estudo depois de hoje, até a prova. */
+  haOutroDia: boolean;
   blocos: BlocoCiclo[];
 }
 
 const BLOCO_MAX = 60;
+const REVISAO_MIN = 30;
 /** Teto técnico: um peso digitado errado não pode gerar um ciclo sem fim. */
 const DIAS_MAX = 366;
 const DIAS_SO_BASE = 7;
@@ -138,6 +156,20 @@ export function dividirDia(tempo: number, materias: readonly PesoCiclo[]): Parte
 export function dividirBlocos(parte: number): number[] {
   const n = Math.ceil(parte / BLOCO_MAX);
   return Array.from({ length: n }, (_, i) => Math.floor(parte / n) + (i < parte % n ? 1 : 0));
+}
+
+/**
+ * Minutos de cada revisão que cabe num dia de `tempo` minutos. A parte delas é a metade do dia; abaixo
+ * de 60, a revisão garantida: 30 min, ou o dia todo se o resto não daria um bloco. Dela, e do dia, sai o
+ * que já foi gasto. Cada uma tem de 30 a 60 min, com no máximo 1 de diferença; de 15 a 29, se só resta isso.
+ */
+export function dosarRevisoes(tempo: number, vencidas: number, gastoRevisoes = 0, gastoCiclo = 0): number[] {
+  const parte = tempo < REVISAO_MIN + PISO_MIN ? tempo : Math.max(REVISAO_MIN, Math.floor(tempo / 2));
+  const resta = Math.min(parte - gastoRevisoes, tempo - gastoRevisoes - gastoCiclo);
+  if (resta < PISO_MIN || vencidas <= 0) return [];
+  const n = Math.min(vencidas, Math.max(1, Math.floor(resta / REVISAO_MIN)));
+  const total = Math.min(resta, n * BLOCO_MAX);
+  return Array.from({ length: n }, (_, i) => Math.floor(total / n) + (i < total % n ? 1 : 0));
 }
 
 /** Há matéria específica e nenhum dia da semana comporta um bloco dela. */
@@ -245,6 +277,17 @@ function sobra(tempo: number, parte: Partes, usado: Partes | undefined): Partes 
 }
 
 /**
+ * Minutos de cada bloco que o ciclo ainda põe num dia: o tempo sem as `revisoes`, dividido entre as
+ * faixas, menos o que já foi usado. É a única conta disso: se a de `montarCiclo` e a de quem confere se o
+ * dia mudou fossem diferentes, o app gravaria a cada abertura.
+ */
+export function blocosDoDia(tempo: number, materias: readonly PesoCiclo[], usado?: Partes, revisoes = 0): Record<FaixaCiclo, number[]> {
+  const t = Math.max(0, tempo - revisoes);
+  const parte = sobra(t, dividirDia(t, materias), usado);
+  return { base: dividirBlocos(parte.base), especifica: dividirBlocos(parte.especifica) };
+}
+
+/**
  * Distribui o ciclo a partir de hoje: primeiro os pendentes que ficaram, na mesma sequência de cada
  * faixa, depois os gerados. As específicas dizem até onde o ciclo vai; a base recebe só a dose de
  * cada dia e continua o rodízio, inclusive de um ciclo para o outro, enquanto houver específica. Sem
@@ -253,7 +296,7 @@ function sobra(tempo: number, parte: Partes, usado: Partes | undefined): Partes 
  */
 export function montarCiclo(e: EntradaCiclo): BlocoMontado[] {
   const { materias, tempos, hoje, prova = null, gerar = true, feitos = [], pendentes = [], usados } = e;
-  const { baseAntes = [], especificaAberta = false, diasFeitos = 0 } = e;
+  const { baseAntes = [], especificaAberta = false, diasFeitos = 0, revisoesHoje = 0, criarBase = true } = e;
   const base = porPrioridade(materias.filter((m) => m.faixaBase));
   const especificas = porPrioridade(materias.filter((m) => !m.faixaBase));
   const soBase = !especificas.length || especificasNaoCabem(materias, tempos);
@@ -281,6 +324,7 @@ export function montarCiclo(e: EntradaCiclo): BlocoMontado[] {
 
   for (let i = 0; i < DIAS_MAX; i++) {
     const geraBase =
+      criarBase &&
       base.length > 0 &&
       (soBase
         ? gerar && (i < diasSoBase || !blocos.length)
@@ -288,13 +332,13 @@ export function montarCiclo(e: EntradaCiclo): BlocoMontado[] {
     if (!geraBase && !fila.base.length && !fila.especifica.length && !gerada) break;
     const { data, diaSemana } = somarDias(hoje, i);
     const dia = prova !== null && data > prova ? null : data;
-    const parte = sobra(tempos[diaSemana], dividirDia(tempos[diaSemana], materias), usados?.get(data));
-    for (const min of dividirBlocos(parte.base)) {
+    const cabem = blocosDoDia(tempos[diaSemana], materias, usados?.get(data), i ? 0 : revisoesHoje);
+    for (const min of cabem.base) {
       const b = fila.base.shift();
       if (b) existente(dia, b, min);
       else if (geraBase) novo(dia, 'base', proximaBase(), min);
     }
-    for (const min of dividirBlocos(parte.especifica)) {
+    for (const min of cabem.especifica) {
       const b = fila.especifica.shift();
       if (b) existente(dia, b, min);
       else if (gerada) {

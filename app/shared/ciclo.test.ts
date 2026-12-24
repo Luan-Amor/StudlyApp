@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   dividirBlocos,
   dividirDia,
+  dosarRevisoes,
   especificasNaoCabem,
   montarCiclo,
   prioridadeDe,
@@ -204,4 +205,79 @@ test('no empate de acerto, o assunto nunca visto antes do ciclo vem primeiro; ac
   const visto = { visto: true, antigo: true };
   assert.deepEqual(assuntosDe(montar(60, comAssuntos([assunto(1, visto), assunto(2), assunto(3)]))), [2, 3, 1, 2]);
   assert.deepEqual(assuntosDe(montar(60, comAssuntos([assunto(1, { ...visto, acerto: 0.5 }), assunto(2, visto)]))), [2, 1, 2, 1]);
+});
+
+// História 6.3: as revisões no dia ---------------------------------------------
+
+/** Base com 40% dos pesos, específicas com 60%. */
+const E40 = [M(1, 40, true), M(2, 15, false), M(3, 15, false), M(4, 15, false), M(5, 15, false)];
+const soma = (l: readonly number[]) => l.reduce((n, x) => n + x, 0);
+/** Minutos do ciclo hoje: [base, específicas]. */
+const cicloDeHoje = (tempo: number, revisoesHoje: number, materias = E40) => {
+  const b = doDia(montarCiclo({ materias, tempos: todoDia(tempo), hoje: HOJE, revisoesHoje }));
+  return ['base', 'especifica'].map((f) => soma(b.filter((x) => x.faixa === f).map((x) => x.duracao)));
+};
+
+test('E06-REQ-21/23/25: uma vencida, em cada tamanho de dia', () => {
+  const casos = [[14, 0, 0], [20, 20, 0], [31, 31, 0], [40, 40, 0], [44, 44, 0], [45, 30, 15], [60, 30, 30], [120, 60, 60], [240, 60, 180]];
+  for (const [t, revisao, ciclo] of casos) {
+    const dose = dosarRevisoes(t, 1);
+    assert.deepEqual([soma(dose), dose.length], [revisao, revisao ? 1 : 0], `T ${t}`);
+    assert.equal(soma(cicloDeHoje(t, soma(dose))), ciclo, `T ${t}`);
+  }
+});
+
+test('E06-REQ-21/23/24: cinco vencidas dividem a parte por igual', () => {
+  const casos: [number, number[]][] = [[60, [30]], [120, [30, 30]], [240, [30, 30, 30, 30]], [250, [32, 31, 31, 31]]];
+  for (const [t, dose] of casos) assert.deepEqual(dosarRevisoes(t, 5), dose);
+  assert.deepEqual(dosarRevisoes(240, 2), [60, 60]);
+});
+
+test('E06-REQ-25: o ciclo divide o resto do dia; os dias seguintes não mudam', () => {
+  assert.deepEqual(cicloDeHoje(120, 60), [24, 36]);
+  assert.deepEqual(cicloDeHoje(60, 30), [0, 30]);
+  // Só hoje é dosado (D54): amanhã aparece inteiro.
+  const amanha = doDia(montarCiclo({ materias: E40, tempos: todoDia(120), hoje: HOJE, revisoesHoje: 60 }), '2026-12-24');
+  assert.equal(soma(amanha.map((b) => b.duracao)), 120);
+});
+
+test('E06-REQ-21/23: o que já foi feito sai da parte das revisões e do dia', () => {
+  // Revisão curta: [T, vencidas, minutos dela, o que ainda cabe].
+  const curtas: [number, number, number, number[]][] = [
+    [20, 1, 5, [15]], [20, 1, 6, []], [40, 1, 10, [30]], [60, 1, 5, [25]], [60, 1, 20, []], [60, 1, 50, []],
+    [120, 1, 20, [40]], [120, 2, 20, [40]], [240, 5, 10, [37, 37, 36]],
+  ];
+  for (const [t, vencidas, gasto, dose] of curtas) assert.deepEqual(dosarRevisoes(t, vencidas, gasto), dose, `${t}, ${gasto}`);
+  // Ciclo já feito, com T de 120 e duas vencidas.
+  const feitos: [number, number[]][] = [[60, [30, 30]], [80, [40]], [100, [20]], [106, []], [120, []]];
+  for (const [gasto, dose] of feitos) assert.deepEqual(dosarRevisoes(120, 2, 0, gasto), dose, `${gasto}`);
+});
+
+test('E06-REQ-21/23: varredura: o dia e a metade nunca são passados, e fazer a primeira não muda as outras', () => {
+  for (let t = 0; t <= 960; t++) {
+    for (let vencidas = 1; vencidas <= 20; vencidas++) {
+      const dose = dosarRevisoes(t, vencidas);
+      const minutos = soma(dose);
+      const chave = `T ${t}, ${vencidas} vencidas`;
+      const { base, especifica } = dividirDia(Math.max(0, t - minutos), E40);
+      assert.ok(minutos + base + especifica <= t, chave);
+      if (t >= 60) assert.ok(minutos <= t / 2, chave);
+      if (t >= 15) assert.ok(dose.length >= 1 && dose[0] - dose.at(-1)! <= 1 && dose[0] <= 60 && dose.at(-1)! >= Math.min(t, 30), chave);
+      else assert.deepEqual(dose, [], chave);
+      if (dose.length) assert.deepEqual(dosarRevisoes(t, vencidas - 1, dose[0]), dose.slice(1), chave);
+    }
+  }
+});
+
+test('E06-REQ-25 (D60): sem criar base, os pendentes só mudam de dia, duração e leitura; o padrão cria a que falta', () => {
+  const pendentes = montarCiclo({ materias: E40, tempos: todoDia(120), hoje: HOJE }).map((b, i) => ({ ...b, id: i + 1 }));
+  const entrada = { materias: E40, tempos: todoDia(120), hoje: HOJE, gerar: false, pendentes, revisoesHoje: 60 };
+  const seq = (l: BlocoMontado[], f: string) => l.filter((b) => b.faixa === f).map((b) => [b.id, b.materiaId, b.assuntoId]);
+  const sem = montarCiclo({ ...entrada, criarBase: false });
+  const padrao = montarCiclo(entrada);
+  assert.equal(sem.length, pendentes.length);
+  for (const f of ['base', 'especifica']) assert.deepEqual(seq(sem, f), seq(pendentes, f));
+  assert.ok(padrao.length > sem.length);
+  assert.ok(padrao.filter((b) => b.id === undefined).every((b) => b.faixa === 'base'));
+  assert.deepEqual(seq(padrao, 'especifica'), seq(pendentes, 'especifica'));
 });

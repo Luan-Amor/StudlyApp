@@ -8,8 +8,6 @@ export type BlocoProximo = Pick<BlocoCiclo, 'id' | 'materia' | 'assunto' | 'dura
   /** Revisão do caderno de erros. Antes de começar ela não está no banco, e o id é 0. */
   revisao?: true;
 };
-/** Minutos de um bloco de revisão. */
-export const REVISAO_MIN = 30;
 
 export interface TopicoBloco {
   id: number;
@@ -33,7 +31,7 @@ export type EstadoProximo =
   | { t: 'faltamLimites' }
   | { t: 'provaPassada' }
   | { t: 'bloco'; bloco: BlocoProximo; dia: string }
-  /** Há blocos na sequência, mas nenhum cabe até a data da prova. */
+  /** Há blocos na sequência ou revisões vencidas, mas nada cabe até a data da prova. */
   | { t: 'nadaAteProva' }
   | { t: 'nenhum' };
 

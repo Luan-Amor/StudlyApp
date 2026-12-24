@@ -3,10 +3,10 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { agoraLocal, hojeLocal, type Cadastro } from '../shared/cadastro.ts';
 import { questoes } from '../shared/ciclo.ts';
-import { REVISAO_MIN, type EstadoProximo, type PedidoComecar, type PedidoDesfazer, type Proximo } from '../shared/proximo.ts';
-import { lerCaderno } from './caderno.ts';
+import { somarDias } from '../shared/entregas.ts';
+import type { EstadoProximo, PedidoComecar, PedidoDesfazer, Proximo } from '../shared/proximo.ts';
 import { lerCadastro } from './cadastro.ts';
-import { atualizarCiclo, devolverBloco, lerCiclo } from './ciclo.ts';
+import { atualizarCiclo, devolverBloco, lerDia } from './ciclo.ts';
 import { transacao } from './db/open.ts';
 
 interface EmAndamento {
@@ -42,27 +42,45 @@ export function emAndamento(db: DatabaseSync, c: Cadastro): EmAndamento | undefi
   };
 }
 
-/** A revisão vencida há mais tempo; ela abre a sessão, antes do ciclo (INV-8). */
-const revisaoDevida = (db: DatabaseSync, c: Cadastro, hoje: string) => (c.concluido ? lerCaderno(db, hoje, c).aFazer[0] : undefined);
-
-export function lerEstado(db: DatabaseSync, c: Cadastro, hoje: string): EstadoProximo {
+/**
+ * O estado da tela inicial e, se ele oferece uma revisão, o assunto dela. Cada dia tem as revisões e
+ * depois o ciclo (INV-8): a revisão que não coube hoje vem depois dos blocos de hoje, adiantada do
+ * primeiro dia em que couber, antes do ciclo dele. Só se adianta a que já venceu.
+ */
+function lerOferta(db: DatabaseSync, c: Cadastro, hoje: string): { estado: EstadoProximo; assuntoId?: number } {
   const atual = emAndamento(db, c);
-  if (atual) return atual.estado;
-  const ciclo = lerCiclo(db, c, hoje);
-  if (ciclo.faltamLimites) return { t: 'faltamLimites' };
-  if (ciclo.provaPassada) return { t: 'provaPassada' };
-  const devida = revisaoDevida(db, c, hoje);
-  if (devida) {
-    const { materia, assunto } = devida;
-    const bloco = { id: 0, materia, assunto, duracao: REVISAO_MIN, questoes: questoes(REVISAO_MIN), leitura: 0, revisao: true as const };
-    return { t: 'bloco', bloco, dia: hoje };
+  if (atual) return { estado: atual.estado };
+  const { ciclo, revisoes } = lerDia(db, c, hoje);
+  if (ciclo.faltamLimites) return { estado: { t: 'faltamLimites' } };
+  if (ciclo.provaPassada) return { estado: { t: 'provaPassada' } };
+  const vencida = revisoes.itens.find((i) => i.data <= hoje);
+  /** A primeira revisão vencida, se couber em `dia`: as outras do dia vêm depois dela na ordem. */
+  const revisao = (dia: string) => {
+    const [duracao] = revisoes.dose(dia);
+    if (!vencida || duracao === undefined) return undefined;
+    const { materia, assunto, assuntoId } = vencida;
+    const bloco = { id: 0, materia, assunto, duracao, questoes: questoes(duracao), leitura: 0, revisao: true as const };
+    return { estado: { t: 'bloco' as const, bloco, dia }, assuntoId };
+  };
+  const [proximo] = ciclo.blocos;
+  // O ciclo parado por falta de peso pode ter blocos depois de uma prova antecipada.
+  const ultimo = proximo && proximo.dia < c.prova! ? proximo.dia : c.prova!;
+  if (vencida) {
+    const deHoje = revisao(hoje);
+    if (deHoje) return deHoje;
+    for (let dia = somarDias(hoje, 1); dia <= ultimo; dia = somarDias(dia, 1)) {
+      const adiantada = revisao(dia);
+      if (adiantada) return adiantada;
+    }
   }
-  if (ciclo.blocos.length) {
-    const { dia, faixa: _, ...bloco } = ciclo.blocos[0];
-    return { t: 'bloco', bloco, dia };
+  if (proximo) {
+    const { dia, faixa: _, ...bloco } = proximo;
+    return { estado: { t: 'bloco', bloco, dia } };
   }
-  return { t: ciclo.nadaAteProva ? 'nadaAteProva' : 'nenhum' };
+  return { estado: { t: ciclo.nadaAteProva || vencida ? 'nadaAteProva' : 'nenhum' } };
 }
+
+export const lerEstado = (db: DatabaseSync, c: Cadastro, hoje: string): EstadoProximo => lerOferta(db, c, hoje).estado;
 
 /** O estado da tela inicial, com o ciclo em dia. */
 export function proximoEmDia(db: DatabaseSync, agora: Date): Proximo {
@@ -98,16 +116,16 @@ export function comecar(db: DatabaseSync, pedido: unknown, agora: Date): Proximo
     const c = lerCadastro(db);
     const hoje = hojeLocal(agora);
     atualizarCiclo(db, c, hoje);
-    const estado = lerEstado(db, c, hoje);
+    const { estado, assuntoId } = lerOferta(db, c, hoje);
     if (estado.t === 'andamento') return igual(estado.bloco) ? { estado } : { estado, aviso: 'outroEmAndamento' };
     if (estado.t !== 'bloco' || !igual(estado.bloco)) return { estado, aviso: 'proximoMudou' };
-    if (estado.bloco.revisao) {
-      // Só entra no banco ao começar, e fora de qualquer ciclo: a sequência dele não muda.
+    if (assuntoId !== undefined) {
+      // Só entra no banco ao começar, e fora de qualquer ciclo: a sequência dele não muda. O tempo sai do dia planejado.
       db.prepare(
         `INSERT INTO bloco_planejado (faixa, materia_id, assunto_id, atividade, duracao_min, ordem, estado, dia, iniciado_em)
          SELECT CASE m.faixa_base WHEN 1 THEN 'base' ELSE 'especifica' END, m.id, a.id, 'revisao', ?, 0, 'em_andamento', ?, ?
            FROM assunto a JOIN materia m ON m.id = a.materia_id WHERE a.id = ?`,
-      ).run(estado.bloco.duracao, hoje, agoraLocal(agora), revisaoDevida(db, c, hoje)!.assuntoId);
+      ).run(estado.bloco.duracao, estado.dia, agoraLocal(agora), assuntoId);
     } else {
       db.prepare("UPDATE bloco_planejado SET estado = 'em_andamento', iniciado_em = ? WHERE id = ?").run(agoraLocal(agora), estado.bloco.id);
     }

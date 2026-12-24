@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import { diaPorExtenso, diasAte, tempo } from '../../shared/cadastro.ts';
-import type { BlocoCiclo, Ciclo, FaixaCiclo } from '../../shared/ciclo.ts';
+import { diaPorExtenso, diasAte, plural, tempo } from '../../shared/cadastro.ts';
+import type { BlocoCiclo, Ciclo, FaixaCiclo, RevisaoCiclo } from '../../shared/ciclo.ts';
 
 export type EstadoCiclo = { t: 'abrindo' } | { t: 'falha' } | { t: 'pronto'; ciclo: Ciclo };
 
@@ -15,11 +15,12 @@ function tituloDia(dia: string, hoje: string): string {
   return texto[0].toUpperCase() + texto.slice(1);
 }
 
-/** Total do dia por faixa: "Base 1 h 12 min · Específicas 2 h 48 min". */
-function totais(blocos: BlocoCiclo[]): string {
+/** Total do dia: "Revisões 1 h · Base 24 min · Específicas 36 min". */
+function totais(revisoes: RevisaoCiclo[], blocos: BlocoCiclo[]): string {
   const soma = (f: FaixaCiclo) => blocos.filter((b) => b.faixa === f).reduce((n, b) => n + b.duracao, 0);
   return (
     [
+      ['Revisões', revisoes.reduce((n, r) => n + r.duracao, 0)],
       ['Base', soma('base')],
       ['Específicas', soma('especifica')],
     ] as const
@@ -27,6 +28,14 @@ function totais(blocos: BlocoCiclo[]): string {
     .filter(([, min]) => min > 0)
     .map(([nome, min]) => `${nome} ${tempo(min)}`)
     .join(' · ');
+}
+
+/** As revisões vencidas que não cabem hoje, ou '' se não há. */
+function textoPassam({ revisoesPassam: n, haOutroDia }: Ciclo): string {
+  if (!n) return '';
+  return haOutroDia
+    ? `${plural(n, 'revisão passa', 'revisões passam')} para o próximo dia de estudo.`
+    : `${plural(n, 'revisão não cabe', 'revisões não cabem')} até a data da prova.`;
 }
 
 interface Props {
@@ -41,7 +50,7 @@ interface Props {
   data: ReactNode;
 }
 
-/** "Meu ciclo": os blocos pendentes em sequência, por dia. */
+/** "Meu ciclo": as revisões de hoje e os blocos pendentes em sequência, por dia. */
 export function MeuCiclo({ estado, hoje, aoVoltar, aoTentar, aoSalvar, limites, data }: Props) {
   return (
     <main className="wrap">
@@ -93,7 +102,10 @@ export function MeuCiclo({ estado, hoje, aoVoltar, aoTentar, aoSalvar, limites, 
 }
 
 function Blocos({ ciclo, hoje }: { ciclo: Ciclo; hoje: string }) {
-  const dias = [...Map.groupBy(ciclo.blocos, (b) => b.dia)];
+  const porDia = Map.groupBy(ciclo.blocos, (b) => b.dia);
+  const passam = textoPassam(ciclo);
+  // Só com revisões, o painel de hoje aparece do mesmo jeito.
+  const dias: [string, BlocoCiclo[]][] = [...(ciclo.revisoes.length && !porDia.has(hoje) ? [[hoje, []] as [string, BlocoCiclo[]]] : []), ...porDia];
   return (
     <>
       {ciclo.especificasNaoCabem && (
@@ -102,6 +114,7 @@ function Blocos({ ciclo, hoje }: { ciclo: Ciclo; hoje: string }) {
           “Editar cadastro”, na aba Semana-tipo.
         </p>
       )}
+      {passam && !dias.some(([dia]) => dia === hoje) && <p className="note">{passam}</p>}
       {!dias.length && (
         <p className="muted">
           {ciclo.nadaAteProva
@@ -113,9 +126,25 @@ function Blocos({ ciclo, hoje }: { ciclo: Ciclo; hoje: string }) {
         <section className="panel dia" key={dia} aria-labelledby={`dia-${dia}`}>
           <div className="topo">
             <h2 id={`dia-${dia}`}>{tituloDia(dia, hoje)}</h2>
-            <span className="small muted num">{totais(blocos)}</span>
+            <span className="small muted num">{totais(dia === hoje ? ciclo.revisoes : [], blocos)}</span>
           </div>
           <ol className="blocos">
+            {dia === hoje &&
+              ciclo.revisoes.map((r, i) => (
+                <li key={`revisao-${i}`}>
+                  <span className="small muted">Revisão</span>
+                  <span>
+                    <strong>{r.materia}</strong>
+                    <br />
+                    {r.assunto}
+                  </span>
+                  <span className="num">
+                    {tempo(r.duracao)} · {r.questoes} questões novas
+                    <br />
+                    <span className="small muted">Refaça as erradas nos primeiros {Math.round(r.duracao / 3)} min</span>
+                  </span>
+                </li>
+              ))}
             {blocos.map((b) => (
               <li key={b.id}>
                 <span className="small muted">{NOME_FAIXA[b.faixa]}</span>
@@ -136,6 +165,7 @@ function Blocos({ ciclo, hoje }: { ciclo: Ciclo; hoje: string }) {
               </li>
             ))}
           </ol>
+          {dia === hoje && passam && <p className="small muted">{passam}</p>}
         </section>
       ))}
     </>

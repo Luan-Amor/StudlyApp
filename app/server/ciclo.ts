@@ -2,9 +2,12 @@
 // A montagem é pura e fica em shared/ciclo.ts; aqui só entram e saem dados do banco.
 // O que grava roda dentro da transação de quem chama.
 import type { DatabaseSync } from 'node:sqlite';
-import { dataErro, faltas, tempoEstudo, type Cadastro } from '../shared/cadastro.ts';
+import { dataErro, faltas, PISO_MIN, tempoEstudo, type Cadastro } from '../shared/cadastro.ts';
+import type { ItemCaderno } from '../shared/caderno.ts';
 import {
+  blocosDoDia,
   dividirDia,
+  dosarRevisoes,
   especificasNaoCabem,
   montarCiclo,
   prioridadeDe,
@@ -17,7 +20,9 @@ import {
   type MateriaCiclo,
   type Partes,
 } from '../shared/ciclo.ts';
+import { somarDias } from '../shared/entregas.ts';
 import { NOVAS_MIN } from '../shared/registro.ts';
+import { lerCaderno } from './caderno.ts';
 
 interface CicloAtual {
   id: number;
@@ -29,6 +34,11 @@ interface Linha extends BlocoPendente {
   dia: string | null;
 }
 
+/** Minutos já usados num dia: os das faixas do ciclo e os das revisões do caderno. */
+type Usado = Partes & { revisao: number };
+
+/** 0 = domingo … 6 = sábado. */
+const diaSemana = (dia: string) => new Date(`${dia}T00:00:00Z`).getUTCDay();
 const temposDe = (c: Cadastro): number[] => [0, 1, 2, 3, 4, 5, 6].map((d) => tempoEstudo(c.semana, c.limites, d));
 const comPeso = (c: Cadastro) => c.edital.flatMap((m) => (m.peso === null ? [] : [{ ...m, id: m.id!, peso: m.peso }]));
 
@@ -90,36 +100,79 @@ function materiasDe(db: DatabaseSync, c: Cadastro, ciclo: CicloAtual): MateriaCi
  * Minutos de hoje em diante já usados, por dia: a duração planejada dos blocos feitos ou em andamento
  * e os minutos gravados das sessões com menos de 10 questões novas, ou cujo bloco foi apagado com a
  * matéria (D41), no dia em que começaram. A sessão são os registros do mesmo bloco com o mesmo início
- * (o de leitura tem 0 novas). A revisão do caderno fica fora do ciclo e não conta. A faixa é a do
- * bloco; se ele foi apagado, a da matéria.
+ * (o de leitura tem 0 novas). A faixa é a do bloco; se ele foi apagado, a da matéria. A revisão do
+ * caderno tem parte própria; a curta fica `feito`, e por isso é reconhecida pelo registro.
  */
-function usadosDe(db: DatabaseSync, hoje: string): Map<string, Partes> {
-  const usados = new Map<string, Partes>();
+function usadosDe(db: DatabaseSync, hoje: string): Map<string, Usado> {
+  const usados = new Map<string, Usado>();
   for (const r of db
     .prepare(
-      `SELECT dia, faixa, SUM(duracao_min) AS min FROM bloco_planejado
-        WHERE estado <> 'pendente' AND atividade <> 'revisao' AND dia >= ? GROUP BY dia, faixa
+      `SELECT dia, CASE atividade WHEN 'revisao' THEN 'revisao' ELSE faixa END AS parte, SUM(duracao_min) AS min FROM bloco_planejado b
+        WHERE estado <> 'pendente' AND dia >= ?
+          AND NOT (atividade = 'revisao' AND EXISTS
+                   (SELECT 1 FROM registro_bloco r WHERE r.bloco_id = b.id AND r.atividade = 'revisao' AND r.novas < ?))
+        GROUP BY dia, parte
        UNION ALL
-       SELECT dia, faixa, SUM(min) AS min FROM (
+       SELECT dia, parte, SUM(min) AS min FROM (
          SELECT substr(r.iniciado_em, 1, 10) AS dia, SUM(r.minutos) AS min,
-                COALESCE(MAX(b.faixa), CASE MAX(m.faixa_base) WHEN 1 THEN 'base' ELSE 'especifica' END) AS faixa
+                CASE WHEN r.atividade = 'revisao' THEN 'revisao'
+                     ELSE COALESCE(MAX(b.faixa), CASE MAX(m.faixa_base) WHEN 1 THEN 'base' ELSE 'especifica' END) END AS parte
            FROM registro_bloco r
            JOIN assunto a ON a.id = r.assunto_id
            JOIN materia m ON m.id = a.materia_id
            LEFT JOIN bloco_planejado b ON b.id = r.bloco_id
-          WHERE r.iniciado_em >= ? AND r.atividade <> 'revisao' GROUP BY r.iniciado_em, r.bloco_id HAVING MAX(r.novas) < ? OR r.bloco_id IS NULL)
-        GROUP BY dia, faixa`,
+          WHERE r.iniciado_em >= ? GROUP BY r.iniciado_em, r.bloco_id, r.atividade = 'revisao' HAVING MAX(r.novas) < ? OR r.bloco_id IS NULL)
+        GROUP BY dia, parte`,
     )
-    .all(hoje, hoje, NOVAS_MIN) as { dia: string; faixa: FaixaCiclo; min: number }[]) {
-    const p = usados.get(r.dia) ?? { base: 0, especifica: 0 };
-    p[r.faixa] += r.min;
+    .all(hoje, NOVAS_MIN, hoje, NOVAS_MIN) as { dia: string; parte: keyof Usado; min: number }[]) {
+    const p = usados.get(r.dia) ?? { base: 0, especifica: 0, revisao: 0 };
+    p[r.parte] += r.min;
     usados.set(r.dia, p);
   }
   return usados;
 }
 
+/** Revisões do caderno e o tempo delas. Nada disto é gravado: sai do tempo do dia, dos registros e do que já foi usado. */
+export interface Revisoes {
+  /** As já vencidas e, depois, as próximas, na ordem em que são oferecidas; sem a que está em andamento. */
+  itens: ItemCaderno[];
+  usados: Map<string, Usado>;
+  /** Minutos de cada revisão que cabe em `dia`, contando as que vencem até lá. As primeiras de `itens` são as dele. */
+  dose(dia: string): number[];
+}
+
+/** Sem cadastro concluído, sem os limites ou com a prova passada, nenhuma revisão é marcada. */
+function lerRevisoes(db: DatabaseSync, c: Cadastro, hoje: string): Revisoes {
+  const usados = usadosDe(db, hoje);
+  let itens: ItemCaderno[] = [];
+  if (c.concluido && c.limites.every((l) => l !== null) && !provaPassada(c, hoje)) {
+    const abertas = new Set(
+      (db.prepare("SELECT assunto_id AS id FROM bloco_planejado WHERE estado = 'em_andamento' AND atividade = 'revisao'").all() as { id: number }[]).map((b) => b.id),
+    );
+    const { aFazer, proximas } = lerCaderno(db, hoje, c);
+    itens = [...aFazer, ...proximas].filter((i) => !abertas.has(i.assuntoId));
+  }
+  const tempos = temposDe(c);
+  const dose = (dia: string) => {
+    const u = usados.get(dia);
+    return dosarRevisoes(tempos[diaSemana(dia)], itens.filter((i) => i.data <= dia).length, u?.revisao, u && u.base + u.especifica);
+  };
+  return { itens, usados, dose };
+}
+
+/** Minutos de hoje que não são do ciclo: revisões feitas, em andamento e por fazer. */
+const minutosRevisao = ({ usados, dose }: Revisoes, hoje: string) =>
+  dose(hoje).reduce((n, min) => n + min, usados.get(hoje)?.revisao ?? 0);
+
 /** Distribui os pendentes a partir de hoje (gerando os que faltam, se `gerar`) e grava. */
-function planejar(db: DatabaseSync, c: Cadastro, hoje: string, ciclo: CicloAtual, gerar: boolean): void {
+function planejar(
+  db: DatabaseSync,
+  c: Cadastro,
+  hoje: string,
+  ciclo: CicloAtual,
+  gerar: boolean,
+  { criarBase = true, revisoes = lerRevisoes(db, c, hoje) }: { criarBase?: boolean; revisoes?: Revisoes } = {},
+): void {
   // Os pendentes são sempre do ciclo atual, ou sobras da base que passam a ser dele.
   const linhas = db
     .prepare(
@@ -139,7 +192,9 @@ function planejar(db: DatabaseSync, c: Cadastro, hoje: string, ciclo: CicloAtual
     gerar,
     feitos,
     pendentes: linhas.filter((b) => b.estado === 'pendente'),
-    usados: usadosDe(db, hoje),
+    usados: revisoes.usados,
+    revisoesHoje: minutosRevisao(revisoes, hoje),
+    criarBase,
     baseAntes: baseAntes.map((b) => b.id),
     especificaAberta: feitos.some((b) => b.estado === 'em_andamento' && b.faixa === 'especifica'),
     diasFeitos: new Set(feitos.flatMap((b) => (b.dia !== null && b.dia < hoje ? [b.dia] : []))).size,
@@ -178,15 +233,37 @@ const atrasado = (db: DatabaseSync, hoje: string) =>
   !db.prepare("SELECT 1 FROM bloco_planejado WHERE estado = 'pendente' LIMIT 1").get();
 
 /**
- * Põe o ciclo em dia: gera o 1º ou o seguinte, se for a hora, ou replaneja os pendentes que ficaram
- * para trás, na mesma sequência. `replanejar` força isso (a data da prova mudou). Sem nada a fazer,
- * não grava.
+ * Os pendentes de hoje são os que o tempo de hoje comporta? `mudou` = as revisões de hoje são outras.
+ * `faltaBase` = a base tem parte hoje, não há pendente dela que chegue e ainda há específica pendente;
+ * no ciclo só da base, isso é o fim dele, e não falta.
  */
-export function atualizarCiclo(db: DatabaseSync, c: Cadastro, hoje: string, replanejar = false): void {
+function conferirHoje(db: DatabaseSync, c: Cadastro, hoje: string, revisoes: Revisoes): { mudou: boolean; faltaBase: boolean } {
+  const pendentes = db
+    .prepare("SELECT faixa, dia, duracao_min AS duracao FROM bloco_planejado WHERE estado = 'pendente' ORDER BY ordem, id")
+    .all() as { faixa: FaixaCiclo; dia: string | null; duracao: number }[];
+  const cabem = blocosDoDia(temposDe(c)[diaSemana(hoje)], comPeso(c), revisoes.usados.get(hoje), minutosRevisao(revisoes, hoje));
+  const da = (f: FaixaCiclo) => pendentes.filter((b) => b.faixa === f);
+  const mudou = (['base', 'especifica'] as const).some((f) =>
+    da(f).some((b, i) => (i < cabem[f].length ? b.dia !== hoje || b.duracao !== cabem[f][i] : b.dia === hoje)),
+  );
+  return { mudou, faltaBase: da('base').length < cabem.base.length && da('especifica').length > 0 && !soBase(c) };
+}
+
+/**
+ * Põe o ciclo em dia: gera o 1º ou o seguinte, se for a hora, ou distribui de novo os pendentes, na
+ * mesma sequência, se algum ficou para trás ou se as revisões de hoje mudaram. `replanejar` força isso:
+ * 'completo' (a data da prova mudou, bloco parcial) ou 'semBase' (início desfeito). Só pela dose das
+ * revisões ou por 'semBase', a base não ganha blocos, salvo os que faltam para hoje: criados antes da
+ * hora, eles sobrariam ao corrigir o registro. Sem nada a fazer, não grava.
+ */
+export function atualizarCiclo(db: DatabaseSync, c: Cadastro, hoje: string, replanejar?: 'completo' | 'semBase'): void {
   if (!pronto(c, hoje) || provaPassada(c, hoje)) return;
   const ciclo = cicloAtual(db);
-  if (!ciclo || terminou(db, c, ciclo)) gerarCiclo(db, c, hoje);
-  else if (replanejar || atrasado(db, hoje)) planejar(db, c, hoje, ciclo, false);
+  if (!ciclo || terminou(db, c, ciclo)) return gerarCiclo(db, c, hoje);
+  if (replanejar === 'completo' || atrasado(db, hoje)) return planejar(db, c, hoje, ciclo, false);
+  const revisoes = lerRevisoes(db, c, hoje);
+  const { mudou, faltaBase } = conferirHoje(db, c, hoje, revisoes);
+  if (replanejar || mudou || faltaBase) planejar(db, c, hoje, ciclo, false, { criarBase: faltaBase, revisoes });
 }
 
 /** O que o ciclo lê do edital e da semana: matérias, pesos, faixas, assuntos e tempo de cada dia. */
@@ -240,7 +317,7 @@ export function refazerCiclo(db: DatabaseSync, antes: AntesDeSalvar, c: Cadastro
  */
 export function voltarCiclo(db: DatabaseSync, desde: number, c: Cadastro, hoje: string, replanejar: boolean): void {
   const { teto } = db.prepare('SELECT MIN(bloco_ate) AS teto FROM ciclo WHERE registro_ate >= ?').get(desde) as { teto: number | null };
-  if (teto === null) return atualizarCiclo(db, c, hoje, replanejar);
+  if (teto === null) return atualizarCiclo(db, c, hoje, replanejar ? 'completo' : undefined);
   const apagarNovos = () => db.prepare("DELETE FROM bloco_planejado WHERE estado = 'pendente' AND id > ?").run(teto);
   apagarNovos();
   // Os blocos saem do ciclo antes de ele ser apagado: a chave recusaria.
@@ -260,9 +337,10 @@ export function voltarCiclo(db: DatabaseSync, desde: number, c: Cadastro, hoje: 
  * novo; sem mudança no dia nem no cadastro, tudo fica como antes de começar. O bloco larga o assunto
  * que foi retirado do edital. Se o assunto saiu, a matéria trocou de faixa ou a faixa não cabe mais em
  * dia algum, os pendentes são refeitos como numa edição: só replanejar deixaria um bloco que não pode
- * mais ser estudado, ou travaria o ciclo.
+ * mais ser estudado, ou travaria o ciclo. `parcial` = ele volta por um registro com menos de 10 novas, e
+ * a base completa os dias seguintes.
  */
-export function devolverBloco(db: DatabaseSync, id: number, c: Cadastro, hoje: string): void {
+export function devolverBloco(db: DatabaseSync, id: number, c: Cadastro, hoje: string, parcial = false): void {
   db.prepare(
     `UPDATE bloco_planejado SET estado = 'pendente', iniciado_em = NULL,
             assunto_id = (SELECT a.id FROM assunto a WHERE a.id = bloco_planejado.assunto_id AND a.retirado_em IS NULL)
@@ -277,11 +355,14 @@ export function devolverBloco(db: DatabaseSync, id: number, c: Cadastro, hoje: s
     (bloco.faixa === 'base') !== c.edital.find((m) => m.id === bloco.materiaId)!.faixaBase ||
     temposDe(c).every((t) => !dividirDia(t, materias)[bloco.faixa]);
   if (refazer) refazerCiclo(db, { lido: null, terminou: false }, c, hoje);
-  else atualizarCiclo(db, c, hoje, true);
+  else atualizarCiclo(db, c, hoje, parcial ? 'completo' : 'semBase');
 }
 
-/** Blocos pendentes em sequência, e o que "Meu ciclo" precisa pedir ou avisar. */
-export function lerCiclo(db: DatabaseSync, c: Cadastro, hoje: string): Ciclo {
+/** Revisões de hoje e blocos pendentes em sequência, e o que "Meu ciclo" precisa pedir ou avisar. */
+export const lerCiclo = (db: DatabaseSync, c: Cadastro, hoje: string): Ciclo => lerDia(db, c, hoje).ciclo;
+
+/** O ciclo com a leitura das revisões que o dosou, para a tela inicial não reler o caderno. */
+export function lerDia(db: DatabaseSync, c: Cadastro, hoje: string): { ciclo: Ciclo; revisoes: Revisoes } {
   const faltamLimites = c.limites.some((l) => l === null);
   const passou = provaPassada(c, hoje);
   const pendentes = passou
@@ -297,11 +378,19 @@ export function lerCiclo(db: DatabaseSync, c: Cadastro, hoje: string): Ciclo {
         )
         .all() as unknown as (Omit<BlocoCiclo, 'dia' | 'questoes'> & { dia: string | null })[]);
   const blocos = pendentes.flatMap(({ dia, ...b }) => (dia === null ? [] : [{ ...b, dia, questoes: questoes(b.duracao) }]));
-  return {
+  const revisoes = lerRevisoes(db, c, hoje);
+  const dose = revisoes.dose(hoje);
+  const tempos = temposDe(c);
+  const ciclo: Ciclo = {
     faltamLimites,
     provaPassada: passou,
-    especificasNaoCabem: !faltamLimites && cicloAtual(db) !== undefined && especificasNaoCabem(comPeso(c), temposDe(c)),
+    especificasNaoCabem: !faltamLimites && cicloAtual(db) !== undefined && especificasNaoCabem(comPeso(c), tempos),
     nadaAteProva: pendentes.length > 0 && !blocos.length,
+    revisoes: dose.map((duracao, i) => ({ materia: revisoes.itens[i].materia, assunto: revisoes.itens[i].assunto, duracao, questoes: questoes(duracao) })),
+    revisoesPassam: revisoes.itens.filter((i) => i.data <= hoje).length - dose.length,
+    // Depois de sete dias, a semana se repete.
+    haOutroDia: [1, 2, 3, 4, 5, 6, 7].map((n) => somarDias(hoje, n)).some((d) => c.prova !== null && d <= c.prova && tempos[diaSemana(d)] >= PISO_MIN),
     blocos,
   };
+  return { ciclo, revisoes };
 }

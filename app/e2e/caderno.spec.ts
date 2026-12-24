@@ -1,4 +1,4 @@
-// E2E da história 6.1 ("Caderno de erros"), com o servidor de verdade e banco temporário.
+// E2E do épico 6 ("Caderno de erros" e as revisões no dia), com o servidor de verdade e banco temporário.
 import { expect, type Page } from '@playwright/test';
 import { DatabaseSync } from 'node:sqlite';
 import { br, dia, noBanco, test, type App } from './app.ts';
@@ -170,4 +170,115 @@ test('E06-REQ-14/20: desfazer oferece a mesma revisão; com menos de 10 novas el
   await page.getByLabel('Certas', { exact: true }).fill('10');
   await botao(page, 'Salvar registro').click();
   await expect(page.locator('.resumo')).toContainText(`Próxima revisão em 7 dias, ${br(dia(7))}.`);
+});
+
+// História 6.3: dosar as revisões no dia -------------------------------------
+
+/** Limites da semana em minutos: hoje e os outros dias. */
+const limites = (app: App, hoje: number, outros = hoje) =>
+  app.put('semana', {
+    modo: 'aba',
+    semana: [0, 1, 2, 3, 4, 5, 6].map((d) => ({ tipo: 'sono', dia: d, inicio: 1380, fim: 420 })),
+    limites: Array.from({ length: 7 }, (_, d) => (d === new Date().getDay() ? hoje : outros)),
+  });
+async function abrirCiclo(p: Page, app: App) {
+  await p.goto(app.url);
+  await botao(p, 'Meu ciclo').click();
+  await expect(titulo(p)).toHaveText('Meu ciclo');
+}
+/** Português é da base, com 40% dos pesos. */
+async function comBase(app: App) {
+  await app.semear({ concluir: true });
+  const m = (nome: string, peso: number, faixaBase: boolean, ...assuntos: string[]) => ({ nome, peso, faixaBase, assuntos: assuntos.map((a) => ({ nome: a, topicos: [{ nome: `${a} 1` }] })) });
+  await app.put('edital', { modo: 'aba', edital: [m('Português', 40, true, 'Sintaxe', 'Crase'), m('Direito', 60, false, 'Atos', 'Poderes')] });
+}
+const painelHoje = (p: Page) => p.locator('section.dia', { has: p.getByRole('heading', { name: /^Hoje, / }) });
+
+test('E06-REQ-14/21/24/26: "Meu ciclo" mostra as revisões que cabem antes dos blocos, o total e quantas passam', async ({ page, app }) => {
+  await comBase(app);
+  await limites(app, 120);
+  await noBanco(app, registro('Atos', 8, 5) + registro('Poderes', 8, 4) + registro('Crase', 8, 3));
+  await abrirCiclo(page, app);
+  const hoje = painelHoje(page);
+  await expect(hoje.locator('.topo')).toContainText('Revisões 1 h · Base 24 min · Específicas 36 min');
+  const linhas = hoje.getByRole('listitem');
+  await expect(linhas).toHaveCount(4);
+  await expect(linhas.nth(0)).toHaveText('RevisãoDireitoAtos30 min · 10 questões novasRefaça as erradas nos primeiros 10 min');
+  await expect(linhas.nth(1)).toContainText('Poderes');
+  await expect(linhas.nth(2)).toContainText(/^BasePortuguês/);
+  await expect(linhas.nth(3)).toContainText(/^EspecíficaDireito/);
+  await expect(hoje).toContainText(/1 revisão passa para o próximo dia de estudo\.$/);
+  await expect(page.locator('.note')).toHaveCount(0);
+  for (const width of [1280, 375]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(linhas.first()).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  }
+
+  // A tela inicial oferece as duas e, depois, o ciclo.
+  await botao(page, 'Voltar à tela inicial').click();
+  const painel = page.locator('.proximo');
+  for (const assunto of ['Atos', 'Poderes']) {
+    await expect(painel).toContainText(`${assunto}, só as que você errou. Depois, ${assunto}, 10 questões novas`);
+    await botao(page, 'Começar').click();
+    if (assunto === 'Atos') {
+      // Em andamento, ela sai da lista, e o ciclo de hoje não muda.
+      await botao(page, 'Meu ciclo').click();
+      await expect(linhas).toHaveCount(3);
+      await expect(hoje.locator('.topo')).toContainText('Revisões 30 min · Base 24 min · Específicas 36 min');
+      await botao(page, 'Voltar à tela inicial').click();
+    }
+    await botao(page, 'Registrar bloco').click();
+    for (const [nome, valor] of [['Questões refeitas', '0'], ['Questões feitas', '10'], ['Certas', '10'], ['Certas no chute', '0']]) {
+      await page.getByLabel(nome, { exact: true }).fill(valor);
+    }
+    await botao(page, 'Salvar registro').click();
+    await expect(titulo(page)).toHaveText('Próximo bloco');
+  }
+  await expect(painel).toContainText('Português');
+  await expect(painel).not.toContainText('Revisão');
+});
+
+test('E06-REQ-26: dia só com revisões, no plural; sem dia de estudo hoje, a frase vira nota', async ({ page, app }) => {
+  await comBase(app);
+  await limites(app, 40, 120);
+  await noBanco(app, registro('Atos', 8, 5) + registro('Poderes', 8, 4) + registro('Crase', 8, 3));
+  await abrirCiclo(page, app);
+  const hoje = painelHoje(page);
+  await expect(hoje.locator('.topo')).toContainText(/Revisões 40 min$/);
+  await expect(hoje.getByRole('listitem')).toHaveText(['RevisãoDireitoAtos40 min · 13 questões novasRefaça as erradas nos primeiros 13 min']);
+  await expect(hoje).toContainText('2 revisões passam para o próximo dia de estudo.');
+  await expect(page.locator('section.dia').nth(1)).toContainText('Amanhã, ');
+  await expect(page.locator('section.dia').nth(1)).not.toContainText('Revis');
+
+  await limites(app, 0, 120);
+  await abrirCiclo(page, app);
+  await expect(page.locator('section.dia').first()).toContainText('Amanhã, ');
+  await expect(page.locator('section.dia').first()).not.toContainText('Revis');
+  await expect(hoje).toHaveCount(0);
+  await expect(page.locator('.note')).toHaveText('3 revisões passam para o próximo dia de estudo.');
+  await botao(page, 'Voltar à tela inicial').click();
+  await expect(page.locator('.proximo')).toContainText('Atos, só as que você errou.');
+  const aviso = page.getByText(/^Nada pendente para hoje\. Este bloco é de amanhã, .* Se quiser, adiante\.$/);
+  await expect(aviso).toBeVisible();
+  await botao(page, 'Começar').click();
+  await expect(titulo(page)).toHaveText('Bloco em andamento');
+  await expect(page.getByRole('main')).toContainText('Atos');
+  await botao(page, 'Desfazer início').click();
+  await expect(titulo(page)).toHaveText('Próximo bloco');
+  await expect(page.locator('.proximo')).toContainText('Atos, só as que você errou.');
+  await expect(aviso).toBeVisible();
+});
+
+test('E06-REQ-24/26: sem dia de estudo até a prova, "Meu ciclo" diz que as revisões não cabem', async ({ page, app }) => {
+  await comBase(app);
+  await limites(app, 0, 60);
+  await app.put('prova', { modo: 'aba', data: dia(0) });
+  await noBanco(app, registro('Atos', 8, 5));
+  await abrirCiclo(page, app);
+  await expect(page.locator('.note')).toHaveText('1 revisão não cabe até a data da prova.');
+  await expect(page.getByText('Nenhum outro bloco cabe até a data da prova.')).toBeVisible();
+  await noBanco(app, registro('Poderes', 8, 4));
+  await abrirCiclo(page, app);
+  await expect(page.locator('.note')).toHaveText('2 revisões não cabem até a data da prova.');
 });

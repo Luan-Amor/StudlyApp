@@ -357,7 +357,7 @@ export function salvarProva(db: DatabaseSync, corpo: unknown, hoje = hojeLocal()
     }
     transacao(db, () => {
       db.prepare('INSERT INTO prova (id, data) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data').run(data);
-      atualizarCiclo(db, lerCadastro(db), hoje, true);
+      atualizarCiclo(db, lerCadastro(db), hoje, 'completo');
     });
     return { ok: true, cadastro: lerCadastro(db) };
   });

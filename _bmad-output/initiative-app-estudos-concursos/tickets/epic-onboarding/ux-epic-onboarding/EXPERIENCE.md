@@ -103,6 +103,7 @@ As abas da edição usam os mesmos componentes e as mesmas recusas dos passos.
 
 - Um painel por dia, com o total de cada faixa. Os blocos da base vêm antes dos específicos.
 - Cada bloco mostra faixa, matéria, assunto, duração e questões. Assunto novo mostra os minutos de leitura ou resumo.
+- As revisões do caderno que cabem hoje vêm antes dos blocos, no painel de hoje e no total. Uma frase diz quantas passam para o próximo dia de estudo ou não cabem até a prova: no fim do painel de hoje ou, sem ele, acima dos dias. A revisão em andamento sai da lista, e a tela inicial oferece a que não coube depois dos blocos de hoje, com o aviso de que o bloco é de outro dia.
 - Cadastro concluído antes de os limites existirem: a tela mostra os campos de limite e "Salvar limites"; ao salvar, mostra o ciclo.
 - Data da prova vencida: a tela mostra o campo de data e "Salvar data" em vez dos blocos; ao salvar, a sequência continua de hoje.
 - Com atraso, os mesmos blocos aparecem a partir de hoje, sem mensagem de cobrança. Depois de editar o cadastro, os pendentes já aparecem refeitos. Se o dia virar com a tela aberta, ela se atualiza sozinha.

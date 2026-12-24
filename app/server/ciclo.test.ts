@@ -32,7 +32,7 @@ const EDITAL = [
 ];
 const SONO = [0, 1, 2, 3, 4, 5, 6].map((d) => ({ tipo: 'sono', dia: d, inicio: 1380, fim: 420 }));
 const HORA = Array(7).fill(60);
-const VAZIO = { faltamLimites: true, provaPassada: false, especificasNaoCabem: false, nadaAteProva: false, blocos: [] };
+const VAZIO = { faltamLimites: true, provaPassada: false, especificasNaoCabem: false, nadaAteProva: false, revisoes: [], revisoesPassam: 0, haOutroDia: false, blocos: [] };
 
 function semear(db: DatabaseSync, edital: unknown = EDITAL, limites: unknown = HORA, semana: unknown = SONO) {
   assert.ok(salvarEdital(db, { modo: 'aba', edital }, HOJE).ok);
@@ -492,7 +492,8 @@ test('E02-REQ-26: nada cabe até a prova: a tela recebe o aviso', () => {
   }
 });
 
-test('E02-REQ-22: banco v2 migra sem mudar cadastro nem blocos, e o ciclo continua', () => {
+for (const [erros, certas, duracao, leitura] of [['', [10, 10], 40, 13], [', com a revisão dos registros com erro', [5, 7], 30, 10]] as const)
+test(`E02-REQ-22: banco v2 migra sem mudar cadastro nem blocos, e o ciclo continua${erros}`, () => {
   const path = novo();
   const v2 = new DatabaseSync(path);
   v2.exec(readFileSync(join(import.meta.dirname, 'db', 'schema-v2.fixture.sql'), 'utf8'));
@@ -511,7 +512,7 @@ test('E02-REQ-22: banco v2 migra sem mudar cadastro nem blocos, e o ciclo contin
       VALUES (4, 'base', 1, 1, 'questoes', 20, 1, 'feito', '2026-12-22', 7),
              (6, 'especifica', 2, 2, 'questoes', 40, 2, 'pendente', '2026-12-22', 13);
     INSERT INTO registro_bloco (id, bloco_id, assunto_id, atividade, tempo_tipo, iniciado_em, minutos, novas, novas_certas)
-      VALUES (3, NULL, 2, 'questoes', 'ativo', '2026-12-21T08:00:00', 30, 10, 5), (8, 4, 1, 'questoes', 'ativo', '2026-12-22T08:00:00', 20, 10, 7);
+      VALUES (3, NULL, 2, 'questoes', 'ativo', '2026-12-21T08:00:00', 30, 10, ${certas[0]}), (8, 4, 1, 'questoes', 'ativo', '2026-12-22T08:00:00', 20, 10, ${certas[1]});
   `);
   const retratoV2 = (d: DatabaseSync) => [
     ...retrato(d),
@@ -525,7 +526,8 @@ test('E02-REQ-22: banco v2 migra sem mudar cadastro nem blocos, e o ciclo contin
     assert.deepEqual(db.prepare('SELECT id, registro_ate FROM ciclo').all().map((r) => ({ ...r })), [{ id: 1, registro_ate: 8 }]);
     assert.ok(tudo(db).every((b) => b.ciclo_id === 1));
     const c = ciclo(db);
-    assert.deepEqual(c.blocos.filter((b) => b.faixa === 'especifica').map((b) => [b.id, b.dia, b.leitura]), [[6, HOJE, 13]]);
+    assert.deepEqual(c.blocos.filter((b) => b.faixa === 'especifica').map((b) => [b.id, b.dia, b.duracao, b.leitura]), [[6, HOJE, duracao, leitura]]);
+    assert.deepEqual(c.revisoes.map((r) => [r.assunto, r.duracao]), erros ? [['Direitos', 30]] : []);
   } finally {
     db.close();
   }
