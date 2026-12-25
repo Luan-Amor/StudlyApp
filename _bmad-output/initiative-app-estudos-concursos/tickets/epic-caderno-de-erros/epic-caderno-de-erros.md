@@ -71,7 +71,7 @@ Fazer a revisão:
 Dosar as revisões no dia:
 
 - **E06-REQ-21 — Metade do dia:** O app deve limitar as revisões do dia à metade do tempo de estudo do dia, e garantir pelo menos uma se o dia comportar um bloco.
-- **E06-REQ-22 — Ordem:** O app deve pôr primeiro a revisão vencida há mais tempo e, no empate, a da matéria de maior peso.
+- **E06-REQ-22 — Ordem:** O app deve pôr primeiro a revisão que espera há mais tempo, contando do vencimento ou, se depois dele houve revisão curta, da última curta; no empate, a da matéria de maior peso.
 - **E06-REQ-23 — Duração:** O app deve dividir a parte das revisões entre as que cabem, com 30 a 60 minutos cada; num dia com menos de 30, a revisão usa o dia todo.
 - **E06-REQ-24 — O que não cabe:** O app deve passar as revisões que não couberem para o próximo dia de estudo, na mesma ordem.
 - **E06-REQ-25 — Resto do dia:** O app deve dividir o tempo que sobra entre base e específicas na proporção de sempre, sem descartar blocos.
@@ -84,6 +84,7 @@ Dosar as revisões no dia:
 | **1** | Ver no caderno os assuntos com erro | E06-REQ-01 a E06-REQ-13 | INV-1, INV-4, INV-5, INV-7 | — |
 | **2** | Fazer a revisão vencida e subir de degrau | E06-REQ-14 a E06-REQ-20 | INV-3, INV-4, INV-5, INV-6, INV-7, INV-8 | — |
 | **3** | Dosar as revisões no dia de estudo | E06-REQ-21 a E06-REQ-26 | INV-8 | — |
+| **4** (bug) | Revisão que sempre fica curta trava as outras vencidas | E06-REQ-02, 07, 10, 13, 14, 17, 19, 20, 22, 24, 26 | INV-1, INV-3, INV-4, INV-5, INV-6, INV-8 | — |
 
 ## Done when
 
@@ -120,3 +121,5 @@ Dosar as revisões no dia:
 - Decision: 2026-12-24 (agente, D57) — em "Done when", "no máximo metade do dia" vale a partir de 60 min de estudo; abaixo disso, a revisão garantida pelos E06-REQ-21 e 23 pode passar da metade ou usar o dia todo.
 - Decision: 2026-12-24 (agente) — a conta das revisões no dia e os textos de "Meu ciclo" estão em [decisoes-autonomas.md](decisoes-autonomas.md), D49 a D65.
 - Decision: 2026-12-24 (agente) — os épicos 2, 4 e 5 saem do `after` deste arquivo: as histórias deles que este usa já estão feitas, e esperar o aceite dos épicos travaria a história 3. A dependência passa para as histórias 1 (4.3 e 5.1) e 2 (2.2).
+- Decision: 2026-12-24 (agente, D66) — a revisão curta vai para depois das outras vencidas (E06-REQ-22), sem mudar data nem degrau; antes, voltava como a primeira e travava as outras. No empate de dia, quem não teve curta vem antes; entre curtas, a mais antiga; depois, o peso. O texto anterior era proposta do agente, sem aprovação registrada do usuário. O usuário deve conferir a mudança.
+- Decision: 2026-12-24 (agente, D67 e D68) — o ticket 4 reúne os achados R1, R9 e a segunda parte do R7 da [retrospectiva](epic-caderno-de-erros-retrospective.md). R2, R3 e R4 são perguntas ao usuário; os outros adiados estão em [deferred-work.md](../../deferred-work.md).

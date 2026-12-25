@@ -32,7 +32,7 @@ Os textos dos E06-REQ-21 a 26 do [épico](../epic-caderno-de-erros.md) valem com
 - **E06-REQ-21 — Dia curto:** ENQUANTO T for menor que 60, o app deve reservar 30 minutos com T de 45 a 59, e T inteiro de 15 a 44.
 - **E06-REQ-21 — Dia sem estudo:** SE T for menor que 15 minutos, ENTÃO o app deve não marcar revisão para esse dia.
 - **E06-REQ-21 — O que já foi feito:** O app deve descontar o tempo já gasto no dia, por revisões e pelo ciclo, como dizem a D51 e a D52.
-- **E06-REQ-22 — Empate final:** SE a data e o peso forem iguais, ENTÃO o app deve seguir a ordem do edital.
+- **E06-REQ-22 — Empate final:** SE a espera e o peso forem iguais, ENTÃO o app deve seguir a ordem do edital.
 - **E06-REQ-23 — Quantas cabem:** O app deve pôr uma revisão a cada 30 minutos da parte, no mínimo uma, até o número de vencidas.
 - **E06-REQ-23 — Divisão:** O app deve dividir a parte por igual, com diferença máxima de 1 minuto e no máximo 60 minutos por revisão.
 - **E06-REQ-23 — Resto da parte:** SE só restarem de 15 a 29 minutos da parte, ENTÃO o app deve oferecer uma revisão com esse tempo; com menos de 15, nenhuma.
@@ -87,7 +87,7 @@ Nos exemplos, salvo quando a linha diz outra coisa, a base tem 40% dos pesos e a
 | E06-REQ-21, 23, 24 | 5 vencidas, com T de 60, 120, 240 e 250 | 30; 30 + 30; 30 × 4; 32 + 31 + 31 + 31. Passam 4, 3, 1 e 1 | Teste automático |
 | E06-REQ-25 | T de 120 e duas vencidas; T de 60 e uma | Base 24 e específicas 36; base 0 e específicas 30 | Teste automático |
 | E06-REQ-21 | Cadastro completo, T de 0 a 960, de 1 a 20 vencidas | Revisões mais ciclo nunca passam de T; com T de 60 ou mais, as revisões não passam da metade | Teste automático |
-| E06-REQ-22, 24 | Datas diferentes; mesma data com pesos diferentes; tudo igual | Mais antiga; maior peso; ordem do edital. As que passam mantêm a ordem no dia seguinte | Teste automático |
+| E06-REQ-22, 24 | Datas diferentes; mesma data com pesos diferentes; tudo igual; a mais antiga feita com menos de 10 novas | Mais antiga; maior peso; ordem do edital; a curta depois das outras vencidas. As que passam mantêm a ordem no dia seguinte | Teste automático |
 | E06-REQ-23, INV-5 | Uma vencida e revisão curta: T de 60 com 5 e com 20 min; T de 120 com 20 min | Volta com 25; não volta e o ciclo tem 40 (16 / 24); volta com 40 e o ciclo tem 60 | Teste automático |
 | E06-REQ-21 | T de 120, duas vencidas, com 60, 80, 100 e 106 min do ciclo já feitos | 30 + 30; uma de 40; uma de 20; nenhuma | Teste automático |
 | E06-REQ-24, INV-8 | Hoje T de 60, amanhã 120, 5 vencidas | Revisão de 30, ciclo de hoje, duas revisões de 30 com o dia de amanhã, ciclo de amanhã | Teste automático |
@@ -138,3 +138,4 @@ Verify: com T de 120 e três revisões vencidas, "Meu ciclo" mostra duas de 30 m
 - Risco alto: a conta mexe na distribuição do ciclo e no próximo bloco. Conferência extra: simular 60 dias, com revisões boas, ruins e curtas, com cadastro completo, sem passar de T (fora o que a pessoa adianta, D59) e sem perder bloco do ciclo.
 - Os testes da história 2 com duas revisões no mesmo dia, ou com a curta de volta na hora, precisam de um dia maior: T de 120, porque com 150 ou mais outro teste do arquivo quebra (D63). As verificações não podem ser afrouxadas.
 - A revisão curta fica `feito` no banco. O desconto do dia precisa distingui-la pela contagem de novas, ou gastará a duração planejada.
+- Decision: 2026-12-24 (agente, D66) — corrige a D51 e a D56: a revisão curta volta ainda hoje, se couber, mas depois das outras vencidas. Quem constrói é o ticket 4.

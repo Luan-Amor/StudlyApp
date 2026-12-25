@@ -30,7 +30,7 @@ Os textos dos E06-REQ-01 a 13 do [épico](../epic-caderno-de-erros.md) valem com
 - **E06-REQ-06 — Histórico:** O app deve ligar o caderno na primeira abertura com esta versão, com a data da revisão contada do último bloco com questões novas de cada assunto.
 - **E06-REQ-09 — Voltar:** O caderno deve oferecer "Voltar à tela inicial", sem perder o rascunho do registro.
 - **E06-REQ-10 — Um lugar só:** O caderno deve mostrar em Encerradas só a última saída, e só enquanto o assunto não voltar ao caderno.
-- **E06-REQ-10 — Ordem:** O caderno deve ordenar A fazer pela data mais antiga e, no empate, pelo maior peso da matéria; Próximas, pela data mais perto; Encerradas, pela saída mais recente.
+- **E06-REQ-10 — Ordem:** O caderno deve ordenar A fazer como diz o E06-REQ-22; Próximas, pela data mais perto; Encerradas, pela saída mais recente.
 - **E06-REQ-13 — Atualizar:** O caderno deve se atualizar ao voltar à janela e na virada do dia.
 
 ## Telas e textos
@@ -43,7 +43,7 @@ Os textos dos E06-REQ-01 a 13 do [épico](../epic-caderno-de-erros.md) valem com
 | Data em A fazer | "Vence hoje" · "Atrasada há 1 dia" · "Atrasada há 3 dias" |
 | Data em Próximas e Encerradas | "Em 31/12/2026" · "Saiu em 24/12/2026" |
 | A fazer vazia | "Nenhuma revisão para hoje." |
-| Próximas vazia | "Nenhuma revisão marcada. Um assunto entra aqui quando um bloco tem erro ou chute." |
+| Próximas vazia | "Nenhuma revisão marcada. Um assunto entra aqui quando um bloco tem erro ou chute, ou quando um bloco com 10 ou mais questões novas fica abaixo de 70% de acerto limpo." |
 | Encerradas vazia | "Nenhum assunto saiu do caderno ainda. Ele sai depois da revisão de 30 dias com 70% ou mais de acerto limpo." |
 | Abrindo | "Abrindo seu caderno…" |
 | Falha | "Não consegui abrir seu caderno. Confira se o app ainda está rodando e tente de novo." |
@@ -78,3 +78,5 @@ Os textos dos E06-REQ-01 a 13 do [épico](../epic-caderno-de-erros.md) valem com
 
 - Decision: 2026-12-24 — o caderno é calculado dos registros, sem estado gravado; o esquema 7 guarda só onde termina o histórico (agente).
 - A regra das revisões (avançar, sair, voltar) já entra na conta, para a aba Encerradas poder ser testada; a tela que as registra é a história 2 (agente).
+- Decision: 2026-12-24 (agente, D66) — "A fazer" segue a ordem do E06-REQ-22: a revisão curta vai para depois das outras vencidas. Quem constrói é o ticket 4.
+- Decision: 2026-12-24 (agente, D68) — o texto de "Próximas" vazia cita também a entrada abaixo de 70%. Quem constrói é o ticket 4.

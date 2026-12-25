@@ -57,7 +57,7 @@ Os textos dos E06-REQ-14 a 20 do [épico](../epic-caderno-de-erros.md) valem com
 | E06-REQ-16, INV-3 | 6 refeitas, 0 certas, e 10 novas, 8 certas | Avança | Teste automático |
 | E06-REQ-17, 18 | 70% ou mais nos degraus 1, 7 e 30 | 7, 30 e sai | Teste automático |
 | E06-REQ-19, INV-6, INV-7 | 60% no degrau 7 | Degrau 1; tópico reaberto | Teste automático |
-| E06-REQ-20, INV-5 | 9 novas | Registro gravado; a mesma revisão continua a primeira | Teste automático |
+| E06-REQ-20, INV-5 | 9 novas | Registro gravado; a revisão continua vencida, depois das outras vencidas; sozinha, continua a primeira | Teste automático |
 | INV-10 | Revisão de 30 min | 30 min de tempo ativo | Teste automático |
 
 ## References
@@ -67,3 +67,4 @@ Os textos dos E06-REQ-14 a 20 do [épico](../epic-caderno-de-erros.md) valem com
 ## Notes
 
 - Decision: 2026-12-24 — o bloco de revisão só existe no banco depois de começado, fora de qualquer ciclo (`ciclo_id` nulo); desfazer o apaga (agente).
+- Decision: 2026-12-24 (agente, D66) — a revisão curta vai para depois das outras vencidas, em vez de continuar a primeira. Quem constrói é o ticket 4.

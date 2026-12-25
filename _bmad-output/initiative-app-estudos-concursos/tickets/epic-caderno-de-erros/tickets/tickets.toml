@@ -1,0 +1,12 @@
+[[entry]]
+id = 4
+type = "bug"
+title = "Revisão que sempre fica curta trava as outras vencidas"
+description = "A revisão com menos de 10 novas vai para depois das outras vencidas, em todas as telas, e nenhuma dívida fica sem vez. Entram junto os testes do chute e da consulta na revisão e o texto de \"Próximas\" vazia."
+verify = "Com três revisões vencidas e a mais antiga sempre com 8 novas em 20 min, em dias de 20, 60 e 120 min, as outras duas são oferecidas até o terceiro dia."
+covers = ["E06-REQ-02", "E06-REQ-07", "E06-REQ-10", "E06-REQ-13", "E06-REQ-14", "E06-REQ-17", "E06-REQ-19", "E06-REQ-20", "E06-REQ-22", "E06-REQ-24", "E06-REQ-26"]
+after = [3]
+hitl = false
+risk = "medium"
+references = ["retrospective — _bmad-output/initiative-app-estudos-concursos/tickets/epic-caderno-de-erros/epic-caderno-de-erros-retrospective.md, section Findings (R1, R7 e R9)"]
+refine = true

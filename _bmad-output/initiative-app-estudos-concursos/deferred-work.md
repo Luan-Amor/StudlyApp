@@ -56,6 +56,33 @@
 - source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-painel-de-entregas/tickets/bug-rascunho-de-aba-antiga-apaga-os-pesos-e-a-barra-mostra-null-plan.md`
   summary: Cobrir com e2e a troca de passo durante o envio de "Concluir cadastro".
   evidence: Conferido à mão, está certo: sem mudança, abre a tela inicial; com mudança recusada, fica no passo aberto, com o aviso em foco. Os e2e da BUG-26 só cobrem o passo 3 (app/web/src/App.tsx, `concluirCadastro`; R10 da retrospectiva do épico 5, 2026-12-24).
+- source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-caderno-de-erros/tickets/story-dosar-as-revisoes-no-dia-de-estudo-plan.md`
+  summary: Pergunta ao usuário: com 60 min de estudo por dia ou menos, ele aceita que a faixa de menor peso, ou toda a matéria nova, quase pare enquanto houver revisão?
+  evidence: Em 90 dias simulados, com T de 60 e base com 60% dos pesos, as específicas ficaram com 72 min e a base com 2.718; com T de 20, 62 dias não tiveram matéria nova. Alternativas: manter, aumentar o limite do dia ou compensar a faixa atrasada (D57 e D64; R2 da retrospectiva do épico 6, 2026-12-24).
+- source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-caderno-de-erros/tickets/story-fazer-a-revisao-vencida-plan.md`
+  summary: Pergunta ao usuário: a revisão deve valer para o assunto todo, sem escolha de tópico?
+  evidence: Trocar "O assunto todo" por um tópico deixa três revisões boas só dele levarem o assunto a Encerradas, com o tópico que teve erro ainda aberto na barra (app/shared/caderno.ts, `situacoes`; R3 da retrospectiva do épico 6, 2026-12-24).
+- source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-caderno-de-erros/tickets/story-ver-no-caderno-os-assuntos-com-erro-plan.md`
+  summary: Pergunta ao usuário: ir mal num bloco normal deve mesmo adiar a revisão que já estava vencida?
+  evidence: Vencida em 15/12, um bloco normal com 1 de 10 a passa para o dia seguinte, e ela perde o atraso. É a letra do E06-REQ-03, aprovada pelo usuário, mas o efeito sobre as vencidas não aparece em nenhuma decisão (R4 da retrospectiva do épico 6, 2026-12-24).
+- source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-caderno-de-erros/tickets/story-ver-no-caderno-os-assuntos-com-erro-plan.md`
+  summary: Impedir que corrigir a última sessão do histórico crie uma dívida.
+  evidence: Histórico com 5/10 e depois 10/10: corrigir o último e salvar os mesmos números põe o assunto em "A fazer", com data antiga. Só ocorre com aba aberta durante a atualização para o esquema 7; resolver pede guardar no banco que o bloco era do histórico (app/server/registro.ts, `corrigir`; D67; R5 da retrospectiva do épico 6, 2026-12-24).
+- source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-caderno-de-erros/tickets/story-ver-no-caderno-os-assuntos-com-erro-plan.md`
+  summary: Decidir se o resumo de um bloco normal diz que o assunto entrou no caderno de erros.
+  evidence: Hoje o resumo não diz, e nenhum requisito pede a frase; seria texto novo na tela (D67; R7 da retrospectiva do épico 6, 2026-12-24).
+- source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-caderno-de-erros/tickets/story-ver-no-caderno-os-assuntos-com-erro-plan.md`
+  summary: Fazer as abas do caderno responderem às setas do teclado, junto com as de "Seu cadastro".
+  evidence: Lido no código, não reproduzido: as abas funcionam com Tab e Enter, e as duas telas usam o mesmo padrão (app/web/src/Caderno.tsx; app/web/src/SeuCadastro.tsx:38; D67; R8 da retrospectiva do épico 6, 2026-12-24).
+- source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-caderno-de-erros/tickets/story-dosar-as-revisoes-no-dia-de-estudo-plan.md`
+  summary: Atualizar "Meu ciclo" ao voltar à janela depois de uma revisão feita em outra aba.
+  evidence: Lido no código, não reproduzido. A tela também tem campos de limite e de data, que uma busca automática não pode atrapalhar (app/web/src/App.tsx:116-118; D67; R8 da retrospectiva do épico 6, 2026-12-24).
+- source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-caderno-de-erros/tickets/story-dosar-as-revisoes-no-dia-de-estudo-plan.md`
+  summary: Cobrir com testes regras do caderno e da dose que estão certas, mas podem ser quebradas sem aviso.
+  evidence: Faltam: registro exato no limite do histórico; gasto da revisão concluída cuja matéria foi excluída; revisão fora do rodízio da base; volta do bloco para hoje ao corrigir com T de 40; refeitas quando a resposta de "Corrigir" se perde; dia só com revisão em `diasEstudados`; próximo dia com menos de 15 min; recusa de pedido que só difere em `revisao`; arredondamento do tempo de refazer; ordem de "Próximas"; migração de um esquema 6 real; virada do dia no caderno (relato da lente, por mutação ou leitura; R10 da retrospectiva do épico 6, 2026-12-24).
+- source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-caderno-de-erros/tickets/story-dosar-as-revisoes-no-dia-de-estudo-plan.md`
+  summary: Investigar por que corrigir um registro parcial, depois de uma edição no meio do bloco, mudou um pendente que já existia.
+  evidence: Visto em 3 de 5 casos nas simulações de uma lente; outra lente só viu base a mais, que a D32 aceita. A causa não foi investigada (seção Behavior verification da retrospectiva do épico 6, 2026-12-24).
 
 ## Deferred from: code review of story-manter-o-ciclo-em-dia-plan (2026-12-23)
 
