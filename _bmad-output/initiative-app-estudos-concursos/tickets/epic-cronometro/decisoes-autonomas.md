@@ -1,0 +1,397 @@
+# Decisões autônomas — epic-cronometro
+
+Caminhos sem prefixo partem de `_bmad-output/initiative-app-estudos-concursos/`; `app/` parte da raiz do projeto. A numeração continua a do épico 6 (D49 a D68). "D5 do épico 4" e semelhantes estão em `tickets/epic-registro-de-bloco/decisoes-autonomas.md`.
+
+Nomes usados em D69 a D86:
+
+- **Contado**: tempo desde o início, menos as pausas não devolvidas, entre 0 e a duração do bloco. Em segundos.
+- **Sinal**: último uso de teclado, mouse ou touchpad no computador, em qualquer programa.
+- **Pausa sua**, **pausa por inatividade**, **pausa do Pomodoro**: os três tipos de pausa. "Aberta" = sem hora de fim.
+- **Estados**: contando, pausado por você, pausado por inatividade, na pausa do Pomodoro, terminado.
+
+## Exemplos completos
+
+Bloco de 56 min começado às 14:05:00. Último sinal às 14:20:00; volta a mexer às 14:27:00.
+
+| | Simples | Pomodoro (focos de 25 e 31 min) |
+| --- | --- | --- |
+| Pausa por inatividade percebida | 14:25, com 15 min contados | igual |
+| Pausa gravada | 14:20 a 14:27, 7 min | igual |
+| Pausa do Pomodoro | — | 14:37 a 14:42, 5 min |
+| Contado às 14:30 | 18 min; faltam 38 | 18 min; faltam 7 para a pausa |
+| Termina | 15:08 | 15:13 |
+| Conta | 63 = 56 + 7 | 68 = 56 + 7 + 5 |
+| Tempo no registro | 56, `ajustado` 0 | 56, `ajustado` 0 |
+| Com "Eu estava estudando" às 14:28 | termina às 15:01 | pausa de 14:30 a 14:35; termina às 15:06 |
+
+Conferido em 2026-12-25 com um script que simula as regras, sem banco nem telas. Nos dois modos, com e sem devolução, o contado termina em 56.
+
+## D69 — O que é inatividade e como se detecta
+- Data: 2026-12-25 · Marcação: segura · Ticket: epic-cronometro
+- Pergunta: O que conta como inatividade, como o app percebe, e o que ocorre com quem estuda em outra aba ou janela?
+- Decisão: Inatividade é ficar sem usar teclado, mouse ou touchpad no computador inteiro. Usar outra aba, outra janela ou outro programa conta como atividade.
+  - O servidor local lê o tempo ocioso do GNOME: `gdbus call --session --dest org.gnome.Mutter.IdleMonitor --object-path /org/gnome/Mutter/IdleMonitor/Core --method org.gnome.Mutter.IdleMonitor.GetIdletime`, em milissegundos. Sem shell, com prazo de 2 s.
+  - Lê a cada 30 s, só com um bloco com cronômetro em andamento e não terminado. Sem cronômetro, nunca chama. Sinal = agora − tempo ocioso, em segundos; só vale como novo se avançar mais de 1 s.
+  - Começar, Pausar, Continuar, "Eu estava estudando" e "Voltar ao foco" também valem como sinal.
+  - O que cada caso faz:
+
+    | Caso | Resultado |
+    | --- | --- |
+    | QConcursos em outra aba, outro programa | conta |
+    | Ler sem tocar em nada, estudar no papel, ver vídeo sem tocar em nada | conta até 5 min; depois pausa (D70) e pode ser devolvido (D71) |
+    | Tela bloqueada ou apagada | não é regra à parte: vale a falta de sinal |
+    | Aba ou navegador fechado, com o app rodando | não muda nada: quem lê é o servidor |
+    | Computador suspenso ou desligado, app fechado | sem sinal nesse período: vale a mesma regra de 5 min |
+
+  - Plano B: três leituras seguidas com falha (outro sistema, `gdbus` ausente) = sem detecção. O app usa a hora de cada leitura como sinal, então suspensão e app fechado continuam a ser descontados. O painel mostra: "Este computador não informa quando você para. Pause o cronômetro ao parar." Uma leitura que dê certo tira o texto. Contar para sempre continua impossível, pelo fim (D76).
+  - Nos testes, `start()` recebe o relógio e a leitura de ociosidade; os e2e sobem o servidor por um arquivo de `app/e2e` que os controla. Nenhuma variável de teste entra no app do usuário.
+- Motivo: É a única forma que não pausa quem está no QConcursos, não pede outra permissão, vale em qualquer navegador e não depende de a aba estar aberta. O app é de um usuário, neste computador.
+- Descartadas: eventos na página — pausaria todo bloco de questões; Idle Detection API — boa, mas experimental, só em Chrome e Edge, com permissão própria, e exige uma página viva para detectar; a documentação não garante o funcionamento em aba escondida, e não testei; perguntar "Ainda está estudando?" a cada X min — interrompe quem estuda, e a leitura do sistema já responde; usar as duas leituras — dois caminhos para testar sem ganho neste computador.
+- Fontes: ideas.md:108 e 76; medido neste computador em 2026-12-25 (GNOME Shell 46, Wayland): o comando respondeu em 5 ms, 331477 e, 5 s depois, 336496; https://raw.githubusercontent.com/GNOME/mutter/main/data/dbus-interfaces/org.gnome.Mutter.IdleMonitor.xml; https://sources.debian.org/src/chromium/138.0.7204.183-1/ui/ozone/platform/wayland/host/wayland_screen.cc (o Chromium inclui o mesmo monitor do Mutter); https://wicg.github.io/idle-detection/ (mínimo de 60 s, clique para pedir, sinais do sistema inteiro, contexto seguro); https://developer.chrome.com/docs/capabilities/web-apis/idle-detection (Chrome 94, Edge 114; sem Firefox)
+- Para trocar: a leitura fica em uma função só do servidor; outra fonte entra no lugar dela.
+
+## D70 — Minutos sem sinal
+- Data: 2026-12-25 · Marcação: revisar · Ticket: epic-cronometro
+- Pergunta: Quantos minutos sem interação contam como inatividade? Dá para mudar?
+- Decisão: 5 minutos, fixos, sem campo na tela. Com 4 min 59 s, nada acontece. A regra é a distância entre dois sinais, ou entre o último sinal e agora.
+- Motivo: Neste computador a tela apaga com 5 min sem uso, então quem lê na tela já precisa mexer antes disso. Um erro custa pouco: o cronômetro volta sozinho (D72) e o tempo pode ser devolvido (D71).
+- Descartadas: 2 ou 3 min — pausa no meio de uma questão resolvida no papel; 10 ou 15 min — em bloco de 15 min, quase nunca pausaria; campo para mudar — mais uma decisão para uma preferência que ainda não se conhece.
+- Fontes: `gsettings get org.gnome.desktop.session idle-delay` = 300, lido em 2026-12-25; ideas.md:76; blocos de 15 a 60 min. Não achei documentação oficial com o padrão de outros cronômetros; uma tabela de terceiros cita de 5 a 10 min (https://rize.io/blog/idle-detection-tutorials-and-more).
+- Para trocar: uma constante em `app/shared`; nada gravado muda.
+
+## D71 — O que se desconta e "Eu estava estudando"
+- Data: 2026-12-25 · Marcação: segura · Ticket: epic-cronometro
+- Pergunta: Desconta desde o último sinal ou desde a detecção? Como a pessoa devolve o tempo?
+- Decisão: Desconta tudo desde o último sinal, sem tolerância. Ausência de menos de 5 min conta inteira.
+  - A pausa por inatividade nunca começa antes do início do bloco nem do fim da pausa anterior.
+  - Depois dela, o painel mostra: "Você ficou 7 min sem usar o computador, das 14:20 às 14:27. Esse tempo não conta." e o botão discreto "Eu estava estudando".
+  - O botão vale para a última pausa por inatividade ainda não devolvida, de qualquer tamanho, aberta ou fechada, até o bloco sair de andamento. Some quando começa outra pausa ou quando é usado.
+  - Acionar marca a pausa como devolvida: o contado sobe, sem passar da duração, e o fim previsto recua. Pausa aberta também é fechada, e o cronômetro volta a contar. A pausa fica no banco e sai da soma das pausas.
+  - Depois: "7 min devolvidos." na região de status.
+  - Se o contado devolvido já passou do fim do foco, a pausa do Pomodoro começa na hora do clique. Se chegou à duração, o cronômetro termina.
+  - Devolver não torna o registro ajustado: é a resposta à pergunta de presença, e a pausa devolvida fica gravada.
+  - Falha: "Não consegui devolver o tempo. Confira se o app ainda está rodando e tente de novo."
+- Motivo: É o corte "de volta ao último sinal" do brainstorm, sem inflar horas, e dá saída a quem lê ou escreve no papel.
+- Descartadas: descontar só depois da detecção — infla 5 min por pausa; não devolver — obriga a corrigir à mão um erro do app; limite para devolver — quem estudou 40 min no papel perderia tudo, e a duração do bloco já é o teto.
+- Fontes: ideas.md:74, 76 e 78; "desconta o tempo parado" (Done when)
+- Para trocar: tirar o botão, ou gravar `ajustado` = 1 quando houver pausa devolvida.
+
+## D72 — Como volta da pausa
+- Data: 2026-12-25 · Marcação: segura · Ticket: epic-cronometro
+- Pergunta: Volta sozinho ou com clique? Existe pausa manual? E a pausa esquecida?
+- Decisão:
+  - Pausa por inatividade de menos de 30 min: volta sozinha no primeiro sinal, com a pausa terminando nesse sinal.
+  - De 30 min ou mais: só volta com "Continuar", e a pausa termina na hora do clique. Vale para a noite, a suspensão longa e o app fechado. "Continuar" também aparece nas menores, enquanto abertas.
+  - Pausa sua: existe, com o botão "Pausar". Só volta com "Continuar". Não tem limite de tempo; durante ela a inatividade não é medida.
+  - Pausa aberta não soma tempo, então esquecê-la até o dia seguinte não infla nada. O bloco segue em andamento até registrar ou desfazer, como hoje.
+- Motivo: Quem voltou ao estudo não precisa decidir nada. Depois de meia hora, mexer no mouse não quer mais dizer que voltou a estudar.
+- Descartadas: sempre com clique — quem volta ao QConcursos esquece e perde o tempo; sempre sozinho — ligar o computador no dia seguinte retomaria o bloco; encerrar o bloco sozinho — o registro é do usuário.
+- Fontes: ideas.md:74, 77 e 107; D11 do épico 3
+- Para trocar: a constante de 30 min; em 0, sempre pede clique.
+
+## D73 — Permissão para avisar
+- Data: 2026-12-25 · Marcação: segura · Ticket: epic-cronometro
+- Pergunta: Que permissão se pede, quando e com que texto?
+- Decisão: Nenhuma permissão nova: a detecção não precisa. A de notificação é a que já existe, pedida só no clique e com as regras da D13, D37 e D40 do épico 4. Com cronômetro mudam dois textos:
+  - Botão: "Avisar quando pausar ou terminar", no lugar de "Avisar no fim do bloco".
+  - Aceita: "O aviso vai aparecer quando o cronômetro pausar ou terminar."
+  - Negada: igual a hoje, "O navegador bloqueou as notificações. O lembrete aparece nesta tela e no título da aba."
+  - Já aceita ou negada antes, ou navegador sem suporte: o botão não aparece. O botão some quando o cronômetro termina.
+- Motivo: Um pedido só, e o texto diz o que muda com o cronômetro.
+- Descartadas: pedir ao começar — interrompe a ação principal; dois botões — é a mesma permissão.
+- Fontes: D13, D37 e D40 do épico 4; app/web/src/Inicio.tsx (`oferta`)
+- Para trocar: só textos.
+
+## D74 — Como se liga o cronômetro
+- Data: 2026-12-25 · Marcação: revisar · Ticket: epic-cronometro
+- Pergunta: Onde se escolhe, qual é o padrão, o app lembra, e dá para mudar no meio do bloco?
+- Decisão: No painel do próximo bloco, abaixo do filtro e acima de "Começar", um grupo com a legenda "Cronômetro" e as opções "Sem cronômetro", "Com cronômetro" e "Pomodoro", no estilo de "Como você começou?".
+  - Primeira vez: "Sem cronômetro". Depois, a última opção marcada neste navegador (`localStorage`, `studly.cronometro`), gravada ao marcar. Valor desconhecido ou sem `localStorage`: "Sem cronômetro".
+  - Com "Pomodoro" marcado, uma linha diz como fica o bloco (D79).
+  - "Começar" segue sendo o único botão primário e inicia o cronômetro na mesma gravação do início.
+  - Com o bloco em andamento, não se liga, desliga nem troca de modo. Para mudar: "Desfazer início" e começar de novo. Quem não quiser mais o tempo contado muda o campo no registro.
+  - Bloco sem assunto não mostra o grupo e começa sem cronômetro.
+- Motivo: É opcional e, depois da primeira escolha, não pede decisão. Começar com ele desligado mantém o app como o usuário já o usa.
+- Descartadas: ligado por padrão — o usuário pediu opcional; tela de preferências — tela nova para uma escolha; ligar no meio — contraria "inicia pelo Começar" e deixaria tempo sem medir; preferência no banco — não é dado de estudo.
+- Fontes: "O cronômetro inicia pelo Começar" (Done when); ideas.md:132; app/web/src/Registro.tsx (`.chips`); CAP-3
+- Para trocar: a opção da primeira vez é uma constante.
+
+## D75 — O que a tela mostra
+- Data: 2026-12-25 · Marcação: revisar · Ticket: epic-cronometro
+- Pergunta: Contagem, estados, textos, botões, título da aba, leitor de tela, outras telas e formulário aberto?
+- Decisão: Contagem regressiva em minutos e segundos, `mm:ss`, no painel do bloco, no lugar entre a linha de horário e a nota. Arredonda o que falta para cima, em segundos.
+
+  | Estado | Texto no painel | Botões do cronômetro | Título da aba |
+  | --- | --- | --- | --- |
+  | Contando | "Faltam 41:20 para terminar." | "Pausar" | "42 min · Studly" |
+  | Foco, há pausa depois | "Foco 1 de 2. Faltam 12:30 para a pausa." | "Pausar" | "13 min · Studly" |
+  | Último foco | "Foco 2 de 2. Faltam 30:59 para terminar." | "Pausar" | "31 min · Studly" |
+  | Pausa do Pomodoro | "Pausa. O foco volta sozinho em 04:10." | "Voltar ao foco" | "Pausa · Studly" |
+  | Pausado por você | "Cronômetro pausado por você às 14:20. Faltam 41:20." | "Continuar" | "Pausado · Studly" |
+  | Pausado por inatividade | "Cronômetro pausado: sem uso do computador desde 14:20. Faltam 41:00." | "Continuar" e "Eu estava estudando" | "Pausado · Studly" |
+  | Terminado | "O cronômetro terminou com 56 min. Registre o bloco." | nenhum | "Registrar bloco · Studly" |
+
+  - Minutos do título: arredondados para cima. Em Pomodoro, os do foco atual.
+  - Pomodoro com um foco só usa os textos da linha "Contando".
+  - "Pausar", "Continuar" e "Voltar ao foco" são secundários; "Registrar bloco" continua o único primário; "Eu estava estudando" é discreto.
+  - A nota "Quando terminar, registre o resultado. Leva uns 10 segundos." continua antes do fim e sai no terminado (D38 do épico 4).
+  - Leitor de tela: a contagem fica em `role="timer"`, que não é lida sozinha. Uma região `role="status"`, sempre no painel, anuncia uma vez cada mudança: "Cronômetro pausado.", "Cronômetro contando.", "Pausa de 5 min.", "Foco 2 de 2." e o texto de terminado. Nela não entra texto que mude a cada segundo.
+  - Outras telas do app: só o título da aba e as notificações. Nenhum painel novo.
+  - Formulário aberto: o cronômetro segue como estava, contando ou pausado. A contagem e os botões do cronômetro continuam visíveis acima do formulário; "Desfazer início", a nota e o pedido de permissão somem, como hoje.
+- Motivo: O que falta diz quando parar sem fazer conta. O título deixa o tempo à vista na aba do QConcursos.
+- Descartadas: crescente — destaca horas, que são segundo plano; só minutos — pareceria parado; parar ao abrir o formulário — quem abre e volta perderia a contagem.
+- Fontes: ideas.md:75, 77 e 107; D7, D38 e D40 do épico 4; https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Reference/Roles/timer_role (`aria-live` implícito desligado); DESIGN.md (um primário por tela)
+- Para trocar: só textos e formato na tela.
+
+## D76 — Fim do bloco e lembrete do épico 4
+- Data: 2026-12-25 · Marcação: revisar · Ticket: epic-cronometro
+- Pergunta: Com pausas, o fim anda para a frente? O que muda na linha de horário e no lembrete? E depois do fim?
+- Decisão: O cronômetro termina quando o contado chega à duração do bloco. O fim previsto é recalculado: agora + o que falta + pausas do Pomodoro que ainda virão ou estão em curso. Sem pausa, é início + duração.
+  - Conta em segundos: começou às 14:05:40, 56 min, termina às 15:01:40.
+  - Linha de horário: contando ou na pausa do Pomodoro, "Começou às 14:05. Fim previsto: 15:08."; pausado, só "Começou às 14:05."; terminado, só "Começou às 14:05.". Em outro dia, "Começou ontem, às 23:50.", com o fim nas mesmas condições. "O fim previsto era" não aparece com cronômetro.
+  - Terminado é definitivo: nada mais soma, a inatividade deixa de ser medida e não há como estender. O bloco segue em andamento até registrar ou desfazer. Quem estudou além muda o campo, e o registro fica ajustado.
+  - Se o contado chega à duração antes de completar 5 min sem sinal, o cronômetro termina normalmente, sem descontar o final.
+  - **Só com cronômetro, mudam no épico 4:** E04-REQ-31 e E04-REQ-32 usam o fim do cronômetro, não início + duração; o texto do painel é o da D75; a notificação é a da D77. Pausado, não há fim nem lembrete.
+  - **Não mudam:** uma notificação de fim por início; só de página aberta antes do fim; conferência no servidor antes de notificar; retirada ao sair de andamento (E04-REQ-35); permissão só no clique (E04-REQ-33 e 34); D35, D36 e D39. Sem cronômetro, tudo igual ao épico 4 (salvo a D85).
+- Motivo: Com fim fixo, um bloco com 7 min de inatividade daria 49 min contados, e as pausas do Pomodoro comeriam o estudo. O fim continua certo: o contado nunca passa da duração.
+- Descartadas: fim fixo em início + duração — pune quem pausou e não comporta o Pomodoro; seguir contando depois do fim — é o cronômetro que nunca para.
+- Fontes: "termina sozinho no fim previsto do bloco" (Done when); ideas.md:74 e 75; E04-REQ-31 a 35; app/shared/proximo.ts (`fimPrevisto`, `textoHorario`)
+- Para trocar: a conta do fim fica em uma função de `app/shared`.
+
+## D77 — Avisos ao parar ou pausar
+- Data: 2026-12-25 · Marcação: segura · Ticket: epic-cronometro
+- Pergunta: Por onde avisa, com que textos, quantas vezes e com som?
+- Decisão: Painel e título sempre (D75). Com permissão, uma notificação por acontecimento, sem repetir:
+
+  | Acontecimento | Título | Texto | Fica na tela |
+  | --- | --- | --- | --- |
+  | Pausou por inatividade | "Cronômetro pausado" | "Sem uso do computador desde 14:20. Esse tempo não conta." | sim (`requireInteraction`) |
+  | Voltou sozinho | "Cronômetro de volta" | "7 min sem uso do computador não contam. Se estava estudando, devolva o tempo na tela do bloco." | não |
+  | Começou a pausa do Pomodoro | "Hora da pausa" | "5 min de pausa. O foco volta às 14:42." | não |
+  | Acabou a pausa do Pomodoro | "Fim da pausa" | "Foco 2 de 2, de 31 min." | não |
+  | Terminou | "Cronômetro terminado" | "Raciocínio Lógico, Porcentagem: 56 min contados. Registre o resultado." | não |
+
+  - Pausar, continuar, devolver ou voltar ao foco com clique não gera notificação: a tela já responde.
+  - Cada notificação tem `tag` do bloco, do início e do acontecimento, então duas abas mostram uma só. Uma nova fecha a anterior desta aba; sair de andamento fecha todas. Clicar traz a aba para a frente, na tela inicial, como hoje.
+  - Só avisa a página que estava aberta e com permissão antes do acontecimento. Se ele já foi superado quando a página percebe (pausou e voltou), sai só o aviso do estado atual.
+  - Prazo com a página aberta: a pausa por inatividade aparece até 30 s depois dos 5 min no servidor, mais até 10 s com a aba visível ou 60 s com ela escondida.
+  - Sem som próprio, como na D13 do épico 4.
+- Motivo: O aviso da volta é o que a pessoa de fato vê, e é nele que a devolução interessa.
+- Descartadas: som próprio — o usuário pediu aviso, não som, e incomoda; repetir — vira cobrança; notificação enviada pelo servidor — outro canal, sem permissão nem clique.
+- Fontes: "Ao parar ou pausar, o app avisa" (Done when); ideas.md:77; D13, D14 e D35 do épico 4; https://developer.mozilla.org/en-US/docs/Web/API/Notification/requireInteraction (nem todo navegador respeita; sem ele, a notificação só some antes); https://developer.chrome.com/blog/timer-throttling-in-chrome-88 (aba escondida por mais de 5 min: até 1 vez por minuto)
+- Para trocar: textos e `requireInteraction` ficam em um lugar só; som entraria ali.
+
+## D78 — Durações do Pomodoro
+- Data: 2026-12-25 · Marcação: revisar · Ticket: epic-cronometro
+- Pergunta: Quais as durações de foco e de pausa, há pausa longa, e podem ser mudadas?
+- Decisão: Foco de 25 min e pausa de 5 min. Sem pausa longa. Sem campo para mudar nesta versão. As durações usadas ficam gravadas em cada cronômetro, então mudar o padrão não altera os antigos.
+- Motivo: São as durações clássicas. A pausa longa vem depois de quatro focos, e um bloco de até 60 min nunca chega lá. Em blocos de 15 a 60 min, quase toda outra combinação daria um foco só.
+- Descartadas: 50 e 10 — em bloco de 56 min, um foco só, sem pausa; campos de foco e pausa — validação e decisão a mais antes de o usuário experimentar.
+- Fontes: https://en.wikipedia.org/wiki/Pomodoro_Technique (25 min; pausa curta de 5 a 10; longa depois de quatro); ideas.md:75; app/shared/ciclo.ts (blocos)
+- Para trocar: duas constantes; se o usuário quiser mudar na tela, os campos entram ao lado da opção "Pomodoro" e o banco já serve.
+
+## D79 — Pomodoro dentro do bloco
+- Data: 2026-12-25 · Marcação: revisar · Ticket: epic-cronometro
+- Pergunta: Como os focos cabem no bloco, o que se faz com a sobra, e como se troca de foco para pausa?
+- Decisão: Os focos somam a duração do bloco; as pausas ficam por fora. A cada 25 min contados há uma pausa, se ainda faltarem 10 min ou mais. Sobra menor que 10 min se junta ao último foco. Nunca há pausa depois do último foco.
+  - 15 a 34 min: um foco, sem pausa. 35: 25 + 10. 45: 25 + 20. 50: 25 + 25. 56: 25 + 31. 60: 25 + 25 + 10.
+  - Linha sob a opção: "2 focos, de 25 e 31 min, com pausa de 5 min entre eles."; "3 focos, de 25, 25 e 10 min, com pausas de 5 min entre eles."; ou "Este bloco cabe em um foco só, sem pausa."
+  - A troca é automática nos dois sentidos, na hora exata.
+  - "Voltar ao foco" encurta a pausa, que termina no clique. Não há como estendê-la nem pausar durante ela.
+  - Durante a pausa a inatividade não é medida. Se a pessoa não volta, os 5 min sem sinal contam do início do foco: pausa do Pomodoro de 14:30 a 14:35, sem sinal até 14:50, vira pausa por inatividade de 14:35 a 14:50.
+  - Pausa sua ou por inatividade no meio do foco não o reinicia: ele continua de onde parou.
+- Motivo: O tempo de estudo do bloco não muda com o modo. Sem clique para trocar, não se perde o foco por esquecer, e a inatividade cobre quem não voltou.
+- Descartadas: pausas dentro da duração — 56 min virariam 51 de estudo; foco final de 6 min — pausa para quase nada; pedir clique para voltar — mais uma decisão; esperar o primeiro sinal para abrir o foco — quem lê ou escreve no papel não seria contado.
+- Fontes: "alterna foco e pausa e registra as pausas separadas do tempo de estudo" (Done when); contas conferidas por script em 2026-12-25
+- Para trocar: a sobra mínima de 10 min é uma constante; a troca com clique muda só o fim da pausa.
+
+## D80 — O que se grava (esquema 8)
+- Data: 2026-12-25 · Marcação: revisar · Ticket: epic-cronometro
+- Pergunta: Quais pausas se gravam, onde, e o que ocorre com elas em registro, correção, desfazer e exclusão?
+- Decisão: Os três tipos, cada pausa com início e fim. Duas tabelas novas em `schema.sql`, sem mudar as que existem; `SCHEMA_VERSION` = 8, sem linha em `MIGRACOES`:
+
+  ```sql
+  CREATE TABLE IF NOT EXISTS cronometro (
+    id           INTEGER PRIMARY KEY,
+    -- Nulo se o bloco foi apagado depois de registrado.
+    bloco_id     INTEGER REFERENCES bloco_planejado(id) ON DELETE SET NULL,
+    -- O mesmo de bloco_planejado e de registro_bloco: junto com o bloco, identifica a sessão.
+    iniciado_em  TEXT    NOT NULL,
+    modo         TEXT    NOT NULL CHECK (modo IN ('simples', 'pomodoro')),
+    -- Minutos de foco e de pausa usados; nulos no modo simples.
+    foco_min     INTEGER CHECK (foco_min > 0),
+    pausa_min    INTEGER CHECK (pausa_min > 0),
+    -- Último uso conhecido do computador.
+    sinal_em     TEXT    NOT NULL,
+    -- Quando o registro parou o cronômetro. Com o bloco de novo em andamento, espera "Continuar" (D89).
+    parado_em    TEXT,
+    CHECK ((modo = 'pomodoro') = (foco_min IS NOT NULL) AND (foco_min IS NULL) = (pausa_min IS NULL))
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS cronometro_sessao ON cronometro(bloco_id, iniciado_em);
+
+  CREATE TABLE IF NOT EXISTS pausa (
+    id             INTEGER PRIMARY KEY,
+    cronometro_id  INTEGER NOT NULL REFERENCES cronometro(id) ON DELETE CASCADE,
+    tipo           TEXT    NOT NULL CHECK (tipo IN ('manual', 'inatividade', 'pomodoro')),
+    inicio_em      TEXT    NOT NULL,
+    fim_em         TEXT,   -- Nulo = pausa aberta.
+    -- 1 = "Eu estava estudando": o tempo voltou a contar.
+    devolvida      INTEGER NOT NULL DEFAULT 0 CHECK (devolvida IN (0, 1)),
+    CHECK (fim_em IS NULL OR fim_em >= inicio_em),
+    CHECK (devolvida = 0 OR (tipo = 'inatividade' AND fim_em IS NOT NULL))
+  );
+  CREATE INDEX IF NOT EXISTS pausa_cronometro ON pausa(cronometro_id);
+  CREATE UNIQUE INDEX IF NOT EXISTS pausa_aberta ON pausa(cronometro_id) WHERE fim_em IS NULL;
+  ```
+
+  - Horas locais 'AAAA-MM-DDTHH:MM:SS'. O contado não é gravado: sai do início, das pausas e da duração do bloco. A pausa do Pomodoro nasce já com o fim previsto; "Voltar ao foco" o antecipa.
+  - Começar com cronômetro: a linha entra na transação que começa o bloco. Sem cronômetro, nenhuma linha.
+  - Registrar, completo ou parcial: na mesma transação, põe em dia, grava `parado_em` = agora, e a pausa aberta ou a do Pomodoro em curso termina ali. A sessão de dois registros tem um só cronômetro. O início seguinte de um bloco parcial cria outra linha.
+  - Desfazer início: apaga o cronômetro e as pausas.
+  - Corrigir registro: `parado_em` volta a nulo; ver a D83. **Alterado pela D89:** `parado_em` fica até "Continuar".
+  - Matéria excluída: bloco registrado apagado deixa o cronômetro com `bloco_id` nulo, ainda ligado aos registros pelo início. Bloco em andamento apagado leva junto o cronômetro, na mesma transação e antes do `DELETE` do bloco, porque não houve registro.
+  - Pausas nunca entram em `registro_bloco`, nas horas do painel nem no tempo usado do dia.
+- Motivo: Início e fim permitem recalcular tudo depois de reiniciar, e nenhum dado existente muda.
+- Descartadas: só o total — não dá para recalcular nem devolver uma pausa; colunas em `registro_bloco` — dois registros por sessão contariam em dobro; `atividade` 'pausa' em `registro_bloco` — entraria nas horas e contraria o INV-10; só as do Pomodoro — as outras definem o contado.
+- Fontes: app/server/db/schema.sql; app/server/db/open.ts; app/server/cadastro.ts (`tirarAusentes`, `semBlocos`); D2 e D18 do épico 4
+- Para trocar: tabela e coluna só se acrescentam. `CHECK` de SQLite não muda depois, por isso os três tipos nascem juntos (D86).
+
+## D81 — Onde as pausas aparecem
+- Data: 2026-12-25 · Marcação: segura · Ticket: epic-cronometro
+- Pergunta: As pausas aparecem em algum lugar?
+- Decisão: No painel durante o bloco (D71 e D75) e no resumo do registro, como última frase. "Minhas entregas" não muda.
+  - Textos: "Pausas: 5 min do Pomodoro, 7 min por inatividade e 3 min suas."; com um tipo só, "Pausas: 7 min por inatividade.".
+  - Ordem fixa: Pomodoro, inatividade, suas. Cada tipo soma os segundos e arredonda para o minuto mais próximo; tipo com 0 min sai; sem nenhum, a frase não aparece. As devolvidas não entram.
+- Motivo: Mostra que o tempo parado ficou de fora, no momento em que se confere o registro. Horas são segundo plano.
+- Descartadas: coluna no painel de entregas — épico pronto e mais um número; lista com horários — detalhe que não ajuda.
+- Fontes: ideas.md:133 e 134; CAP-7; app/shared/registro.ts (`textoResumo`)
+- Para trocar: os dados estão no banco; é só outra tela lê-los.
+
+## D82 — Onde vive o estado
+- Data: 2026-12-25 · Marcação: segura · Ticket: epic-cronometro
+- Pergunta: Qual é a fonte da verdade e o que ocorre ao recarregar, fechar, reiniciar, suspender ou mudar o relógio?
+- Decisão: O banco, pelo servidor. O navegador só mostra: calcula a contagem com a hora dele e o que o servidor mandou, e nunca soma segundos.
+  - Pôr em dia: o servidor aplica as regras, na ordem em que os fatos aconteceram, a cada leitura de 30 s, ao abrir o app e antes de responder a pedido do cronômetro, Registrar ou Desfazer. Chegar atrasado dá o mesmo resultado que chegar na hora. A hora gravada é a do fato, não a da leitura.
+  - A página busca o estado a cada 10 s, no próximo acontecimento previsto, ao focar e ao voltar à aba. Só com cronômetro. Falha: a tela fica como está e tenta na volta seguinte, sem mensagem.
+
+    | Caso | Resultado |
+    | --- | --- |
+    | Recarregar, fechar e reabrir a aba ou o navegador | mesmo estado; o cronômetro seguiu no servidor |
+    | App fechado, computador reiniciado ou suspenso por menos de 5 min | o tempo conta |
+    | O mesmo, por 5 min ou mais | pausa por inatividade do último sinal gravado ao primeiro sinal da volta; com 30 min ou mais, espera "Continuar" |
+    | Duas abas | uma pausa, a outra mostra em até 10 s, ou 60 s se escondida; as duas podem agir |
+    | Servidor parado ao pausar | nada muda na tela; mensagem da D84 |
+    | Relógio adiantado de repente | vale como falta de sinal: vira pausa por inatividade |
+    | Relógio atrasado de repente | o contado cai, nunca abaixo de 0; sinal no futuro passa a ser agora; pausa que terminaria antes do início termina no início |
+    | Aba escondida com timer reduzido | o contado não muda; só o aviso atrasa até 60 s |
+
+- Motivo: Um dado só, que sobrevive a tudo e não depende de aba aberta.
+- Descartadas: estado no navegador — se perde, diverge entre abas e para com a aba; envio contínuo do servidor à página — peça nova para ganhar segundos.
+- Fontes: app/server/proximo.ts (`iniciado_em` já vive no banco); app/web/src/relogio.ts ("Vale a hora do relógio, não a contagem"); https://developer.chrome.com/blog/timer-throttling-in-chrome-88
+- Para trocar: os intervalos de 30 s e 10 s são constantes.
+
+## D83 — Tempo no registro e `ajustado`
+- Data: 2026-12-25 · Marcação: revisar · Ticket: epic-cronometro
+- Pergunta: O que vem no campo, quem decide o `ajustado`, e o que ocorre com leitura inicial e correção?
+- Decisão: "Tempo de estudo" vem com os minutos inteiros do contado, para baixo, no mínimo 1: 41 min 59 s → 41. Segue o cronômetro com o formulário aberto até o usuário mexer no campo ou salvar.
+  - A ajuda do campo fica: "Contado pelo cronômetro. Se mudar, o registro fica marcado como ajustado." Depois de mexer, volta a de hoje: "Em minutos, como 42, ou 1h10."
+  - A tela envia `tempoContado: true` se o usuário não mexeu no campo. O servidor decide: grava `ajustado` = 0 só se houver cronômetro nessa sessão, `tempoContado` for verdadeiro e o tempo não passar dos minutos contados por ele (mínimo 1). Senão, 1, sem recusar. Mexer e voltar ao mesmo número grava 1.
+  - Nova tentativa depois de falha leva o tempo do primeiro envio (D29 do épico 4) e continua com 0.
+  - Os dois registros da sessão recebem o mesmo `ajustado`.
+  - Sem cronômetro, tudo como hoje, com `ajustado` = 1.
+  - Leitura inicial: mantém a divisão proporcional e "Como você começou?". O cronômetro não separa as partes. 56 min com 19 de leitura → 19 e 37.
+  - Corrigir registro: o cronômetro volta. Se tinha terminado, volta terminado. Se não, volta pausado por você desde `parado_em`, com "Continuar" disponível, e o tempo entre salvar e corrigir não conta (como se grava: D89). O campo traz o tempo gravado, e o `ajustado` anterior vai junto: era 0 e o campo não mudou, grava 0; mudou, grava 1; era 1, continua 1. "Continuar" faz o campo seguir o cronômetro de novo, só se era 0.
+- Motivo: Arredondar para baixo não infla e é a regra dos "minutos inteiros" da D5 do épico 4. O servidor não acredita em um tempo maior do que contou.
+- Descartadas: comparar só no servidor — o minuto pode virar entre a tela e o envio; medir a leitura à parte — pede mais um clique no meio do estudo; cronômetro sumir ao corrigir — perderia o tempo de quem registrou cedo por engano.
+- Fontes: ideas.md:78; decisao-tecnologia-e-dados.md:183; D2, D5, D17, D29 e D33 do épico 4; app/web/src/Registro.tsx (`rascunhoGravado`); app/server/registro.ts (`registrar`, `corrigir`)
+- Para trocar: arredondamento em uma função; `ajustado` em um ponto do servidor.
+
+## D84 — Falhas e bordas
+- Data: 2026-12-25 · Marcação: segura · Ticket: epic-cronometro
+- Pergunta: O que ocorre em falhas, clique duplo, atualização do app, revisão e virada do dia?
+- Decisão:
+  - Começar falha, ou o bloco mudou: mensagens de hoje; nada começa; a opção continua marcada. Repetir o pedido mantém a primeira hora e o primeiro modo.
+  - Sem resposta do servidor: "Não consegui pausar o cronômetro. Confira se o app ainda está rodando e tente de novo."; "Não consegui continuar o cronômetro. …" para "Continuar" e "Voltar ao foco", com o mesmo final. O botão volta a ficar habilitado e recebe o foco.
+  - Os pedidos levam o id e o início do bloco; devolver e voltar ao foco levam também o id da pausa. Pedido que já foi atendido, ou que chegou depois de o cronômetro mudar de estado, só devolve o estado atual, sem aviso.
+  - Bloco em andamento mudou: "O bloco em andamento mudou enquanto esta tela estava aberta. O cronômetro não mudou."
+  - Clique duplo: o segundo clique é ignorado, como nos outros botões. Botão desabilitado durante o envio.
+  - Bloco em andamento antes da atualização: continua sem cronômetro, com o lembrete de hoje.
+  - Bloco sem hora de início: sem cronômetro. Assunto que deixou de existir com o cronômetro ligado: o painel manda desfazer, como hoje, sem contagem, botões nem avisos do cronômetro.
+  - Revisão do caderno: usa cronômetro e Pomodoro como os outros blocos.
+  - Virada do dia: o cronômetro segue. O registro conta para o dia do início, como hoje.
+- Motivo: Repete as regras que o app já tem para o próximo bloco.
+- Descartadas: fila de ações no navegador — duas verdades; ligar o cronômetro em bloco já em andamento — ver D74.
+- Fontes: app/server/proximo.ts (`comecar`, `desfazer`); app/web/src/Inicio.tsx (`agir`, `AVISOS`); D12 e D13 do épico 3; D15 do épico 4
+- Para trocar: só textos.
+
+## D85 — Itens adiados que entram
+- Data: 2026-12-25 · Marcação: segura · Ticket: epic-cronometro
+- Pergunta: O lembrete entre abas (R3 do épico 4) e as sessões no mesmo segundo (R9 do épico 4) entram neste épico?
+- Decisão: Os dois entram, na primeira história, com e sem cronômetro.
+  - **R3:** ao começar um bloco e ao salvar o edital, a aba avisa as outras. Quem recebe lê o estado no servidor e atualiza só o lembrete e o título; o painel e o formulário ficam até o usuário agir, como na D35. Assim, uma aba que não viu o bloco começar também lembra, e nenhuma lembra de bloco apagado. Falha na leitura: nada muda.
+  - **R9:** ao começar, se já há registro desse bloco com início igual ou posterior ao segundo atual, o início é o maior deles mais 1 segundo.
+  - Os outros itens de `deferred-work.md` continuam adiados.
+- Motivo: O cronômetro mexe nesse mesmo lembrete, e a sessão passa a identificar também as pausas. As duas mudanças são pequenas, e o R3 descumpre o E04-REQ-35.
+- Descartadas: adiar os dois — avisos do cronômetro herdariam o erro, e a chave da D80 falharia no mesmo segundo; coluna de sessão no banco — mudança maior para um caso raro.
+- Fontes: deferred-work.md (R3 e R9 do épico 4); D35 do épico 4; app/web/src/lembrete.ts (`receber`, `conferirEdital`); app/server/registro.ts (`lerSessao`)
+- Para trocar: tirar o aviso novo entre abas; o ajuste de 1 segundo é independente.
+
+## D86 — Divisão em histórias
+- Data: 2026-12-25 · Marcação: segura · Ticket: epic-cronometro
+- Pergunta: A divisão em três histórias serve? O esquema nasce inteiro na primeira?
+- Decisão: Sim, três em série, com o esquema 8 inteiro na primeira.
+  1. **Contar o bloco com o cronômetro:** D73 a D77 no modo simples, D80, D81 (pausas suas), D82 a D85. Opções "Sem cronômetro" e "Com cronômetro". Inclui Pausar e Continuar, fim, avisos e tempo no registro. `sinal_em` nasce com a hora do início e ainda não decide nada: app fechado conta até o fim do bloco.
+  2. **Pausar sozinho por inatividade:** D69 a D72, os avisos e textos dela e as linhas de 5 min da D82.
+  3. **Modo Pomodoro:** D78 e D79, a terceira opção e os avisos dela.
+  - Cada API recusa o que ainda não existe: 'pomodoro' só vale a partir da terceira.
+- Motivo: Cada uma deixa o app inteiro e testável, e as três mexem no mesmo código. O banco muda uma vez só.
+- Descartadas: inatividade junto com a primeira — história grande demais; Pomodoro antes — as pausas dele dependem da regra de quem não volta.
+- Fontes: Done when do épico; D80; D24 do épico 4
+- Para trocar: 2 e 3 podem trocar de ordem se a volta da pausa ficar sem a inatividade até a outra entrar.
+
+## D87 — Outra aba tirou o bloco de andamento
+- Data: 2026-12-25 · Marcação: segura · Ticket: epic-cronometro
+- Pergunta: A busca de 10 s, ou o aviso entre abas, mostra que o bloco foi registrado, desfeito ou trocado. O que o painel desta aba mostra?
+- Decisão: Some só o cronômetro: contagem, estado, botões, "Eu estava estudando" e o pedido de permissão. O resto do painel fica até o usuário agir ou a tela buscar o estado, como na D35 do épico 4.
+  - A linha de horário fica "Começou às 14:05.", sem fim. A nota "Quando terminar, registre o resultado. Leva uns 10 segundos." aparece com o formulário fechado. Nenhuma mensagem nova.
+  - Formulário aberto: continua aberto, com o digitado e o foco. Se o foco estava em um botão do cronômetro, vai ao título. O tempo que seguia o cronômetro para no último valor mostrado.
+  - Agir ali dá o resumo ou o aviso de hoje.
+  - Título e notificações seguem o que está em andamento no servidor: "Studly" se não há nada, ou o bloco novo (D85).
+  - A busca de 10 s continua: se a outra aba corrigir o registro, o cronômetro reaparece. Falha na busca não tira nada da tela.
+- Motivo: Contar um bloco que acabou é falso, mas trocar o painel no meio da digitação perde o que foi escrito.
+- Descartadas: atualizar o painel inteiro — fecha o formulário e contraria a D35; atualizar só com o formulário fechado — duas regras para o mesmo caso; avisar na tela — agir já explica.
+- Fontes: D15 e D35 do épico 4; D82 e D85; app/web/src/lembrete.ts (`receber`)
+- Para trocar: chamar a atualização da tela que a conferência do fim já usa (`mostrar`).
+
+## D88 — Continuar depois de corrigir, com a pausa do Pomodoro cortada
+- Data: 2026-12-25 · Marcação: segura · Ticket: epic-cronometro
+- Pergunta: O registro cortou uma pausa do Pomodoro. Ao "Continuar", vem o foco seguinte ou o resto da pausa?
+- Decisão: O foco seguinte. A pausa cortada vale como feita e não nasce de novo: a pausa de número n só começa se houver menos de n pausas do Pomodoro gravadas nesse cronômetro.
+  - Exemplo: 56 min, pausa de 14:30 a 14:35, salvo às 14:32, corrigido às 14:33, "Continuar" às 14:40. Fica pausa do Pomodoro de 14:30 a 14:32, pausa sua de 14:32 a 14:40 e "Foco 2 de 2. Faltam 31:00 para terminar." Termina às 15:11.
+  - Antes de "Continuar": "Cronômetro pausado por você às 14:32. Faltam 31:00."
+- Motivo: "Continuar" quer dizer voltar a estudar, e quem corrigiu já descansou.
+- Descartadas: retomar o resto da pausa — o clique para estudar abriria um descanso.
+- Fontes: D79, D80 e D83
+- Para trocar: ao continuar, criar uma pausa do Pomodoro com os minutos que faltavam.
+
+## D89 — Tempo entre salvar, corrigir e salvar de novo
+- Data: 2026-12-25 · Marcação: segura · Ticket: epic-cronometro
+- Pergunta: O tempo de `parado_em` até salvar de novo entra em "Pausas: … suas"? Como se grava?
+- Decisão: Só entra se o usuário acionar "Continuar". Salvo às 14:50, corrigido às 14:55 e salvo de novo às 14:56 sem continuar: nada a mais no resumo.
+  - Altera a D80 e a D83 na gravação: "Corrigir registro" não cria pausa e mantém `parado_em`. Bloco em andamento com `parado_em` preenchido = pausado por você desde essa hora, ou terminado, se o contado chegou à duração. O contado é medido até `parado_em`, e a inatividade não é medida.
+  - "Continuar" grava, na mesma transação, uma pausa `manual` já fechada, de `parado_em` até agora, e põe `parado_em` em nulo. Essa conta como sua.
+  - Salvar de novo sem continuar mantém o `parado_em` antigo.
+  - "Eu estava estudando" nesse estado devolve o tempo, mas continua pausado. Se o contado passar do fim do foco, a pausa do Pomodoro começa ao "Continuar". O campo de tempo acompanha se o `ajustado` era 0 e o usuário não mexeu nele.
+- Motivo: Corrigir um número não é pausa de estudo. Manter `parado_em` resolve sem coluna nova e sem marcar a origem da pausa.
+- Descartadas: mostrar "6 min suas" — pausa que não houve; criar a pausa e apagá-la ao salvar — não daria para distingui-la de uma pausa do usuário.
+- Fontes: D80, D81 e D83; app/server/registro.ts (`corrigir`)
+- Para trocar: gravar a pausa também ao salvar de novo.
+
+## D90 — Cronômetro criado antes da detecção de inatividade
+- Data: 2026-12-25 · Marcação: segura · Ticket: epic-cronometro
+- Pergunta: Um cronômetro da história 1, em andamento quando o app passa à história 2, precisa de regra própria?
+- Decisão: Não. O caso é aceito: `sinal_em` é o início, e a primeira leitura pode gravar uma pausa por inatividade desde lá. "Eu estava estudando" devolve tudo. Nenhum teste nem requisito para isso.
+- Motivo: Só ocorre com um bloco aberto entre duas histórias do mesmo épico, e nada se perde.
+- Descartadas: tratar na abertura — código permanente para um caso de um dia; coluna ou versão nova do esquema — idem.
+- Fontes: D71 e D86
+- Para trocar: na história 1, atualizar `sinal_em` a cada pedido do cronômetro.
