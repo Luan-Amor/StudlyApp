@@ -2,7 +2,7 @@
 
 Decisões do agente, por delegação do usuário. A numeração começa em D201 porque o épico 7 cria decisões ao mesmo tempo. Caminhos sem prefixo partem de `_bmad-output/initiative-app-estudos-concursos/`; `app/` parte da raiz do projeto. O contrato dos testes da leitura é [exemplos-de-edital.md](exemplos-de-edital.md).
 
-Para o usuário rever: D201 (acrescentar ou trocar), D202 (itens de mesmo nome), D206 (assunto sem subitem), D208 (Base já marcada) e D214 (nome da matéria em maiúsculas).
+Para o usuário rever: D201 (acrescentar ou trocar), D202 (itens de mesmo nome), D206 (assunto sem subitem), D208 (Base já marcada) e D214 com D223 (nome da matéria em maiúsculas).
 
 Nenhuma decisão muda o esquema do banco nem a API: a leitura roda no navegador, e a gravação usa `salvarEdital` como está.
 
@@ -75,7 +75,7 @@ Nenhuma decisão muda o esquema do banco nem a API: a leitura roda no navegador,
 - Pergunta: "LÍNGUA PORTUGUESA" fica assim ou vira "Língua Portuguesa"?
 - Decisão: Nome de **matéria** todo em maiúsculas vira "Língua Portuguesa":
   - a primeira letra de cada palavra fica maiúscula, e o resto, minúsculo; artigos, preposições, "e" e "ou" ficam minúsculos, salvo no começo;
-  - ficam como estão: palavras de até 3 letras que não sejam essas ("TI", "SUS"), menos "LEI" e "USO"; números romanos; e o que está entre parênteses;
+  - ficam como estão: palavras de até 3 letras que não sejam essas ("TI", "SUS"), menos "LEI" e "USO" (lista maior, palavra com acento e "CARGO A": D223); números romanos; e o que está entre parênteses;
   - sai do nome o parêntese que fala de cargo, nível ou especialidade: "LÍNGUA PORTUGUESA (NÍVEL SUPERIOR)" vira "Língua Portuguesa".
   - Assunto e tópico mantêm a grafia do edital, com a primeira letra maiúscula. Nos três níveis saem o ponto, a vírgula, o ponto e vírgula e os dois-pontos do fim.
 - Motivo: O nome da matéria aparece grande na tela inicial, no ciclo e no caderno. Corrigir uma sigla é menos trabalho que redigitar doze nomes.
@@ -122,9 +122,9 @@ Nenhuma decisão muda o esquema do banco nem a API: a leitura roda no navegador,
 
   **1. Limpeza, por linha**
   - Unicode NFC; quebra de página vira quebra de linha; saem hífen invisível e espaço de largura zero; espaços repetidos viram um; caractere de uso privado (marcador do Word) vira "•".
-  - Sai a linha sem letra nem número e a de número de página: "12", "- 12 -", "12/40", "Página 3 de 10".
-  - Sai o cabeçalho ou rodapé: linha vizinha de um número de página (sem contar as vazias) que (a) se repete e está sempre ao lado de um, ou (b) contém "concurso público" ou "edital" e não termina em ponto, ponto e vírgula, dois-pontos ou vírgula.
-  - Título em maiúsculas partido em duas linhas é juntado se a primeira termina em preposição, "e", vírgula, traço ou parêntese aberto, ou se a segunda começa por "E", "OU", "DE", "DA", "DO", "DAS", "DOS", "EM", "COM" ou "PARA".
+  - Sai a linha sem letra nem número e a de número de página: "12", "- 12 -", "12/40", "Página 3 de 10". (Número de item sozinho na linha fica: D222.)
+  - Sai o cabeçalho ou rodapé: linha vizinha de um número de página (sem contar as vazias) que (a) se repete e está sempre ao lado de um, ou (b) contém "concurso público" ou "edital" e não termina em ponto, ponto e vírgula, dois-pontos ou vírgula. (A parte (b) ficou mais estreita, e o que sai aparece uma vez em "Fora": D222.)
+  - Título em maiúsculas partido em duas linhas é juntado se a primeira termina em preposição, "e", vírgula, traço ou parêntese aberto, ou se a segunda começa por "E", "OU", "DE", "DA", "DO", "DAS", "DOS", "EM", "COM" ou "PARA". ("CARGO A" não termina em preposição: D223.)
 
   **2. Matéria**
   - "Maiúsculas" = todas as palavras em maiúsculas, menos artigos, preposições, "e" e "ou"; pelo menos 5 letras; sem número de 3 algarismos ou mais ("NBR ISO/IEC 27005" não é matéria). O que está entre parênteses não conta. Um número no começo da linha é ignorado ("1. LÍNGUA PORTUGUESA").
@@ -190,7 +190,7 @@ Nenhuma decisão muda o esquema do banco nem a API: a leitura roda no navegador,
   | Campo vazio | "Cole o texto antes de continuar." O foco fica no campo. (Só espaços e quebras de linha também é vazio: D218.) |
   | Nenhuma matéria | "Não encontrei nenhuma matéria neste texto. Cada matéria precisa começar em uma linha nova, em letras maiúsculas ou seguida de dois-pontos, como “LÍNGUA PORTUGUESA” ou “Língua Portuguesa:”. Ajuste o texto ou cole outro trecho." O texto fica. |
   | Mais de 300.000 caracteres | "O texto tem 412.350 caracteres, e o limite é 300.000. Cole só o conteúdo programático do seu cargo." O campo não corta o texto sozinho. |
-  | Partes não usadas | Na conferência, abaixo da lista, fechado: "Partes do texto que ficaram de fora (7)". Aberto, mostra cada linha, na ordem do texto. Só aparece se houver. Número de página e cabeçalho não entram. (Regra completa: D216.) |
+  | Partes não usadas | Na conferência, abaixo da lista, fechado: "Partes do texto que ficaram de fora (7)". Aberto, mostra cada linha, na ordem do texto. Só aparece se houver. Número de página e cabeçalho não entram. (Regra completa: D216; o cabeçalho entra uma vez: D222.) |
   | Lista vazia ao usar | "A lista está vazia. Adicione uma matéria ou volte ao texto." Nada muda no cadastro. (Matéria sem nome não conta: D218.) |
   | Falha ao gravar, primeiro acesso | A lista já está no passo 1. Aparece "Não consegui salvar.", com "Tentar de novo", como hoje. |
   | Falha em "Salvar edital" | Igual a hoje: a aba continua "(não salvo)". |
@@ -228,7 +228,7 @@ Nenhuma decisão muda o esquema do banco nem a API: a leitura roda no navegador,
 - Data: 2026-12-25 · Marcação: segura · Ticket: história 1
 - Pergunta: Quais itens de `deferred-work.md` entram?
 - Decisão:
-  - **Entra — clique perdido em "Salvar edital"** (épico 2): com um peso inválido recém-digitado, um único clique em "Salvar edital" mostra a lista de faltas; em "Usar este edital" e em "Continuar para data da prova", faz a ação do botão. Teste com clique de mouse, sem Tab antes.
+  - **Entra — clique perdido em "Salvar edital"** (épico 2): com um peso inválido recém-digitado, um único clique em "Salvar edital" mostra a lista de faltas; em "Usar este edital" e em "Continuar para data da prova", faz a ação do botão. Teste com clique de mouse, sem Tab antes. (Vale também depois de deixar um item novo sem nome: D224.)
   - **Entra — palavra longa em "Meu ciclo"** (F11 do épico 3): em 375 px, um assunto com endereço de internet de 80 caracteres não faz a página rolar para o lado, em "Meu ciclo" nem na tela do edital.
   - **Fica — aba antiga desfaz o que outra salvou** (R4 do épico 4): vale para qualquer edição e pede decidir se a edição relê o cadastro. A importação parte da mesma cópia e não cria caminho novo; nenhum registro é apagado.
   - **Fica — avisos do primeiro acesso longe do campo** (R9 do épico 5): vale para os três passos. Logo depois de importar, o foco está perto do topo, junto do aviso.
@@ -301,7 +301,7 @@ Nenhuma decisão muda o esquema do banco nem a API: a leitura roda no navegador,
   - **São de fora, lista completa:** texto antes da primeira matéria; título de seção que não vira matéria, e o texto solto depois dele até o próximo título; título seguido de outro título; título e linhas de matéria que não deram nenhum assunto; observação, até a próxima linha vazia ou o próximo título, de matéria ou de seção; parêntese em linha própria depois do título.
   - **Parêntese em linha própria:** só o que ocupa linhas inteiras, do "(" ao ")" que o fecha. Se há texto depois do ")", ou se ele não fecha, é conteúdo.
   - **Linha usada em parte não aparece**, nem o pedaço que saiu: número do item, marcador, parêntese tirado do nome da matéria ("(NÍVEL SUPERIOR)") e item repetido que se juntou ao igual.
-  - **Nunca aparecem:** linha vazia ou sem letra nem número, número de página e cabeçalho ou rodapé de página, repetido ou não (caso 25).
+  - **Nunca aparecem:** linha vazia ou sem letra nem número, número de página e cabeçalho ou rodapé de página, repetido ou não (caso 25). (Trocado pela D222: o cabeçalho aparece uma vez; o número de página, não.)
   - **Texto recusado** (nenhuma matéria): a função devolve todas as linhas em "Fora", mas a tela não as mostra, porque o usuário continua na etapa do texto.
   - **Exemplo sem "Fora" escrito** quer dizer "Fora" vazio, e o teste confere isso.
   - Em `exemplos-de-edital.md`, "CONTEÚDO PROGRAMÁTICO" sobe para a 2ª linha do "Fora" do trecho 3, e entram os casos 31 a 34. Onde o protótipo diverge desta regra, vale a regra.
@@ -330,7 +330,7 @@ Nenhuma decisão muda o esquema do banco nem a API: a leitura roda no navegador,
   - **Item sem nome não conta**, nem o que há dentro dele: no resumo, em "Falta o peso de…", na barra "Edital importado: …" e, na história 2, no que entra e sai.
   - **Lista vazia** = nenhuma matéria com nome. "Usar este edital" mostra "A lista está vazia. …", com o foco em "Adicionar matéria".
   - "Falta o peso de…" conta as matérias com nome sem peso válido: vazio, zero ou texto. O foco depois de usar segue a mesma conta.
-  - Se há outra matéria com nome, a sem nome vai para a tela do edital como está, e o app a trata como hoje. Nada some sem aviso ao usar.
+  - Se há outra matéria com nome, a sem nome vai para a tela do edital como está, e o app a trata como hoje. Nada some sem aviso ao usar. (O item novo vazio de que se acabou de sair não vai: D224.)
   - O botão "Colar o texto do edital" segue o que está na tela: matéria sem nome ainda à vista conta como matéria (E08-REQ-01).
 - Motivo: O envio ao servidor já descarta item sem nome. Contar o que não será gravado daria um resumo falso e deixaria usar um edital que se grava vazio.
 - Descartadas: contar a matéria sem nome — acima; recusar a lista até dar nome — recusa nova que a tela do edital não tem; apagar itens sem nome ao usar — perderia assuntos já digitados neles.
@@ -390,3 +390,68 @@ Nenhuma decisão muda o esquema do banco nem a API: a leitura roda no navegador,
 - Descartadas: mostrar sempre na edição — aviso falso; listar quais itens têm registros — a tela não recebe esse dado (D201); dizer também "se algum assunto mudou de nome" — em troca de edital muitos mudam de redação, e o aviso apareceria quase sempre.
 - Fontes: D201; app/server/cadastro.ts (`tirarAusentes`); app/web/src/api.ts (`editalParaEnvio`, ids); E08-REQ-35.
 - Para trocar: tirar a condição do id em cada aviso.
+
+## D222 — Limpeza que não apaga conteúdo em silêncio
+- Data: 2026-12-25 · Marcação: segura · Ticket: história 1; vale igual na 2
+- Pergunta: O que fazer quando a limpeza tira, sem mostrar em "Fora", número de item sozinho na linha, linha de conteúdo com "edital" ou título de matéria repetido ao lado de número de página?
+- Decisão: As duas coisas: proteger o que dá para reconhecer (B) e mostrar o cabeçalho que ainda sair (A). Número de página continua sem aparecer. "Linha" abaixo já não conta as vazias.
+  - **Número de item sozinho na linha.** Uma linha só com algarismos é número de item, e não de página, se faz parte de uma **conta em linhas separadas**. Entram na conta as linhas que só têm número ("1", "2.", "3)", "1.1") e em que:
+    - a linha de baixo começa em maiúscula (com ou sem aspas ou parêntese antes) e não é título: até os dois-pontos, não está toda em maiúsculas;
+    - a linha de cima não termina em preposição, artigo, "e", "ou", vírgula ou traço.
+  - **Começo da conta:** o "1" logo abaixo de uma linha toda em maiúsculas ou terminada em dois-pontos; ou um número que não tem forma de número de página ("1.", "1)", "1.1").
+  - **Continuação:** o número seguinte da D205, parte 4, **sem pular nenhum**, até 10 linhas abaixo do anterior da conta. Número que não continua a conta é ignorado, e ela segue.
+  - O começo só vale se houver continuação: "1" sem "2" nem "1.1" perto é número de página.
+  - Só algarismos são protegidos. "- 12 -", "12/40", "Página 3" e "2 –" são sempre número de página.
+  - **Página no meio da conta:** "12" entre o 2 e o 3 sai. Em "3" / "3" / "Bancos", sai o primeiro, porque a linha de baixo dele não começa em maiúscula. "2" depois de "Redes e" sai. Em item com o número junto do texto ("1 Redes."), número sozinho é sempre de página.
+  - **Cabeçalho ou rodapé**, sempre vizinho de número de página:
+    - (a) o texto se repete e está sempre ao lado de um, como hoje;
+    - (b) contém "concurso público" ou "edital", **começa por letra maiúscula, está todo em maiúsculas ou tem algarismo**, e não termina em ponto, ponto e vírgula, dois-pontos, vírgula, traço, preposição, artigo, "e" ou "ou". É novo o que está em negrito e, nos finais, tudo depois de vírgula.
+  - **O que aparece em "Fora"** (no lugar de "Nunca aparecem", da D216): todo cabeçalho ou rodapé retirado aparece **uma vez**, no lugar da primeira retirada, inteiro. As outras retiradas do mesmo texto não aparecem nem contam no número entre parênteses. Nunca aparecem só a linha vazia ou sem letra nem número, o número de página e as repetições do cabeçalho.
+  - Mudam o "Fora" do trecho 2 (ganha, no fim, "TRIBUNAL DE JUSTIÇA DO ESTADO DE MATO GROSSO DO SUL | CONCURSO PÚBLICO 2024") e o do caso 25 (ganha "EDITAL Nº 1 – CONCURSO PÚBLICO"). Nenhuma árvore muda. Trechos 1, 3, 4 e 5 e casos 12 e 13 ficam iguais.
+- Motivo: Nenhuma regra separa sempre um cabeçalho de um título, então o que sai precisa estar à vista. Uma vez basta para o usuário achar, e um edital de 72 páginas gera uma linha, e não 72. Mostrar só o número não ajudaria: ele não é conteúdo. A proteção veio do que os editais reais trazem: as linhas perdidas ali eram frases com "Edital" no meio.
+- Conferência: cópia descartável de `importar.ts` com a regra. Dos 138 testes da leitura, 135 passam; os 3 restantes são os que a decisão muda (trecho 2, caso 25 e o teste "D205-1: cabeçalho que se repete…", que ganha "Fora: Tribunal X"). Em 12 atos inteiros, em duas extrações cada, o que mudou por esta regra está fora do conteúdo programático, e as frases antes cortadas voltaram. A busca dos números é linear.
+- Limites aceitos:
+  - título repetido, sempre ao lado de números de página que não formam conta (11 e 12), ainda sai da árvore, mas aparece em "Fora" (caso 47); se era o único título, o texto pode ser recusado, e aí a tela não mostra "Fora";
+  - número de página igual ao próximo item, com a linha de baixo em maiúscula, fica com o lugar do item, e o texto dos dois se junta, sem perda (caso 40);
+  - em matéria com título em minúsculas e sem dois-pontos, "1" sozinho não começa a conta.
+- Descartadas: só mostrar, sem proteger — a conta desfeita continuaria errada; mostrar toda retirada ou os números — dezenas de linhas de ruído; título em maiúsculas nunca ser cabeçalho — "PREFEITURA DE …" no alto de cada página viraria matéria e levaria o conteúdo seguinte; proteger a linha que vem depois de outra aberta — o cabeçalho cai no meio da frase com frequência (caso 44); manter — perda silenciosa.
+- Fontes: app/shared/importar.ts (`limpar`, `numeracao`, `continuaSequencia`); D205, partes 1 e 4; D216; exemplos-de-edital.md, trecho 2 e casos 12, 13 e 25; os 12 atos da pesquisa da história 1, relidos em 2026-12-25.
+- Para trocar: "Fora" é um conjunto de textos já mostrados; a distância de 10 linhas é uma constante. Nada gravado depende delas.
+
+## D223 — Palavras curtas no nome da matéria
+- Data: 2026-12-25 · Marcação: revisar · Ticket: história 1; vale igual na 2
+- Pergunta: Qual regra separa sigla de palavra comum de até 3 letras, em "GEOGRAFIA DE SÃO PAULO", "HISTÓRIA DO RIO" e "CARGO A"?
+- Decisão: Em nome de matéria todo em maiúsculas, palavra de até 3 letras fica como está **só se não tem acento, til nem cedilha e não está nesta lista**: ATO, BEM, COR, LEI, LUZ, MAR, RIO, SER, SOL, SOM, SUL, USO, VIA. As outras viram "São", "Rio", "Sul", "Gás". Artigos, preposições, "e", "ou" e números romanos seguem a D214.
+  - **Letra de ordem:** "A", "E" ou "O" fica maiúscula se vem logo depois de cargo, emprego, parte, anexo, módulo, bloco, grupo, nível ou classe **e** no fim do nome ou antes de vírgula, ponto e vírgula, dois-pontos ou traço com espaço: "Cargo A", "Parte A – Direito do Mar".
+  - **No fim da linha, a letra de ordem não conta como preposição, artigo nem "e"**: "CARGO A" não se junta mais ao título de baixo (D205, parte 1).
+  - Assunto e tópico continuam com a grafia do edital.
+- Motivo: Sigla quase nunca leva acento, e a lista cobre as palavras curtas que aparecem em nomes de estados e de matérias. Errar para o lado da sigla mantém "SUS", "ECA" e "TI" certos. A letra de ordem não é só aparência: hoje "CARGO A" seguido de "DIREITO PENAL: Crime." perde a matéria inteira.
+- Limite aceito: palavra curta comum fora da lista fica em maiúsculas ("REI", "PAZ"); sigla com mais de 3 letras vira "Caesb" (D214); "CARGO A ANALISTA", sem traço, dá "Cargo a Analista". O usuário corrige na conferência.
+- Descartadas: sigla só sem vogal — "SUS", "TI", "ECA" e "OAB" virariam palavras; lista de siglas — cresce sem fim, e a falha estraga o nome certo; só a regra do acento — não resolve "Rio" e "Sul".
+- Fontes: app/shared/importar.ts (`nomeMateria`, `terminaAberta`); D214; exemplos-de-edital.md, caso 30; cópia descartável rodada em 2026-12-25.
+- Para trocar: a lista é uma constante. A comparação da D202 ignora maiúsculas, então nada mais muda.
+
+## D224 — Clique depois de deixar um item novo sem nome
+- Data: 2026-12-25 · Marcação: segura · Ticket: história 1; vale igual na 2
+- Pergunta: Corrigir agora o clique que se perde quando o item novo sem nome some com o botão do mouse apertado? O que se vê em cada botão?
+- Decisão: Corrigir agora, na conferência e na tela do edital, com o mecanismo de `useTocados` generalizado. Com o botão do mouse apertado, a retirada espera ele subir e o clique terminar; com Tab ou Enter, vale na hora, como hoje.
+  - **Na hora de tirar, o app confere de novo**, na lista atual e pela chave do item. Só tira se ele ainda existe, continua sem nome e vazio (matéria: sem peso e sem assunto; assunto: sem tópico) e o campo do nome não está com o foco. Se tirou, faz a mesma conferência com o item de cima.
+  - **Ordem:** ação que acrescenta item ("Adicionar matéria", "Adicionar assunto", "Adicionar tópico") roda antes da retirada. **Toda outra ação de botão que lê, troca ou deixa a lista conclui primeiro as retiradas que esperam**: "Usar este edital", "Voltar ao texto", "Cancelar", "Salvar edital", "Descartar alterações", "Desfazer", "×", "Colar o texto do edital", "Voltar à tela inicial" e a troca de passo ou aba.
+  - Retirada que espera é descartada quando a lista é montada de novo ou a importação fecha.
+
+  | Clique, com um item novo sem nome recém-deixado | O que se vê |
+  | --- | --- |
+  | "Usar este edital" | A lista vai sem o item, com a barra "Edital importado: …", que não some sozinha. Se era a única matéria: "A lista está vazia. …" |
+  | "Voltar ao texto", "Cancelar" | O item não conta como correção: sem outra, sai direto, sem diálogo |
+  | "Salvar edital", "Continuar para data da prova" | A ação ocorre no primeiro clique, sem o item |
+  | "Adicionar matéria" | Uma linha nova só, com o foco; a vazia sai |
+  | "Adicionar assunto", com a matéria sem nome | O assunto entra nela, com o foco, e a matéria fica. Se o assunto também ficar vazio, saem os dois |
+  | "×" do próprio item | O item sai, sem barra "Desfazer", com foco em "Adicionar matéria" |
+  | "×" de outro item | O outro sai, com a barra; "Desfazer" o devolve ao lugar certo |
+  | Fora de qualquer botão | O item sai depois do clique |
+
+  - **Teste e2e, com mouse, um clique e sem Tab**, janela de 800 px: na conferência, "Usar este edital", "Adicionar matéria", "×" do próprio item e "Cancelar"; na tela do edital, "Salvar edital", "Continuar para data da prova" e "Adicionar assunto" com a matéria sem nome. Mais um: item que ganha nome antes de o botão subir continua na lista. Com Tab, o item some na hora.
+- Motivo: É o mesmo defeito que a D211 mandou corrigir, na mesma tela e com o mecanismo já pronto. Hoje o clique em "Adicionar assunto" pode até cair em outra matéria. Concluir as retiradas antes de usar evita levar uma linha vazia para o cadastro, abrir um diálogo sem motivo e apagar a barra "Desfazer" (D210).
+- Descartadas: manter adiado — conferir a lista é justamente onde se cria e se abandona item; deixar o item vazio até a próxima ação — linhas vazias se acumulam; sempre retirar antes da ação — "Adicionar assunto" perderia a matéria em que se clicou; sempre depois — a linha vazia iria para o cadastro.
+- Fontes: app/web/src/Edital.tsx (`sair`, `novoAssunto`); tocados.ts; Importar.tsx (`usar`, `corrigiu`); App.tsx (`editar`, `usarImportado`, `salvarAba`); itens.ts (`guardarItem`, `devolverItem`); D209, D210, D211 e D218. Lido no código; não testado no navegador.
+- Para trocar: voltar a retirar na saída do campo é trocar uma chamada em `sair`.
