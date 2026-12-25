@@ -149,5 +149,7 @@ Pomodoro:
 - Decision: 2026-12-25 (agente, D88) — ao continuar depois de corrigir, a pausa do Pomodoro cortada pelo registro vale como feita, e vem o foco seguinte.
 - Decision: 2026-12-25 (agente, D89) — corrigir mantém `parado_em` e não cria pausa; "Continuar" grava a pausa sua desde essa hora. Altera a gravação da D80 e da D83.
 - Decision: 2026-12-25 (agente, D90) — cronômetro aberto entre a história 1 e a 2 não tem regra própria nem teste.
+- Decision: 2026-12-25 (agente, D91) — pausa que começou em outro dia mostra o dia ("ontem" ou "em 23 de dezembro"); a de hoje mostra só a hora; a notificação usa a data, nunca "ontem".
+- Decision: 2026-12-25 (agente, D92) — com cronômetro, bloco começado antes de hoje e com fim previsto depois de hoje mostra a hora com "de amanhã"; os outros casos ficam como estão.
 - Decision: 2026-12-25 (agente) — sem PRD nem UX próprios do épico: projeto pessoal, com as decisões delegadas; os textos e estados das telas ficam nas histórias.
 - Decision: 2026-12-25 (agente) — os épicos 3 e 4 saem do `after` deste arquivo: as histórias deles que este usa já estão feitas, e esperar o aceite dos épicos travaria a execução. A dependência passa para a história 1 (3.1 e 4.4).

@@ -93,7 +93,12 @@ Nomes e horas são exemplos.
 
 | Situação | Texto |
 | --- | --- |
-| Linha de horário, contando | "Começou às 14:05. Fim previsto: 15:08." |
+| Pausado por você desde ontem | "Cronômetro pausado por você ontem, às 14:20. Faltam 41:20." |
+| Pausado por você desde antes de ontem | "Cronômetro pausado por você em 23 de dezembro, às 14:20. Faltam 41:20." |
+| Linha de horário, contando, tudo hoje | "Começou às 14:05. Fim previsto: 15:08." |
+| Linha de horário, bloco de hoje que termina amanhã | "Começou às 23:40. Fim previsto: 00:20 do dia seguinte." |
+| Linha de horário, bloco de outro dia que termina hoje | "Começou ontem, às 23:40. Fim previsto: 00:20." |
+| Linha de horário, bloco de outro dia que termina amanhã | "Começou ontem, às 14:05. Fim previsto: 00:20 de amanhã." · "Começou em 23 de dezembro, às 14:05. Fim previsto: 00:20 de amanhã." |
 | Linha de horário, pausado ou terminado | "Começou às 14:05." · em outro dia, "Começou ontem, às 23:50." |
 | Anúncios ao leitor de tela | "Cronômetro pausado." · "Cronômetro contando." · o texto de terminado |
 | Botão discreto de permissão, antes do fim | "Avisar quando pausar ou terminar" |
@@ -107,6 +112,8 @@ Nomes e horas são exemplos.
 | Falha ao continuar | "Não consegui continuar o cronômetro. Confira se o app ainda está rodando e tente de novo." |
 | Bloco em andamento mudou | "O bloco em andamento mudou enquanto esta tela estava aberta. O cronômetro não mudou." |
 | Outra aba tirou o bloco | Somem contagem, estado, botões e pedido de permissão; fica "Começou às 14:05." e, com o formulário fechado, a nota de hoje |
+
+O dia, sem ano, vem do relógio da página. Se ela estiver visível quando o dia vira, os textos mudam em até 10 s, na volta da busca. Pausa com hora no futuro, por relógio atrasado, usa o texto de hoje. Fim à meia-noite em ponto já é amanhã. Sem cronômetro, os textos da linha de horário são os de antes deste épico.
 
 O que falta e os minutos do título são arredondados para cima. "Registrar bloco" continua o único botão primário; "Pausar" e "Continuar" são secundários. O grupo de opções usa o estilo de "Como você começou?". O botão fica desabilitado durante o envio, o segundo clique de um clique duplo é ignorado, e em falha o foco volta ao botão.
 
@@ -134,7 +141,11 @@ Salvo indicação, bloco de 56 min começado às 14:05:00 com cronômetro. Reló
 | E07-REQ-05 | Às 14:19:40, na tela inicial, em "Meu ciclo" e com o formulário aberto | "Faltam 41:20 para terminar." e título "42 min · Studly"; só o título; contagem e botões acima do formulário | Teste e2e |
 | E07-REQ-05 | Passar 2 minutos; pausar; continuar | A região de status só muda nos dois cliques | Teste e2e |
 | E07-REQ-06 a 09 | Pausar às 14:20 e continuar às 14:27 | Pausado, "Faltam 41:00." sem fim previsto; depois, fim às 15:08; termina às 15:08 com 56 min | Teste automático e e2e |
-| E07-REQ-06 | Pausar às 14:20 e só voltar no dia seguinte | Continua pausado, com 15 min contados | Teste automático |
+| E07-REQ-06 | Pausar às 14:20 de 24 de dezembro; olhar no mesmo dia, em 25 e em 26 | Continua pausado, com 15 min contados: "Cronômetro pausado por você às 14:20. Faltam 41:00."; "… por você ontem, às 14:20. …"; "… por você em 24 de dezembro, às 14:20. …" | Teste automático |
+| E07-REQ-06 | A mesma pausa, com a página visível quando vira 25 de dezembro; relógio às 14:10 do dia 24 | O texto ganha "ontem" em até 10 s; texto de hoje, sem dia | Teste automático e e2e |
+| E07-REQ-09 | A mesma pausa; "Continuar" às 23:50 de 25 de dezembro; página visível até 00:00:10 | "Começou ontem, às 14:05. Fim previsto: 00:31 de amanhã."; depois, "Começou em 24 de dezembro, às 14:05. Fim previsto: 00:31." | Teste automático e e2e |
+| E07-REQ-09 | A mesma pausa; "Continuar" às 23:19 de 25; às 23:50 de 26 | "Fim previsto: 00:00 de amanhã."; "Começou em 24 de dezembro, às 14:05. Fim previsto: 00:31 de amanhã." | Teste automático |
+| E07-REQ-09, 04 | Bloco começado às 23:40, com e sem cronômetro; olhar às 23:45 e às 00:05 | Nos dois, "Começou às 23:40. Fim previsto: 00:36 do dia seguinte."; depois, "Começou ontem, às 23:40. Fim previsto: 00:36." | Teste automático |
 | E07-REQ-07 | Relógio vai a 13:50; depois volta a 14:20 | "Faltam 56:00"; depois, 15 min contados | Teste automático |
 | E07-REQ-08 | Início às 14:05:40; olhar às 15:01:39, 15:01:40 e 16:00 | Falta 1 s; terminado; terminado com 56 | Teste automático |
 | E07-REQ-10 | Permissão dada: pausar, continuar e chegar ao fim, com duas abas; recarregar depois do fim | Uma notificação visível, só a do fim, com os textos certos; nenhuma nova depois de recarregar | Teste e2e |
@@ -159,7 +170,7 @@ Verify: começar um bloco com cronômetro, pausar 7 minutos e continuar. O fim p
 ## References
 
 - parent — _bmad-output/initiative-app-estudos-concursos/tickets/epic-cronometro/epic-cronometro.md, sections Requirements e Notes
-- decisions — _bmad-output/initiative-app-estudos-concursos/tickets/epic-cronometro/decisoes-autonomas.md (D73 a D77, D80 a D87, D89)
+- decisions — _bmad-output/initiative-app-estudos-concursos/tickets/epic-cronometro/decisoes-autonomas.md (D73 a D77, D80 a D87, D89, D91, D92)
 - companion — _bmad-output/initiative-app-estudos-concursos/glossary.md
 - architecture — _bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md, sections Modelo de dados e Registro de fim de bloco
 - design — _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/DESIGN.md
@@ -181,6 +192,8 @@ Verify: começar um bloco com cronômetro, pausar 7 minutos e continuar. O fim p
 - Decision: 2026-12-25 (agente, D86) — três histórias em série, porque mexem no mesmo código, com o esquema inteiro na primeira.
 - Decision: 2026-12-25 (agente, D87) — quando outra aba tira o bloco de andamento, some só o cronômetro; o resto do painel e o digitado ficam.
 - Decision: 2026-12-25 (agente, D89) — corrigir mantém `parado_em` e não cria pausa; "Continuar" grava a pausa sua desde essa hora. Altera a gravação da D80 e da D83.
+- Decision: 2026-12-25 (agente, D91) — pausa que começou em outro dia mostra o dia ("ontem" ou "em 23 de dezembro"); a de hoje mostra só a hora; a notificação usa a data, nunca "ontem".
+- Decision: 2026-12-25 (agente, D92) — com cronômetro, bloco começado antes de hoje e com fim previsto depois de hoje mostra a hora com "de amanhã"; os outros casos ficam como estão.
 - Decision: 2026-12-25 (agente) — a história espera a 3.1 ("Começar") e a 4.4 (lembrete, que já inclui registrar e corrigir).
 - Risco alto: muda o banco e mexe em começar, registrar, corrigir e lembrar, por onde passa todo registro. Conferência extra: abrir no app novo uma cópia de banco de teste no esquema 7 e fazer um bloco inteiro sem cronômetro, comparando registros e ciclo com a versão anterior.
 - Os e2e de hoje simulam só o relógio do navegador. O servidor precisa receber o relógio ao subir, só pelos testes, sem variável nova no app do usuário (D69).

@@ -65,7 +65,7 @@ Os textos dos E07-REQ-31 a 36 do [épico](../epic-cronometro.md) valem como est�
 | Falha em "Voltar ao foco" | "Não consegui continuar o cronômetro. Confira se o app ainda está rodando e tente de novo." |
 | Resumo | "Pausas: 5 min do Pomodoro, 7 min por inatividade e 3 min suas." |
 
-Na pausa do Pomodoro, a linha de horário mantém o fim previsto. Pausado pelo usuário ou por inatividade, valem os textos das histórias 1 e 2; neles, "Faltam" é até terminar o bloco. "Voltar ao foco" é secundário.
+Na pausa do Pomodoro, a linha de horário mantém o fim previsto. No foco e na pausa, esse fim, já com as pausas do Pomodoro, ganha "de amanhã" como na história 1 (D92). Pausado pelo usuário ou por inatividade, valem os textos das histórias 1 e 2, inclusive com o dia quando a pausa começou em outro (D91); neles, "Faltam" é até terminar o bloco. A notificação do começo da pausa mostra só a hora. "Voltar ao foco" é secundário.
 
 ## Invariants & Boundaries
 
@@ -90,6 +90,8 @@ Salvo indicação, bloco de 56 min começado às 14:05:00 em Pomodoro, com uso d
 | E07-REQ-34 | O mesmo, com "Eu estava estudando" às 14:28; sem uso de 14:20 a 14:35 e devolver às 14:36 | Pausa de 14:30 a 14:35 e fim às 15:06; pausa de 14:36 a 14:41 e fim às 15:06 | Teste automático |
 | E07-REQ-10 | Permissão dada, até o fim; "Voltar ao foco" com clique | Uma notificação por troca e uma no fim, com os textos certos; nenhuma pelo clique | Teste e2e |
 | E07-REQ-17, 19 | Salvar às 14:32, corrigir às 14:33 e continuar às 14:40 | "Cronômetro pausado por você às 14:32. Faltam 31:00."; depois "Foco 2 de 2. Faltam 31:00 para terminar." e fim às 15:11; Pomodoro de 14:30 a 14:32 e pausa sua de 14:32 a 14:40 | Teste automático |
+| E07-REQ-31 | Pausar às 14:20 de 24 de dezembro; olhar em 25 | "Cronômetro pausado por você ontem, às 14:20. Faltam 41:00." | Teste automático |
+| E07-REQ-09 | A mesma pausa; "Continuar" às 23:45 de 25; olhar às 23:50, no foco, e às 23:56, na pausa do Pomodoro | "Começou ontem, às 14:05. Fim previsto: 00:31 de amanhã." nos dois | Teste automático |
 | INV-10 | Bloco de 56 min em Pomodoro, registrado no fim | "Minhas entregas" soma 56, sem as pausas | Teste automático |
 
 Verify: em um bloco de 56 min com Pomodoro, o app avisa a pausa depois de 25 minutos, volta ao foco sozinho 5 minutos depois e termina com 56 minutos de estudo. O resumo mostra a pausa à parte.
@@ -97,7 +99,7 @@ Verify: em um bloco de 56 min com Pomodoro, o app avisa a pausa depois de 25 min
 ## References
 
 - parent — _bmad-output/initiative-app-estudos-concursos/tickets/epic-cronometro/epic-cronometro.md, sections Requirements e Notes
-- decisions — _bmad-output/initiative-app-estudos-concursos/tickets/epic-cronometro/decisoes-autonomas.md (D74 a D81, D88)
+- decisions — _bmad-output/initiative-app-estudos-concursos/tickets/epic-cronometro/decisoes-autonomas.md (D74 a D81, D88, D91, D92)
 - companion — _bmad-output/initiative-app-estudos-concursos/glossary.md
 - architecture — _bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md, sections Modelo de dados e Registro de fim de bloco
 - design — _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/DESIGN.md
@@ -114,4 +116,6 @@ Verify: em um bloco de 56 min com Pomodoro, o app avisa a pausa depois de 25 min
 - Decision: 2026-12-25 (agente, D80) — esquema 8 com as tabelas `cronometro` e `pausa`, só acrescentadas; os três tipos de pausa são gravados com início e fim. O usuário deve conferir.
 - Decision: 2026-12-25 (agente, D81) — as pausas aparecem no painel e no fim do resumo; "Minhas entregas" não muda.
 - Decision: 2026-12-25 (agente, D88) — ao continuar depois de corrigir, a pausa do Pomodoro cortada pelo registro vale como feita, e vem o foco seguinte.
+- Decision: 2026-12-25 (agente, D91) — pausa que começou em outro dia mostra o dia ("ontem" ou "em 23 de dezembro"); a de hoje mostra só a hora; a notificação usa a data, nunca "ontem".
+- Decision: 2026-12-25 (agente, D92) — com cronômetro, bloco começado antes de hoje e com fim previsto depois de hoje mostra a hora com "de amanhã"; os outros casos ficam como estão.
 - Decision: 2026-12-25 (agente) — espera a história 2: quem não volta da pausa é tratado pela inatividade, e a devolução de tempo pode começar uma pausa.
