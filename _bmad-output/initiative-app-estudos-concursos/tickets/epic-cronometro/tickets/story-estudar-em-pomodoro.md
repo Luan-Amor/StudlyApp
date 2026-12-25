@@ -36,7 +36,10 @@ Os textos dos E07-REQ-31 a 36 do [épico](../epic-cronometro.md) valem como est�
 - **E07-REQ-32 — Um foco só:** SE o bloco tiver menos de 35 minutos, ENTÃO o app deve usar um foco só, sem pausa.
 - **E07-REQ-34 — Hora exata:** O app deve trocar na hora exata, mesmo com a página ou o app fechados.
 - **E07-REQ-34 — Durante a pausa:** ENQUANTO durar a pausa do Pomodoro, o app não deve oferecer "Pausar" nem medir inatividade.
-- **E07-REQ-34 — Tempo devolvido:** SE "Eu estava estudando" passar do fim do foco, ENTÃO o app deve começar a pausa na hora do clique.
+- **E07-REQ-34 — Tempo devolvido:** SE "Eu estava estudando" passar do fim de um foco, ou de mais de um, ENTÃO o app deve começar uma só pausa, na hora do clique, se ainda faltarem 10 minutos ou mais para terminar. Senão, deve seguir no foco, sem pausa.
+- **E07-REQ-34 — Troca sem pausa:** SE essa devolução não começar pausa, ENTÃO o app deve gravar na mesma transação uma pausa `pomodoro` de 0 s, com início e fim na hora do clique, também quando ela terminar o cronômetro. Uma linha basta para todas as trocas passadas; com um foco só, nenhuma. Ela não aparece no painel, em notificação nem no resumo, e não adia o fim.
+- **E07-REQ-34 — Qual troca falta:** O app deve considerar por vir só a troca cujo tempo contado é maior que o contado no começo da última pausa do Pomodoro; sem nenhuma pausa, todas. O número do foco sai do tempo contado, não do número de pausas.
+- **E07-REQ-34 — Devolver depois de corrigir:** SE o cronômetro estiver parado por "Corrigir registro", ENTÃO devolver não deve gravar nada do Pomodoro. "Continuar" começa a pausa, ou grava a de 0 s, na hora do clique, pela mesma regra dos 10 minutos; se já terminou, fica terminado.
 - **E07-REQ-35 — Sinal:** O app deve tratar "Voltar ao foco" como uso do computador.
 - **E07-REQ-05 — Estado:** O painel deve dizer o número do foco atual, o total de focos e quanto falta para a pausa ou o fim.
 - **E07-REQ-09 — Fim previsto:** O app deve somar ao fim previsto as pausas do Pomodoro em curso e as que ainda virão.
@@ -59,18 +62,28 @@ Os textos dos E07-REQ-31 a 36 do [épico](../epic-cronometro.md) valem como est�
 | Sob a opção, 56 min | "2 focos, de 25 e 31 min, com pausa de 5 min entre eles." |
 | Sob a opção, 60 min | "3 focos, de 25, 25 e 10 min, com pausas de 5 min entre eles." |
 | Sob a opção, 15 a 34 min | "Este bloco cabe em um foco só, sem pausa." |
-| Anúncios ao leitor de tela | "Pausa de 5 min." · "Foco 2 de 2." |
+| Região de status, em foco, com dois ou mais focos (ao começar, ao continuar, na volta sozinha e em "Voltar ao foco") | "Foco 1 de 2.", no lugar de "Cronômetro contando."; só leitor de tela |
+| Região de status, contando com um foco só | "Cronômetro contando."; só leitor de tela |
+| Região de status, na pausa do Pomodoro | "Pausa de 5 min.", com a duração gravada, sem mudar durante a pausa; só leitor de tela |
+| Região de status, depois de devolver e começar a pausa | "15 min devolvidos.", visível, e "Pausa de 5 min.", na mesma atualização |
+| Região de status, depois de devolver sem pausa | "36 min devolvidos.", visível, e "Foco 2 de 2.", na mesma atualização |
 | Notificação do começo da pausa | Título "Hora da pausa"; texto "5 min de pausa. O foco volta às 14:42." |
-| Notificação do fim da pausa | Título "Fim da pausa"; texto "Foco 2 de 2, de 31 min." |
+| Notificação do fim da pausa | Título "Fim da pausa"; texto "Foco 2 de 2, de 31 min.", com os minutos que faltam do foco quando a pausa acaba, arredondados para cima |
 | Falha em "Voltar ao foco" | "Não consegui continuar o cronômetro. Confira se o app ainda está rodando e tente de novo." |
 | Resumo | "Pausas: 5 min do Pomodoro, 7 min por inatividade e 3 min suas." |
 
 Na pausa do Pomodoro, a linha de horário mantém o fim previsto. No foco e na pausa, esse fim, já com as pausas do Pomodoro, ganha "de amanhã" como na história 1 (D92). Pausado pelo usuário ou por inatividade, valem os textos das histórias 1 e 2, inclusive com o dia quando a pausa começou em outro (D91); neles, "Faltam" é até terminar o bloco. A notificação do começo da pausa mostra só a hora. "Voltar ao foco" é secundário.
 
+Pausado e terminado, a região de status segue as histórias 1 e 2. "15 min devolvidos." sai na mudança seguinte de estado ou no próximo clique do cronômetro, e só aparece na aba do clique. A linha sob a opção, antes de "Começar", continua com os minutos planejados.
+
 ## Invariants & Boundaries
 
 - Binding invariants: `INV-10` (ativo vs. passivo)
 - Must not change: o modo "Com cronômetro"; o tempo de estudo do bloco, que é o mesmo nos dois modos; o esquema 8; as horas de "Minhas entregas".
+- Com o relógio atrasado, a pausa que começa no clique, também a de 0 s, nunca começa antes do início do bloco nem do fim da última pausa (D97).
+- Quem construir deve levar para `decisao-tecnologia-e-dados.md`, seção "Cronômetro do bloco":
+  - na lista abaixo da tabela, este texto exato da D97: "**Troca sem pausa (D97):** pausa `pomodoro` com início igual ao fim quer dizer que um foco acabou sem descanso, porque o tempo devolvido deixou menos de 10 min por contar ou terminou o cronômetro. Também é o que fica se "Voltar ao foco" for acionado no segundo em que a pausa começou. Não soma tempo nem aparece na tela.";
+  - nas linhas de `modo` e de `tipo` da tabela, a retirada do trecho que diz que `pomodoro` ainda é recusado ou não é gravado.
 - Fora desta história: pausa longa; mudar 25 e 5 pela tela; estender a pausa ou pausar durante ela.
 
 ## Verification
@@ -88,6 +101,16 @@ Salvo indicação, bloco de 56 min começado às 14:05:00 em Pomodoro, com uso d
 | E07-REQ-36 | Sem uso de 14:30 a 14:50 | Pausa do Pomodoro até 14:35 e por inatividade de 14:35 a 14:50; termina às 15:21 | Teste automático |
 | E07-REQ-31, 17, 18 | Sem uso de 14:20 a 14:27; registrar no fim | Pausa do Pomodoro de 14:37 a 14:42; termina às 15:13; 56 min, `ajustado` 0; "Pausas: 5 min do Pomodoro e 7 min por inatividade." | Teste automático e e2e |
 | E07-REQ-34 | O mesmo, com "Eu estava estudando" às 14:28; sem uso de 14:20 a 14:35 e devolver às 14:36 | Pausa de 14:30 a 14:35 e fim às 15:06; pausa de 14:36 a 14:41 e fim às 15:06 | Teste automático |
+| E07-REQ-32, 34, 18 | Sem uso desde 14:20; devolver às 14:51 | Contado 46: pausa de 14:51 a 14:56 e fim às 15:06; "Pausas: 5 min do Pomodoro." | Teste automático |
+| E07-REQ-32, 34, 18 | O mesmo, devolvendo às 14:56; e às 15:03 | Contado 51: "Foco 2 de 2. Faltam 05:00 para terminar." e fim às 15:01; contado 56: terminado. Nos dois, uma pausa `pomodoro` de 0 s no banco, na hora do clique, e resumo sem "Pausas:" | Teste automático |
+| E07-REQ-34 | Bloco de 60 min, sem uso desde 14:20; devolver às 14:40 | Pausas de 14:40 a 14:45 e de 15:00 a 15:05; depois da primeira, "Foco 2 de 3. Faltam 15:00 para a pausa."; termina às 15:15 com 60 | Teste automático |
+| E07-REQ-34, 18 | O mesmo, devolvendo às 14:55; e às 14:56 | Uma só pausa, de 14:55 a 15:00, depois "Foco 3 de 3. Faltam 10:00 para terminar.", fim às 15:10 e "Pausas: 5 min do Pomodoro."; sem pausa, com uma só linha de 0 s, "Foco 3 de 3. Faltam 09:00 para terminar." e fim às 15:05 | Teste automático |
+| E07-REQ-32, 34 | Bloco de 30 min, sem uso desde 14:20; devolver às 14:33 | Contado 28, fim às 14:35, sem nenhuma pausa `pomodoro` no banco | Teste automático |
+| E07-REQ-34 | Sem uso desde 14:20; salvar às 14:36, corrigir, devolver e só depois "Continuar", às 14:40 | Antes de "Continuar", `parado_em` 14:36, nenhuma pausa `pomodoro` e "Cronômetro pausado por você às 14:36. Faltam 25:00."; depois, pausa sua de 14:36 a 14:40, do Pomodoro de 14:40 a 14:45 e fim às 15:10 | Teste automático |
+| E07-REQ-34 | O mesmo, salvando às 14:56 e com "Continuar" às 15:00; e salvando às 15:03 | Linha de 0 s só às 15:00, "Foco 2 de 2. Faltam 05:00 para terminar." e fim às 15:05; terminado com 56, sem pausa `pomodoro` | Teste automático |
+| E07-REQ-05, 34 | Região de status: começar; pausar e continuar; volta sozinha; "Voltar ao foco"; bloco de 30 min | "Foco 1 de 2." nos três primeiros; "Foco 2 de 2."; "Cronômetro contando." | Teste e2e |
+| E07-REQ-34 | Região de status: sem uso de 14:20 a 14:35 e devolver às 14:36; sem uso desde 14:20 e devolver às 14:56 | "15 min devolvidos." e "Pausa de 5 min."; "36 min devolvidos." e "Foco 2 de 2.". Nos dois, só a primeira frase é visível | Teste e2e |
+| E07-REQ-10 | Com permissão, sem uso de 14:20 a 14:35: devolver às 14:36; às 14:36:20. Bloco de 60 min sem uso desde 14:20: devolver às 14:40 | Nenhuma notificação no clique; no fim da pausa, "Foco 2 de 2, de 25 min." nos dois primeiros, também com o aviso 60 s atrasado; "Foco 2 de 3, de 15 min." | Teste automático |
 | E07-REQ-10 | Permissão dada, até o fim; "Voltar ao foco" com clique | Uma notificação por troca e uma no fim, com os textos certos; nenhuma pelo clique | Teste e2e |
 | E07-REQ-17, 19 | Salvar às 14:32, corrigir às 14:33 e continuar às 14:40 | "Cronômetro pausado por você às 14:32. Faltam 31:00."; depois "Foco 2 de 2. Faltam 31:00 para terminar." e fim às 15:11; Pomodoro de 14:30 a 14:32 e pausa sua de 14:32 a 14:40 | Teste automático |
 | E07-REQ-31 | Pausar às 14:20 de 24 de dezembro; olhar em 25 | "Cronômetro pausado por você ontem, às 14:20. Faltam 41:00." | Teste automático |
@@ -99,7 +122,7 @@ Verify: em um bloco de 56 min com Pomodoro, o app avisa a pausa depois de 25 min
 ## References
 
 - parent — _bmad-output/initiative-app-estudos-concursos/tickets/epic-cronometro/epic-cronometro.md, sections Requirements e Notes
-- decisions — _bmad-output/initiative-app-estudos-concursos/tickets/epic-cronometro/decisoes-autonomas.md (D74 a D81, D88, D91, D92)
+- decisions — _bmad-output/initiative-app-estudos-concursos/tickets/epic-cronometro/decisoes-autonomas.md (D71, D74 a D81, D88, D89, D91, D92, D94, D96 a D100)
 - companion — _bmad-output/initiative-app-estudos-concursos/glossary.md
 - architecture — _bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md, sections Modelo de dados e Registro de fim de bloco
 - design — _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/DESIGN.md
@@ -120,4 +143,8 @@ Verify: em um bloco de 56 min com Pomodoro, o app avisa a pausa depois de 25 min
 - Decision: 2026-12-25 (agente, D92) — com cronômetro, bloco começado antes de hoje e com fim previsto depois de hoje mostra a hora com "de amanhã"; os outros casos ficam como estão.
 - Decision: 2026-12-25 (agente, D94) — terminado o cronômetro, somem o texto da volta e "Eu estava estudando": o contado já é a duração. Pedido atrasado é aceito, sem mudar o tempo. Altera a D71 só nesse ponto.
 - Decision: 2026-12-25 (agente, D96) — além de a cada 30 s, o servidor lê 4 min 59 s e 5 min depois do último sinal, do início ou do fim da última pausa, e 29 min 59 s depois do começo da pausa por inatividade. Completa a D69.
+- Decision: 2026-12-25 (agente, D97) — tempo devolvido que passa do fim do foco só abre pausa, na hora do clique, se faltarem 10 min ou mais; senão, o foco segue e o banco guarda uma pausa `pomodoro` de 0 s, que não aparece na tela. Altera a D71 só nesse ponto. O usuário deve conferir.
+- Decision: 2026-12-25 (agente, D98) — devolver passando de duas trocas abre uma só pausa, que vale por todas; o número do foco sai do tempo contado. Substitui a condição da D88, sem mudar o resultado dela. Custo aceito: em bloco de 60 min, devolver com 46 a 49 min contados dá pausa, foco de 1 a 4 min e outra pausa.
+- Decision: 2026-12-25 (agente, D99) — "Fim da pausa" diz os minutos que faltam do foco quando a pausa acaba, arredondados para cima; a linha sob a opção continua com o planejado.
+- Decision: 2026-12-25 (agente, D100) — com dois ou mais focos, a região de status anuncia "Foco 1 de 2." no lugar de "Cronômetro contando."; depois de devolver, traz também "15 min devolvidos.", visível. Completa a D75.
 - Decision: 2026-12-25 (agente) — espera a história 2: quem não volta da pausa é tratado pela inatividade, e a devolução de tempo pode começar uma pausa.
