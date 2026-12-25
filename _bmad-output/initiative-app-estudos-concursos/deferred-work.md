@@ -9,6 +9,7 @@
 - source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-ciclo-de-estudos/tickets/story-manter-o-ciclo-em-dia-plan.md`
   summary: Na edição do edital, o clique em "Salvar edital" logo depois de digitar um peso inválido pode se perder.
   evidence: O motivo aparece ao sair do campo e empurra o botão antes de o clique terminar; visto no e2e da história 2.2, que usa Tab antes de salvar, como o da 1.2.
+  resolved: 2026-12-25, épico 8 (D211, história 8.1) — sair do campo com o mouse só mostra o motivo depois que o clique termina; com Tab, continua na hora.
 - source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-proximo-bloco/tickets/story-comecar-o-proximo-bloco-plan.md`
   summary: Decidir se a tela inicial mantém o bloco em andamento e tenta de novo sozinha quando falha a busca automática da virada do dia.
   evidence: Hoje o painel some, o título volta a "Próximo bloco" e só "Tentar de novo" recupera; nenhum dado se perde (app/web/src/Inicio.tsx:69; F3 da retrospectiva do épico 3, 2026-12-23).
@@ -20,6 +21,7 @@
 - source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-proximo-bloco/tickets/bug-duracao-quebra-em-duas-linhas-no-proximo-bloco-plan.md`
   summary: Em "Meu ciclo", quebrar palavras muito longas de matéria e assunto para não passarem da borda.
   evidence: Uma palavra de 67 letras sem espaço passa da borda e, em 375 px, a página rola 324 px para o lado; o ticket 3.2 corrigiu só a tela inicial (app/web/src/MeuCiclo.tsx; F11 da retrospectiva do épico 3, 2026-12-23).
+  resolved: 2026-12-25, épico 8 (D211, história 8.1) — a lista de "Meu ciclo" quebra a palavra longa; conferido em 375 px com um endereço de 80 caracteres.
 - source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-registro-de-bloco/tickets/story-ser-lembrado-no-fim-do-bloco-plan.md`
   summary: Decidir o que o lembrete faz quando outra aba começa um bloco, ou exclui a matéria de um bloco que esta aba não viu começar.
   evidence: A aba B segue com o lembrete de um bloco que não existe mais, contra E04-REQ-35; e, se a aba que começou o bloco é fechada, a outra nunca lembra. A D35 não trata desses casos (app/web/src/lembrete.ts:170 e :182; R3 da retrospectiva do épico 4, 2026-12-23).

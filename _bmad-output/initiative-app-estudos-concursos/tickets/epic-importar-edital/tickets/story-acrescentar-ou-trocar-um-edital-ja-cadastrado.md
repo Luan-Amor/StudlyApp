@@ -127,3 +127,4 @@ Verify: com registros em duas matérias, trocar o edital por um texto que só tr
 - Decision: 2026-12-25 (agente, D221) — a frase sobre mudança de nome só aparece se sai matéria; os avisos de registros e de blocos, só se o que sai já foi salvo.
 - Decision: 2026-12-25 (agente) — risco alto: um casamento errado pode tirar do edital itens com registros, e, depois de salvar, a tela não os traz de volta.
 - Conferência além dos critérios: teste com editais e textos sorteados. Depois de acrescentar, nenhum id de antes falta; nos dois modos, nenhum registro muda, exceto `bloco_id` de bloco apagado com a matéria.
+- Na história 1, os testes do E08-REQ-17 não provam sozinhos a condição do texto e da lista no lembrete (App.tsx, useLembrete): ali a edição já tem matérias excluídas e não salvas, que seguram a tela. Aqui a importação abre sobre um edital sem mudança, então teste o clique na notificação nesse estado, com texto no campo e com a lista aberta.
