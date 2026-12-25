@@ -65,9 +65,11 @@ Registrar:
 
 - **E07-REQ-15 — Seguir:** ENQUANTO o usuário não mexer no campo nem salvar, o campo deve seguir o tempo contado.
 - **E07-REQ-15 — Leitura inicial:** O app deve manter a divisão proporcional do tempo entre leitura ou resumo e questões.
-- **E07-REQ-16 — Quem decide:** O servidor deve gravar `ajustado` 0 só com cronômetro na sessão, campo não mexido e tempo até o contado por ele.
+- **E07-REQ-16 — Quem decide:** O servidor deve gravar `ajustado` 0 só com cronômetro na sessão e campo não mexido, com o menor entre o tempo enviado e o contado por ele.
 - **E07-REQ-16 — Mexeu:** SE o usuário mexer no campo, mesmo voltando ao mesmo número, ENTÃO o app deve gravar `ajustado` 1.
-- **E07-REQ-16 — Nova tentativa:** SE o envio falhar e for repetido, ENTÃO o app deve manter o tempo do primeiro envio e o mesmo `ajustado`.
+- **E07-REQ-16 — Nova tentativa:** SE o envio falhar e for repetido, ENTÃO o app deve manter o tempo do primeiro envio e o mesmo `ajustado`, também depois de recarregar, pausar ou continuar.
+- **E07-REQ-16 — Soltar o tempo:** QUANDO uma pausa for devolvida depois desse envio, o contado ficar menor que o campo ou o usuário acionar "Voltar", o campo deve voltar a seguir o cronômetro.
+- **E07-REQ-16 — Pedido repetido:** SE a sessão gravada tiver `ajustado` 0 e o campo não foi mexido, ENTÃO o servidor não deve comparar o tempo do pedido repetido.
 - **E07-REQ-17 — Registrar pausado:** QUANDO o bloco for registrado durante uma pausa, o app deve terminar a pausa na hora de salvar.
 - **E07-REQ-17 — Fora das horas:** O app não deve somar pausas às horas de "Minhas entregas" nem ao tempo usado do dia.
 - **E07-REQ-18 — Conta:** O resumo deve somar os segundos de cada tipo, arredondar ao minuto mais próximo e omitir o tipo com zero.
@@ -154,8 +156,10 @@ Salvo indicação, bloco de 56 min começado às 14:05:00 com cronômetro. Reló
 | E07-REQ-12 | Aba A pausa; aba B só olha; as buscas de B falham duas vezes | B mostra "Pausado" em até 10 s; com falha, a tela fica e se acerta na volta seguinte | Teste e2e |
 | E07-REQ-13 | Aba A registra com o formulário de B aberto e "14" digitado; A corrige | Em B some só o cronômetro, e digitado, foco e formulário ficam; depois, o cronômetro reaparece | Teste e2e |
 | E07-REQ-14 | Servidor parado ao pausar e ao continuar; pausar duas vezes; pausar um bloco já trocado | Textos da tabela, estado igual, foco no botão; uma pausa só; aviso de bloco mudado | Teste e2e e automático |
-| E07-REQ-15, 16 | Registrar às 14:41:59; às 14:05:20; mudar para 30; mudar e voltar ao mesmo número; pedido direto com tempo maior que o contado | 36 e `ajustado` 0; 1 e 0; 30 e 1; 1; 1 | Teste automático e e2e |
+| E07-REQ-15, 16 | Registrar às 14:41:59; às 14:05:20; mudar para 30; mudar e voltar ao mesmo número; pedido direto às 14:41:59 com 37, maior que o contado | 36 e `ajustado` 0; 1 e 0; 30 e 1; 36 e 1; 36 e 0 | Teste automático e e2e |
 | E07-REQ-16 | Envio falha às 14:41 e é repetido às 14:45 | 36 min e `ajustado` 0 | Teste e2e |
+| E07-REQ-16 | Envio falha às 14:25 com 20; "Voltar"; estudar até 15:01; salvar | Campo 56; 56 min e `ajustado` 0 | Teste e2e |
+| E07-REQ-16 | Gravado às 14:25 com 20, e a resposta se perde; "Voltar"; salvar de novo | 20 min, `ajustado` 0, um registro só, sem "Vale o primeiro registro" | Teste automático e e2e |
 | E07-REQ-15, INV-10 | Bloco de 56 com 19 de leitura, registrado no fim | Dois registros, 19 passivo e 37 ativo, os dois com `ajustado` 0 e um só cronômetro | Teste automático |
 | E07-REQ-17, 18, INV-10 | Pausa de 14:20 a 14:27 e registro às 15:08; registrar pausado às 14:30; pausa de 20 s | "Pausas: 7 min suas." e 56 min em "Minhas entregas"; a pausa termina às 14:30; sem a frase | Teste automático e e2e |
 | E07-REQ-19 | Pausa de 14:20 a 14:27, salvo às 14:50, corrigido às 14:55, "Continuar" às 15:00 | Volta com 38 no campo e "Cronômetro pausado por você às 14:50. Faltam 18:00."; termina às 15:18; "Pausas: 17 min suas." | Teste automático e e2e |
@@ -170,7 +174,7 @@ Verify: começar um bloco com cronômetro, pausar 7 minutos e continuar. O fim p
 ## References
 
 - parent — _bmad-output/initiative-app-estudos-concursos/tickets/epic-cronometro/epic-cronometro.md, sections Requirements e Notes
-- decisions — _bmad-output/initiative-app-estudos-concursos/tickets/epic-cronometro/decisoes-autonomas.md (D73 a D77, D80 a D87, D89, D91, D92)
+- decisions — _bmad-output/initiative-app-estudos-concursos/tickets/epic-cronometro/decisoes-autonomas.md (D73 a D77, D80 a D87, D89, D91, D92, D102)
 - companion — _bmad-output/initiative-app-estudos-concursos/glossary.md
 - architecture — _bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md, sections Modelo de dados e Registro de fim de bloco
 - design — _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/DESIGN.md
@@ -194,6 +198,7 @@ Verify: começar um bloco com cronômetro, pausar 7 minutos e continuar. O fim p
 - Decision: 2026-12-25 (agente, D89) — corrigir mantém `parado_em` e não cria pausa; "Continuar" grava a pausa sua desde essa hora. Altera a gravação da D80 e da D83.
 - Decision: 2026-12-25 (agente, D91) — pausa que começou em outro dia mostra o dia ("ontem" ou "em 23 de dezembro"); a de hoje mostra só a hora; a notificação usa a data, nunca "ontem".
 - Decision: 2026-12-25 (agente, D92) — com cronômetro, bloco começado antes de hoje e com fim previsto depois de hoje mostra a hora com "de amanhã"; os outros casos ficam como estão.
+- Decision: 2026-12-25 (agente, D102) — o tempo do envio que falhou vale até devolver tempo, o contado ficar menor ou "Voltar"; o servidor grava o menor entre o enviado e o contado, sem ajuste. Altera a D83. O usuário deve conferir. Quem constrói é o ticket 4.
 - Decision: 2026-12-25 (agente) — a história espera a 3.1 ("Começar") e a 4.4 (lembrete, que já inclui registrar e corrigir).
 - Risco alto: muda o banco e mexe em começar, registrar, corrigir e lembrar, por onde passa todo registro. Conferência extra: abrir no app novo uma cópia de banco de teste no esquema 7 e fazer um bloco inteiro sem cronômetro, comparando registros e ciclo com a versão anterior.
 - Os e2e de hoje simulam só o relógio do navegador. O servidor precisa receber o relógio ao subir, só pelos testes, sem variável nova no app do usuário (D69).

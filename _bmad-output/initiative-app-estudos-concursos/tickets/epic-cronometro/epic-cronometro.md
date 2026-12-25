@@ -73,11 +73,11 @@ Pausar por inatividade:
 
 - **E07-REQ-24 — O que é inatividade:** O app deve tratar como atividade qualquer uso de teclado, mouse ou touchpad no computador, em qualquer programa.
 - **E07-REQ-25 — Cinco minutos:** QUANDO passarem 5 minutos sem atividade, o app deve pausar e descontar o tempo desde o último uso.
-- **E07-REQ-26 — Volta sozinho:** QUANDO o uso voltar antes de 30 minutos, o app deve continuar a contagem sozinho.
+- **E07-REQ-26 — Volta sozinho:** QUANDO uma leitura mostrar uso antes de 30 minutos de pausa, o app deve continuar a contagem sozinho.
 - **E07-REQ-27 — Pausa longa:** SE a pausa por inatividade chegar a 30 minutos, ENTÃO o app deve esperar "Continuar".
 - **E07-REQ-28 — Eu estava estudando:** QUANDO o usuário acionar "Eu estava estudando", o app deve devolver o tempo da última pausa por inatividade.
 - **E07-REQ-29 — App parado:** SE o app ou o computador ficar parado por 5 minutos ou mais, ENTÃO o app deve tratar o período como inatividade.
-- **E07-REQ-30 — Sem detecção:** SE o computador não informar o uso, ENTÃO o app deve dizer isso no painel e continuar a contagem até o fim.
+- **E07-REQ-30 — Sem detecção:** SE o computador não informar o uso, ENTÃO o app deve dizer isso no painel e, sem pausa aberta, continuar a contagem até o fim.
 
 Pomodoro:
 
@@ -95,6 +95,7 @@ Pomodoro:
 | **1** | Contar o bloco com o cronômetro e levar o tempo ao registro, com a mudança no banco | E07-REQ-01 a E07-REQ-23 | INV-10 | — |
 | **2** | Pausar sozinho por inatividade e devolver o tempo | E07-REQ-10, 11, 17, 18, 24 a 30 | INV-10 | — |
 | **3** | Modo Pomodoro, com as pausas registradas | E07-REQ-01, 03, 05, 09, 10, 17 a 19, 31 a 36 | INV-10 | — |
+| **4** (bug) | Falha ao ler o uso ou ao salvar grava o tempo errado | E07-REQ-07, 10, 14 a 19, 25 a 30, 34 | INV-10 | — |
 
 ## Done when
 
@@ -158,5 +159,10 @@ Pomodoro:
 - Decision: 2026-12-25 (agente, D98) — devolver passando de duas trocas abre uma só pausa, que vale por todas; o número do foco sai do tempo contado. Substitui a condição da D88, sem mudar o resultado dela. Custo aceito: em bloco de 60 min, devolver com 46 a 49 min contados dá pausa, foco de 1 a 4 min e outra pausa.
 - Decision: 2026-12-25 (agente, D99) — "Fim da pausa" diz os minutos que faltam do foco quando a pausa acaba, arredondados para cima; a linha sob a opção continua com o planejado.
 - Decision: 2026-12-25 (agente, D100) — com dois ou mais focos, a região de status anuncia "Foco 1 de 2." no lugar de "Cronômetro contando."; depois de devolver, traz também "15 min devolvidos.", visível. Completa a D75.
+- Decision: 2026-12-25 (agente, D101) — leitura do uso que falha é repetida uma vez, pode começar uma pausa por inatividade e nunca termina uma. Altera a D69 e completa a D96. O usuário deve conferir. Muda o texto dos E07-REQ-26 e 30.
+- Decision: 2026-12-25 (agente, D102) — o tempo do envio que falhou vale até devolver tempo, o contado ficar menor ou "Voltar"; o servidor grava o menor entre o enviado e o contado, sem ajuste. Altera a D83. O usuário deve conferir.
+- Decision: 2026-12-25 (agente, D103) — só cala "Cronômetro de volta" o clique que terminou a pausa; se o pedido falhou, a volta seguinte avisa.
+- Decision: 2026-12-25 (agente, D104) — "Eu estava estudando" continua a sair quando começa a pausa do Pomodoro. O usuário deve conferir.
+- Decision: 2026-12-25 (agente) — o ticket 4 reúne R1, R2, R3, R5 e R7 da [retrospectiva](epic-cronometro-retrospective.md) e o teste instável do Pomodoro; vem depois da história 3, porque mexe no mesmo código. O R7 não é defeito: a contagem de falhas é do computador, e só uma leitura certa a zera (D101).
 - Decision: 2026-12-25 (agente) — sem PRD nem UX próprios do épico: projeto pessoal, com as decisões delegadas; os textos e estados das telas ficam nas histórias.
 - Decision: 2026-12-25 (agente) — os épicos 3 e 4 saem do `after` deste arquivo: as histórias deles que este usa já estão feitas, e esperar o aceite dos épicos travaria a execução. A dependência passa para a história 1 (3.1 e 4.4).

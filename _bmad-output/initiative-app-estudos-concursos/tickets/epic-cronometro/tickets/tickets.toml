@@ -42,3 +42,16 @@ after = [2]
 hitl = false
 risk = "medium"
 refine = true
+
+[[entry]]
+id = 4
+type = "bug"
+title = "Falha ao ler o uso ou ao salvar grava o tempo errado"
+description = "Uma falha ao ler o uso do computador ou ao salvar o registro não faz mais o cronômetro gravar tempo que não houve, nem perder tempo devolvido ou aviso. Entram junto os testes das regras sem proteção e o conserto do teste instável do Pomodoro."
+verify = "Com uso até 14:20 e o app reaberto às 16:00 com a leitura falhando, o painel diz que pausou às 14:20, e o registro leva 15 min, sem ajuste."
+covers = ["E07-REQ-07", "E07-REQ-10", "E07-REQ-14", "E07-REQ-15", "E07-REQ-16", "E07-REQ-17", "E07-REQ-18", "E07-REQ-19", "E07-REQ-25", "E07-REQ-26", "E07-REQ-27", "E07-REQ-28", "E07-REQ-29", "E07-REQ-30", "E07-REQ-34"]
+after = [3]
+hitl = false
+risk = "medium"
+references = ["retrospective — _bmad-output/initiative-app-estudos-concursos/tickets/epic-cronometro/epic-cronometro-retrospective.md, section Findings (R1, R2, R3, R5 e R7)"]
+refine = true

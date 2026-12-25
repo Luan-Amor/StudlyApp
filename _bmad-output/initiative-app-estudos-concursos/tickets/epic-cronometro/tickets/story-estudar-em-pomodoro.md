@@ -122,7 +122,7 @@ Verify: em um bloco de 56 min com Pomodoro, o app avisa a pausa depois de 25 min
 ## References
 
 - parent — _bmad-output/initiative-app-estudos-concursos/tickets/epic-cronometro/epic-cronometro.md, sections Requirements e Notes
-- decisions — _bmad-output/initiative-app-estudos-concursos/tickets/epic-cronometro/decisoes-autonomas.md (D71, D74 a D81, D88, D89, D91, D92, D94, D96 a D100)
+- decisions — _bmad-output/initiative-app-estudos-concursos/tickets/epic-cronometro/decisoes-autonomas.md (D71, D74 a D81, D88, D89, D91, D92, D94, D96 a D101, D104)
 - companion — _bmad-output/initiative-app-estudos-concursos/glossary.md
 - architecture — _bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md, sections Modelo de dados e Registro de fim de bloco
 - design — _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/DESIGN.md
@@ -147,4 +147,6 @@ Verify: em um bloco de 56 min com Pomodoro, o app avisa a pausa depois de 25 min
 - Decision: 2026-12-25 (agente, D98) — devolver passando de duas trocas abre uma só pausa, que vale por todas; o número do foco sai do tempo contado. Substitui a condição da D88, sem mudar o resultado dela. Custo aceito: em bloco de 60 min, devolver com 46 a 49 min contados dá pausa, foco de 1 a 4 min e outra pausa.
 - Decision: 2026-12-25 (agente, D99) — "Fim da pausa" diz os minutos que faltam do foco quando a pausa acaba, arredondados para cima; a linha sob a opção continua com o planejado.
 - Decision: 2026-12-25 (agente, D100) — com dois ou mais focos, a região de status anuncia "Foco 1 de 2." no lugar de "Cronômetro contando."; depois de devolver, traz também "15 min devolvidos.", visível. Completa a D75.
+- Decision: 2026-12-25 (agente, D101) — leitura do uso que falha é repetida uma vez, pode começar uma pausa por inatividade e nunca termina uma. Altera a D69 e completa a D96. O usuário deve conferir. Vale igual em Pomodoro. Quem constrói é o ticket 4.
+- Decision: 2026-12-25 (agente, D104) — "Eu estava estudando" continua a sair quando começa a pausa do Pomodoro. O usuário deve conferir. Nada muda nesta história.
 - Decision: 2026-12-25 (agente) — espera a história 2: quem não volta da pausa é tratado pela inatividade, e a devolução de tempo pode começar uma pausa.

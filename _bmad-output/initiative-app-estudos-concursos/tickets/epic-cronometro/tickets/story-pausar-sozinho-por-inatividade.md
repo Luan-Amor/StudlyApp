@@ -41,6 +41,7 @@ Os textos dos E07-REQ-24 a 30 do [épico](../epic-cronometro.md) valem como est�
 - **E07-REQ-25 — Limite do começo:** O app não deve começar a pausa antes do início do bloco nem do fim da pausa anterior.
 - **E07-REQ-25 — Fim antes:** SE o tempo contado chegar à duração antes de 5 minutos sem uso, ENTÃO o app deve terminar sem descontar nada.
 - **E07-REQ-26 — Hora da volta:** O app deve terminar a pausa na hora do primeiro sinal, e não na hora em que o percebeu.
+- **E07-REQ-26 — Só leitura certa:** O app não deve terminar a pausa por inatividade por causa de leitura que falhou, nem na terceira falha.
 - **E07-REQ-26 — Antes do sinal:** ENQUANTO a pausa por inatividade estiver aberta, o painel deve oferecer "Continuar".
 - **E07-REQ-27 — Hora do clique:** O app deve terminar a pausa longa na hora em que o usuário acionar "Continuar".
 - **E07-REQ-28 — Quando aparece:** O app deve oferecer "Eu estava estudando" para a última pausa por inatividade, aberta ou fechada, até devolvê-la, começar outra pausa ou o cronômetro terminar. O texto da volta aparece com ela fechada e some junto com o botão.
@@ -49,12 +50,15 @@ Os textos dos E07-REQ-24 a 30 do [épico](../epic-cronometro.md) valem como est�
 - **E07-REQ-28 — Pausa aberta:** QUANDO a pausa devolvida estiver aberta, o app deve terminá-la e voltar a contar.
 - **E07-REQ-28 — Teto:** SE o tempo devolvido completar a duração do bloco, ENTÃO o app deve terminar o cronômetro.
 - **E07-REQ-28 — Não ajusta:** O app deve manter o registro como não ajustado depois de devolver tempo.
+- **E07-REQ-28 — Depois de um envio que falhou:** QUANDO a pausa for devolvida depois de "Salvar registro" falhar, o campo não mexido deve voltar a seguir o cronômetro.
 - **E07-REQ-28 — Depois de corrigir:** SE o cronômetro estiver parado por "Corrigir registro", ENTÃO o app deve manter o botão, devolver o tempo e mantê-lo pausado. O campo de tempo acompanha se o registro não era ajustado e o usuário não mexeu nele.
 - **E07-REQ-28 — Falha:** SE a devolução falhar, ENTÃO o app deve manter o estado, avisar e permitir tentar de novo.
 - **E07-REQ-29 — Volta do app:** QUANDO o app voltar, ele deve pausar desde o último sinal gravado, com o mesmo resultado de quem percebeu na hora.
 - **E07-REQ-29 — Aberto na versão anterior:** SE o cronômetro tiver começado na versão da história 1, com `sinal_em` igual a `iniciado_em`, ENTÃO a primeira leitura aplicada deve só trocar `sinal_em` pela hora dela, sem criar pausa. O tempo até ali conta, também o do app fechado; depois vale a regra comum.
 - **E07-REQ-29 — Valor reservado:** QUANDO o bloco começar com cronômetro, o app deve gravar `sinal_em` como o início − 1 s, e nunca gravá-lo igual ao início. Esse 1 s não entra em conta nenhuma: a inatividade é medida do maior entre `sinal_em`, o início e o fim da última pausa.
-- **E07-REQ-30 — Três falhas:** SE três leituras seguidas falharem, ENTÃO o app deve mostrar o aviso e usar a hora de cada leitura como sinal.
+- **E07-REQ-30 — Repetir:** QUANDO a leitura falhar, o servidor deve repeti-la uma vez, na hora; só conta como falha se as duas tentativas falharem. Depois de três falhas seguidas, há uma só tentativa, até uma dar certo.
+- **E07-REQ-30 — Pausar na falha:** SE a leitura falhar com 5 minutos ou mais desde o último sinal, o início ou o fim da última pausa, o que for mais tarde, ENTÃO o app deve pausar por inatividade desde ali. Com menos, as duas primeiras falhas não mudam nada.
+- **E07-REQ-30 — Três falhas:** SE três leituras seguidas falharem, ENTÃO o app deve mostrar o aviso e, sem pausa aberta, usar a hora de cada leitura como sinal.
 - **E07-REQ-30 — Recuperar:** QUANDO uma leitura der certo, o app deve retirar o aviso.
 - **E07-REQ-10 — Notificações:** ONDE houver permissão, o app deve notificar uma vez quando pausar e uma vez quando voltar sozinho.
 - **E07-REQ-10 — Aviso superado:** SE a página só perceber a pausa depois da volta, ENTÃO o app deve notificar só a volta.
@@ -62,7 +66,8 @@ Os textos dos E07-REQ-24 a 30 do [épico](../epic-cronometro.md) valem como est�
 - **E07-REQ-10 — Fechar a da volta:** QUANDO o tempo for devolvido, começar outra pausa ou o cronômetro terminar, o app deve fechar "Cronômetro de volta".
 - **E07-REQ-10 — Pausa longa:** ENQUANTO a pausa de 30 minutos ou mais esperar o clique, o app deve manter "Cronômetro pausado", mesmo com o uso de volta.
 - **E07-REQ-10 — Prazo para fechar:** O app deve fechar na hora na aba do clique e, nas outras, em até 10 s, ou 60 s se escondidas. Se o servidor não responder, nada fecha.
-- **E07-REQ-10 — Clique em outra aba:** QUANDO o usuário acionar "Continuar" ou "Eu estava estudando" em uma aba, o app não deve notificar "Cronômetro de volta" em nenhuma outra.
+- **E07-REQ-10 — Clique em outra aba:** QUANDO "Continuar" ou "Eu estava estudando", acionado em uma aba, terminar a pausa, o app não deve notificar "Cronômetro de volta" em nenhuma outra.
+- **E07-REQ-10 — Clique que falha:** SE esse clique falhar e a pausa terminar sozinha depois, ENTÃO o app deve notificar "Cronômetro de volta" uma vez, em cada aba com permissão. Se só a resposta se perdeu, nenhuma aba deve notificar.
 - **E07-REQ-11 — Substituição:** O app deve deixar de contar o tempo fechado de 5 minutos ou mais, que a história 1 contava.
 - **E07-REQ-17 — Devolvida:** O app deve guardar a pausa devolvida no banco, marcada, fora da soma das pausas.
 - **E07-REQ-18 — Texto:** O resumo deve mostrar os minutos por inatividade antes dos minutos de pausa do usuário.
@@ -130,17 +135,25 @@ Bloco de 56 min começado às 14:05:00, último sinal às 14:20:00. O teste cont
 | E07-REQ-28 | Pausa de 14:20 a 14:27, não devolvida, até terminar às 15:08, com o foco em "Eu estava estudando"; formulário aberto e fechado | Somem o texto da volta e o botão; o foco vai ao título; registro de 56, com "Pausas: 7 min por inatividade." | Teste e2e |
 | E07-REQ-28 | A mesma pausa, com a devolução pedida antes do fim e atendida às 15:08 ou às 15:40 | Pausa marcada como devolvida; contado 56, campo e `ajustado` iguais | Teste automático |
 | E07-REQ-28 | Pausa de 14:20 a 14:27, salvar às 14:50, corrigir e devolver sem continuar | O botão está lá; o campo na tela passa de 38 para 45, sem ficar com o valor antigo; `ajustado` 0, e o cronômetro segue pausado | Teste automático e e2e |
+| E07-REQ-28 | Sem uso de 14:20 a 14:40; salvar falha às 14:50 com 25; "Eu estava estudando"; salvar | Campo 45; grava 45 com `ajustado` 0 | Teste e2e |
+| E07-REQ-25, 17 | Servidor fora de 14:20 a 14:50, sem uso; salvar falha às 14:50 com 45; salvar depois de a tela se atualizar; ou antes | Campo 15; ou 45. Nos dois, grava 15 com `ajustado` 0 e "Pausas: 30 min por inatividade." | Teste e2e |
 | E07-REQ-29, 11 | App fechado de 14:20 a 14:24; de 14:20 a 14:40; de 14:20 às 9:00 do dia seguinte | Conta; pausa de 20 min e volta sozinho; pausado, à espera de "Continuar", com 15 min | Teste automático |
 | E07-REQ-29 | As mesmas leituras aplicadas a cada 30 s ou de uma vez no fim | Pausas e tempo contado iguais | Teste automático |
 | E07-REQ-29 | Cronômetro com `sinal_em` igual ao início: primeira leitura às 14:50; às 15:20; às 14:30, e sem uso de 14:35 a 14:42 | Segue contando, com 45 e sem pausa; segue terminado, com 56 e sem pausa; uma pausa só, de 14:35 a 14:42 | Teste automático |
 | E07-REQ-29, 25 | Cronômetro novo, sem uso desde o clique em "Começar" | `sinal_em` nasce às 14:04:59; às 14:10:00, pausado desde 14:05, com 0 min contados | Teste automático |
 | E07-REQ-29 | Sinal que daria o próprio início, como o de um relógio atrasado | `sinal_em` gravado às 14:04:59, nunca às 14:05:00 | Teste automático |
 | E07-REQ-30 | Duas falhas; três falhas; uma leitura certa depois; comando ausente ou sem resposta | Sem aviso; aviso; o aviso some; o app não trava, e o cronômetro termina na duração | Teste automático e e2e |
+| E07-REQ-30, 29 | App fechado às 14:20 e reaberto às 16:00, com a leitura falhando; registrar nesse instante | "Cronômetro pausado: sem uso do computador desde 14:20. Faltam 41:00."; 15 min, `ajustado` 0 e pausa de 14:20 a 16:00 | Teste automático e e2e |
+| E07-REQ-30, 26, 27 | O mesmo, sem registrar: a detecção volta às 16:00:30; ou nunca volta. "Continuar" às 16:01 | Nos dois, pausado até o clique e fim às 16:42 com 56; no segundo, o aviso aparece às 16:01 | Teste automático |
+| E07-REQ-30, 26 | Reaberto às 14:40: uma leitura falha, e a de 14:40:30 mostra uso; ou nenhuma dá certo | Pausa de 14:20 a 14:40:30, e volta sozinho; pausado até "Continuar" | Teste automático |
+| E07-REQ-30, 26 | Sem uso desde 14:10, pausado; a detecção cai às 14:19 e volta às 14:27, com uso; ou não volta | Pausa de 14:10 a 14:27; pausado até "Continuar" | Teste automático |
+| E07-REQ-30, 25 | Sem uso de 14:20:00 a 14:24:45; falha só a primeira tentativa das 14:24:59 | Nenhuma pausa | Teste automático |
 | E07-REQ-10 | Permissão dada: pausa e volta com a página aberta; a página só percebe depois da volta | Duas notificações, a primeira fica na tela; só a da volta | Teste e2e |
 | E07-REQ-10 | "Cronômetro pausado" na tela, e a pausa termina por cada caminho: volta sozinho, "Continuar", "Eu estava estudando", "Pausar", registrar, desfazer, bloco apagado; volta sozinho já sem permissão | Ela fecha em todos; só a volta sozinho com permissão gera outra | Teste automático e e2e |
 | E07-REQ-10 | "Cronômetro de volta" na tela: devolver; começar outra pausa; terminar | Ela fecha nos três | Teste automático |
 | E07-REQ-10 | Pausa de 30 min ou mais com o uso de volta; servidor sem resposta | "Cronômetro pausado" continua até o clique; nada fecha | Teste automático |
 | E07-REQ-10 | Duas abas com permissão e o cronômetro pausado por inatividade: "Continuar" em uma; o mesmo com "Eu estava estudando" | A outra não avisa "Cronômetro de volta" e fecha "Cronômetro pausado" em até 10 s, ou 60 s se escondida | Teste e2e |
+| E07-REQ-10 | Duas abas com permissão, sem uso desde 14:20: "Continuar" falha às 14:26 e o uso volta às 14:27; o servidor atende às 14:26 e só a resposta se perde. O mesmo com "Eu estava estudando" | "Cronômetro de volta" uma vez em cada aba; nenhuma | Teste e2e |
 | E07-REQ-10 | Bloco começado às 23:35 de 24 de dezembro: último sinal às 23:50, com a notificação ainda no dia 24; último sinal às 23:58, com a notificação já no dia 25 | "Sem uso do computador desde 23:50. Esse tempo não conta."; "Sem uso do computador desde 24 de dezembro, às 23:58. Esse tempo não conta." | Teste automático |
 | E07-REQ-17, 18 | Pausa de 7 min por inatividade e de 3 do usuário; a primeira devolvida | "Pausas: 7 min por inatividade e 3 min suas."; "Pausas: 3 min suas.", com a devolvida guardada | Teste automático |
 
@@ -149,7 +162,7 @@ Verify: com o cronômetro ligado, usar só o QConcursos em outra janela por mais
 ## References
 
 - parent — _bmad-output/initiative-app-estudos-concursos/tickets/epic-cronometro/epic-cronometro.md, sections Requirements e Notes
-- decisions — _bmad-output/initiative-app-estudos-concursos/tickets/epic-cronometro/decisoes-autonomas.md (D69 a D72, D75, D77, D81, D82, D89, D91 a D96)
+- decisions — _bmad-output/initiative-app-estudos-concursos/tickets/epic-cronometro/decisoes-autonomas.md (D69 a D72, D75, D77, D81, D82, D89, D91 a D96, D101 a D103)
 - companion — _bmad-output/initiative-app-estudos-concursos/glossary.md
 - architecture — _bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md, sections Modelo de dados e Registro de fim de bloco
 - design — _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/DESIGN.md
@@ -172,5 +185,8 @@ Verify: com o cronômetro ligado, usar só o QConcursos em outra janela por mais
 - Decision: 2026-12-25 (agente, D94) — terminado o cronômetro, somem o texto da volta e "Eu estava estudando": o contado já é a duração. Pedido atrasado é aceito, sem mudar o tempo. Altera a D71 só nesse ponto.
 - Decision: 2026-12-25 (agente, D95) — a página fecha a notificação de inatividade quando o que ela diz deixa de valer; clique em uma aba não gera "Cronômetro de volta" nas outras.
 - Decision: 2026-12-25 (agente, D96) — além de a cada 30 s, o servidor lê 4 min 59 s e 5 min depois do último sinal, do início ou do fim da última pausa, e 29 min 59 s depois do começo da pausa por inatividade. Completa a D69.
+- Decision: 2026-12-25 (agente, D101) — leitura do uso que falha é repetida uma vez, pode começar uma pausa por inatividade e nunca termina uma. Altera a D69 e completa a D96. O usuário deve conferir. Quem constrói é o ticket 4.
+- Decision: 2026-12-25 (agente, D102) — o tempo do envio que falhou vale até devolver tempo, o contado ficar menor ou "Voltar"; o servidor grava o menor entre o enviado e o contado, sem ajuste. Altera a D83. O usuário deve conferir. Quem constrói é o ticket 4.
+- Decision: 2026-12-25 (agente, D103) — só cala "Cronômetro de volta" o clique que terminou a pausa; se o pedido falhou, a volta seguinte avisa. Quem constrói é o ticket 4.
 - Decision: 2026-12-25 (agente) — espera a história 1, que cria o cronômetro, a pausa e o banco.
 - A conferência com o GNOME de verdade é uma leitura simples, sem esperar 5 minutos: o comando da D69 responde neste computador. Os testes não dependem dele.
