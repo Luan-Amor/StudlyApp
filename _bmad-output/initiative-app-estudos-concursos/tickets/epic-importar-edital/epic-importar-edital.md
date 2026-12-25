@@ -75,7 +75,7 @@ Usar o edital importado:
 
 Tela do edital:
 
-- **E08-REQ-25 — Clique que vale:** QUANDO o usuário clicar em um botão logo depois de digitar um peso inválido, o app deve fazer a ação no primeiro clique.
+- **E08-REQ-25 — Clique que vale:** QUANDO o usuário clicar em um botão após um peso inválido ou um item novo sem nome, o app deve agir no primeiro clique.
 - **E08-REQ-26 — Janela estreita:** Em 375 px, o app não deve rolar a página para o lado na importação, no edital e em "Meu ciclo".
 - **E08-REQ-27 — Foco e anúncio:** QUANDO a etapa da importação mudar ou recusar algo, o app deve mover o foco e anunciar o resultado.
 
@@ -150,5 +150,8 @@ Importar com um edital já cadastrado:
 - Decision: 2026-12-25 (agente, D219) — a importação esconde também o título e o link da edição; a barra de uma exclusão anterior volta ao cancelar e sai ao usar; desfazer a importação leva a "Adicionar matéria".
 - Decision: 2026-12-25 (agente, D220) — o resumo compara a lista com o edital de antes; se só mudam ordem, nome, peso ou Base, diz que nada entra nem sai.
 - Decision: 2026-12-25 (agente, D221) — a frase sobre mudança de nome só aparece se sai matéria; os avisos de registros e de blocos, só se o que sai já foi salvo.
+- Decision: 2026-12-25 (agente, D222) — número de item sozinho na linha fica quando faz conta; o cabeçalho com "edital" segue critério mais estreito, e todo cabeçalho retirado aparece uma vez em "Fora".
+- Decision: 2026-12-25 (agente, D223) — palavra de até 3 letras só fica em maiúsculas se não tem acento nem está na lista curta; "CARGO A" mantém a letra e não se junta ao título de baixo. O usuário deve conferir.
+- Decision: 2026-12-25 (agente, D224) — o item novo sem nome só sai depois do clique; usar, salvar ou deixar a lista conclui antes a retirada.
 - Decision: 2026-12-25 (agente) — a história 1 espera a 1.2, que fez a tela do edital, a 2.2, que refaz o ciclo ao salvar, e a 4.4, do lembrete; a 2 espera a 1 e a 4.1, que guarda os registros do que sai. O épico inteiro não espera ninguém.
 - Decision: 2026-12-25 (agente) — nada depende do épico 7, em construção ao mesmo tempo, e o esquema do banco e a API não mudam.

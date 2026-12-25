@@ -30,6 +30,7 @@ Quem já tem edital cola o resto dele ou o edital novo, escolhe acrescentar ou t
 Os textos dos E08-REQ-28 a 36 do [épico](../epic-importar-edital.md) valem como estão. "Edital em tela" é o que o passo 1 ou a aba mostra ao abrir a importação, com as mudanças ainda não salvas. "Casado" é o item do texto igual a um do edital em tela. Detalhes:
 
 - **E08-REQ-01 — Sempre à vista:** O app deve mostrar "Colar o texto do edital" também com matérias no edital.
+- **E08-REQ-01 — Sem linha vazia:** QUANDO o usuário abrir a importação, o app deve tirar antes o item novo vazio que ele acabou de deixar.
 - **E08-REQ-06 — Depois de juntar:** O app deve criar tópicos de mesmo nome só se a matéria, já juntada com o edital, não tiver tópico nenhum.
 - **E08-REQ-10 — Resumo:** O app deve trocar o resumo da história 1 pelo de entradas e saídas.
 - **E08-REQ-23 — Com edital anterior:** QUANDO o usuário desfizer, o app deve devolver os itens de antes com os mesmos ids, pesos e Base.
@@ -96,6 +97,7 @@ Edital de partida, salvo e com ciclo: "Língua Portuguesa" (peso 20, Base) com "
 | E08-REQ-23 | Trocar, usar e desfazer, nos dois modos; na edição, trocar, usar e "Descartar alterações" | Edital de antes, com os mesmos ids e registros; no primeiro acesso, também no banco | Teste e2e |
 | E08-REQ-23 | Primeiro acesso: digitar uma matéria e abrir a importação antes de a gravação dela responder; acrescentar e usar | Uma matéria só de cada, sem repetição, depois de recarregar | Teste e2e |
 | E08-REQ-01 | Colar os conhecimentos básicos, usar, colar os específicos, usar e salvar uma vez | O edital tem as duas partes | Teste e2e |
+| E08-REQ-01, 34 | Com matérias no edital: adicionar uma, deixar sem nome e, sem Tab, clicar uma vez em "Colar o texto do edital"; colar o próprio edital | A importação abre no primeiro clique; "Nada muda: …"; ao cancelar, sem a linha vazia | Teste e2e com mouse |
 | INV-11 | Conferência de "Trocar" aberta | Barra "% do edital fechado" à vista, sem mudar até salvar | Teste e2e |
 
 Verify: com registros em duas matérias, trocar o edital por um texto que só traz uma delas. A conferência diz qual sai e o que ocorre com os registros; depois de salvar, a que ficou tem o mesmo peso e o mesmo acerto, e os dias estudados não mudam.
@@ -103,7 +105,7 @@ Verify: com registros em duas matérias, trocar o edital por um texto que só tr
 ## References
 
 - parent — _bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/epic-importar-edital.md, sections Requirements e Notes
-- decisions — _bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/decisoes-autonomas.md (D201 a D204, D206, D209, D210, D213 e D217 a D221)
+- decisions — _bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/decisoes-autonomas.md (D201 a D204, D206, D209, D210, D213, D217 a D221, D222 e D224)
 - companion — _bmad-output/initiative-app-estudos-concursos/glossary.md
 - contract — _bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/exemplos-de-edital.md
 - architecture — _bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md, section Edital
@@ -125,6 +127,8 @@ Verify: com registros em duas matérias, trocar o edital por um texto que só tr
 - Decision: 2026-12-25 (agente, D219) — a importação esconde também o título e o link da edição; a barra de uma exclusão anterior volta ao cancelar e sai ao usar; desfazer a importação leva a "Adicionar matéria".
 - Decision: 2026-12-25 (agente, D220) — o resumo compara a lista com o edital de antes; se só mudam ordem, nome, peso ou Base, diz que nada entra nem sai.
 - Decision: 2026-12-25 (agente, D221) — a frase sobre mudança de nome só aparece se sai matéria; os avisos de registros e de blocos, só se o que sai já foi salvo.
+- Decision: 2026-12-25 (agente, D222) — número de item sozinho na linha fica quando faz conta; o cabeçalho com "edital" segue critério mais estreito, e todo cabeçalho retirado aparece uma vez em "Fora".
+- Decision: 2026-12-25 (agente, D224) — o item novo sem nome só sai depois do clique; usar, salvar ou deixar a lista conclui antes a retirada.
 - Decision: 2026-12-25 (agente) — risco alto: um casamento errado pode tirar do edital itens com registros, e, depois de salvar, a tela não os traz de volta.
 - Conferência além dos critérios: teste com editais e textos sorteados. Depois de acrescentar, nenhum id de antes falta; nos dois modos, nenhum registro muda, exceto `bloco_id` de bloco apagado com a matéria.
 - Na história 1, os testes do E08-REQ-17 não provam sozinhos a condição do texto e da lista no lembrete (App.tsx, useLembrete): ali a edição já tem matérias excluídas e não salvas, que seguram a tela. Aqui a importação abre sobre um edital sem mudança, então teste o clique na notificação nesse estado, com texto no campo e com a lista aberta.

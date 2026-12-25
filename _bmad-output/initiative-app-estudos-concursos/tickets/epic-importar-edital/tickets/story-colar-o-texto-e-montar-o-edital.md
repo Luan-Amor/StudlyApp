@@ -33,13 +33,19 @@ Os textos dos E08-REQ-01 a 27 do [épico](../epic-importar-edital.md) valem como
 - **E08-REQ-01 — Tela própria:** ENQUANTO a importação estiver aberta, o app deve mostrar só ela e a barra "% do edital fechado".
 - **E08-REQ-01 — O que some:** O app deve esconder os passos, as abas, o rodapé deles e os avisos da tela do edital.
 - **E08-REQ-01 — Na edição:** Na edição, o app deve esconder também "Seu cadastro" e "Voltar à tela inicial".
-- **E08-REQ-02 — Regras:** O app deve seguir as sete partes da D205.
+- **E08-REQ-02 — Regras:** O app deve seguir as sete partes da D205, com as mudanças da D222 e da D223.
+- **E08-REQ-02 — Número sozinho:** O app deve manter como número de item o número sozinho na linha que faz parte de uma conta em linhas separadas (D222).
+- **E08-REQ-02 — Número de página:** SE o número sozinho na linha não continuar a conta, ENTÃO o app deve tratá-lo como número de página.
+- **E08-REQ-02 — Cabeçalho:** O app deve tirar como cabeçalho a linha com "edital" ou "concurso público" só nas condições da D222.
+- **E08-REQ-02 — Título com letra:** SE o título terminar em letra de ordem, como "CARGO A", ENTÃO o app não deve juntá-lo ao título de baixo.
 - **E08-REQ-03 — Contrato:** SE a D205 e `exemplos-de-edital.md` divergirem, ENTÃO vale `exemplos-de-edital.md`.
 - **E08-REQ-05 — Sem corte:** O campo não deve cortar o texto que passa do limite.
 - **E08-REQ-05 — Só espaços:** O app deve tratar como vazio o texto que só tem espaços e quebras de linha.
 - **E08-REQ-06 — Matéria com subitem:** SE algum assunto da matéria tiver subitem, ENTÃO o app não deve criar tópico nos outros.
 - **E08-REQ-07 — Como reconhece:** O app deve marcar Base se o nome tiver "língua portuguesa", "português" ou "raciocínio lógico", como palavras inteiras.
 - **E08-REQ-08 — Siglas e assuntos:** O app deve seguir a D214 nas siglas, nos parênteses e na grafia de assuntos e tópicos.
+- **E08-REQ-08 — Palavra curta:** O app deve manter em maiúsculas a palavra de até 3 letras só se ela não tiver acento nem estiver na lista da D223.
+- **E08-REQ-08 — Letra de ordem:** O app deve manter maiúscula a letra que identifica cargo, parte, anexo e os outros da D223, como em "Cargo A".
 - **E08-REQ-09 — Iguais:** O app deve comparar os nomes sem contar maiúsculas, acentos, pontuação e espaços, e manter a grafia do primeiro.
 - **E08-REQ-10 — Resumo vivo:** QUANDO o usuário corrigir a lista, o app deve atualizar o resumo.
 - **E08-REQ-10 — Excluir:** QUANDO o usuário excluir um item na conferência, o app deve oferecer "Desfazer", só para a lista em memória.
@@ -47,7 +53,8 @@ Os textos dos E08-REQ-01 a 27 do [épico](../epic-importar-edital.md) valem como
 - **E08-REQ-10 — Sem nome:** O app não deve contar item sem nome, nem o que há dentro dele, no resumo, nos pesos que faltam e na barra.
 - **E08-REQ-12 — Forma e ordem:** O app deve mostrar cada linha do texto da qual nada foi para a lista, inteira, como está no texto e na ordem dele.
 - **E08-REQ-12 — Repetido:** O app deve tratar como usada a linha cujo item se juntou a um igual.
-- **E08-REQ-12 — O que não conta:** O app não deve mostrar número de página nem cabeçalho ou rodapé de página entre as partes de fora.
+- **E08-REQ-12 — Cabeçalho uma vez:** QUANDO tirar um cabeçalho ou rodapé, o app deve mostrar esse texto uma única vez nas partes de fora, no lugar da primeira retirada.
+- **E08-REQ-12 — O que não conta:** O app não deve mostrar número de página nas partes de fora.
 - **E08-REQ-13 — Usar sem peso:** O app deve aceitar "Usar este edital" com pesos faltando.
 - **E08-REQ-14 — Sem próximo:** SE não houver peso vazio ou inválido abaixo, ENTÃO Enter deve ir a "Adicionar assunto", como hoje.
 - **E08-REQ-14 — Onde vale:** O app deve usar essa regra na conferência e na tela do edital.
@@ -61,7 +68,13 @@ Os textos dos E08-REQ-01 a 27 do [épico](../epic-importar-edital.md) valem como
 - **E08-REQ-23 — Até quando:** O app deve tirar a barra na primeira mudança do edital, na troca de passo ou aba e ao salvar.
 - **E08-REQ-23 — Primeiro acesso:** QUANDO o usuário desfizer no primeiro acesso, o app deve gravar o edital devolvido.
 - **E08-REQ-23 — Uma barra só:** QUANDO a lista for usada, o app deve trocar pela barra da importação a de uma exclusão anterior.
-- **E08-REQ-25 — Onde vale:** O app deve aplicar a regra a "Salvar edital", "Usar este edital" e "Continuar para data da prova".
+- **E08-REQ-25 — Peso inválido:** O app deve aplicar a regra a "Salvar edital", "Usar este edital" e "Continuar para data da prova".
+- **E08-REQ-25 — Item sem nome:** Depois de um item novo sem nome, o app deve aplicar a regra a todos os botões da tabela da D224.
+- **E08-REQ-25 — Espera o clique:** ENQUANTO o botão do mouse estiver apertado, o app não deve tirar da lista o item novo sem nome.
+- **E08-REQ-25 — Ganhou conteúdo:** SE o item ganhar nome ou conteúdo antes da retirada, ENTÃO o app deve mantê-lo.
+- **E08-REQ-25 — Antes de sair:** QUANDO o usuário usar, salvar ou deixar a lista, o app deve tirar antes o item novo vazio que ele acabou de deixar.
+- **E08-REQ-25 — Adicionar:** QUANDO o usuário adicionar matéria, assunto ou tópico, o app deve adicionar primeiro e só depois tirar o item vazio.
+- **E08-REQ-25 — Não é correção:** O app não deve contar como correção o item novo vazio que o usuário acabou de deixar.
 
 ## Telas e textos
 
@@ -123,7 +136,7 @@ O resumo fica em região `status`; a recusa, em `alert`, ligada ao campo e com e
 | Case / ID | Input / Condition | Expected Observable Output | Check Method |
 | --- | --- | --- | --- |
 | E08-REQ-01 | Edital vazio; com uma matéria; depois de excluir a única | Botão à vista; sem botão; botão de volta, nos dois modos | Teste e2e |
-| E08-REQ-02, 03, 06 a 09 | Os 5 trechos e os 34 casos de `exemplos-de-edital.md` | A árvore, a Base e as partes de fora escritas ali, iguais; sem "Fora" escrito, nenhuma | Teste automático |
+| E08-REQ-02, 03, 06 a 09 | Os 5 trechos e os 52 casos de `exemplos-de-edital.md` | A árvore, a Base e as partes de fora escritas ali, iguais; sem "Fora" escrito, nenhuma | Teste automático |
 | E08-REQ-04 | Nos dois modos, sem bloco em andamento nem gravação na fila: abrir, montar e corrigir o trecho da Caesb, adiantando o relógio um minuto em cada etapa, com os pedidos observados | Até "Usar este edital" (na edição, até "Salvar edital"), só `GET /api/edital-fechado`, da barra. Depois, `PUT /api/cadastro/edital` com a lista, sem o texto colado. Nenhum pedido para fora do computador | Teste e2e |
 | E08-REQ-05 | Campo vazio e só com espaços; "O candidato deve chegar cedo."; 300.001 caracteres; 300.000 com matéria válida | As três recusas, com o texto inteiro no campo; o último monta a lista | Teste automático e e2e |
 | E08-REQ-10, 12, 13 | Trecho da Caesb | "Encontrei 3 matérias, 15 assuntos e 33 tópicos. …", Base em Língua Portuguesa, 4 partes de fora e "Falta o peso de 3 matérias. …" | Teste e2e |
@@ -142,6 +155,9 @@ O resumo fica em região `status`; a recusa, em `alert`, ligada ao campo e com e
 | E08-REQ-15, 23 | Nos dois modos, excluir a única matéria e abrir a importação; cancelar e desfazer; repetir, usar e desfazer | Sem a barra na importação; a barra volta e devolve a matéria; só a barra da importação, e desfazer deixa o edital vazio, com foco em "Adicionar matéria" | Teste e2e |
 | E08-REQ-24 | O mesmo edital digitado em um banco e importado em outro, com os mesmos pesos, Base, data e semana | Faixa, matéria, assunto, dia, duração e leitura de todos os blocos iguais | Teste automático |
 | E08-REQ-25 | Digitar "0" no peso e, sem Tab, clicar uma vez em cada um dos três botões | Lista de faltas; lista usada; passo 2 | Teste e2e com mouse |
+| E08-REQ-25 | Conferência, 800 px: adicionar uma matéria, deixar sem nome e, sem Tab, clicar uma vez em "Usar este edital", "Adicionar matéria", "×" do próprio item e "Cancelar" | Lista usada sem o item, com a barra da importação; uma linha nova só, com foco; item fora, sem "Desfazer", foco em "Adicionar matéria"; sai direto, sem diálogo | Teste e2e com mouse |
+| E08-REQ-25 | Tela do edital, 800 px, matéria nova sem nome e sem Tab: um clique em "Salvar edital", em "Continuar para data da prova" e em "Adicionar assunto" | Salva, ou mostra a lista de faltas, sem o item; passo 2 sem o item; o assunto entra na matéria sem nome, com foco | Teste e2e com mouse |
+| E08-REQ-25 | Item novo que ganha nome antes de o botão do mouse subir; sair do nome vazio com Tab | Continua na lista; some na hora | Teste e2e |
 | E08-REQ-26 | 375 px, com assunto que traz um endereço de 80 caracteres sem espaço | Largura da página igual à da janela nas duas etapas, no edital e em "Meu ciclo" | Teste e2e |
 | E08-REQ-27 | Percorrer a tabela de foco | Foco em cada destino; resumo em `status`; recusa em `alert`; na edição, sem "Seu cadastro" nem "Voltar à tela inicial" com a importação aberta | Teste e2e |
 | INV-11 | Importação aberta, nas duas etapas | Barra "% do edital fechado" à vista | Teste e2e |
@@ -151,7 +167,7 @@ Verify: com a rede desligada, colar o trecho da Caesb, corrigir um nome e usar o
 ## References
 
 - parent — _bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/epic-importar-edital.md, sections Requirements e Notes
-- decisions — _bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/decisoes-autonomas.md (D202 a D219)
+- decisions — _bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/decisoes-autonomas.md (D202 a D219 e D222 a D224)
 - companion — _bmad-output/initiative-app-estudos-concursos/glossary.md
 - contract — _bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/exemplos-de-edital.md
 - research — _bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/research-colar-o-texto-e-montar-o-edital/research-colar-o-texto-e-montar-o-edital.md
@@ -179,6 +195,9 @@ Verify: com a rede desligada, colar o trecho da Caesb, corrigir um nome e usar o
 - Decision: 2026-12-25 (agente, D217) — os avisos de Base e de tópicos de mesmo nome são fixos desde a montagem.
 - Decision: 2026-12-25 (agente, D218) — só espaços é campo vazio; item sem nome não conta, e lista sem matéria com nome é vazia.
 - Decision: 2026-12-25 (agente, D219) — a importação esconde também o título e o link da edição; a barra de uma exclusão anterior volta ao cancelar e sai ao usar; desfazer a importação leva a "Adicionar matéria".
+- Decision: 2026-12-25 (agente, D222) — número de item sozinho na linha fica quando faz conta; o cabeçalho com "edital" segue critério mais estreito, e todo cabeçalho retirado aparece uma vez em "Fora".
+- Decision: 2026-12-25 (agente, D223) — palavra de até 3 letras só fica em maiúsculas se não tem acento nem está na lista curta; "CARGO A" mantém a letra e não se junta ao título de baixo. O usuário deve conferir.
+- Decision: 2026-12-25 (agente, D224) — o item novo sem nome só sai depois do clique; usar, salvar ou deixar a lista conclui antes a retirada.
 - Decision: 2026-12-25 (agente) — risco médio: tela e leitura novas, sem mudar banco nem regra de gravação; o que entra errado o usuário vê na conferência.
 - A D202 vale aqui só para nomes repetidos dentro do texto; o resto dela é da história 2.
 - Enter no peso muda a tabela do EXPERIENCE.md; nesta tela, vale esta história.
@@ -187,4 +206,6 @@ Verify: com a rede desligada, colar o trecho da Caesb, corrigir um nome e usar o
 - O preparo, o que o teste aceita e o que reprova no E08-REQ-04 estão na D215.
 - Ao concluir, marque como resolvidos em `deferred-work.md` os dois itens que entram pela D211.
 - Os testes usam os textos de `exemplos-de-edital.md` como estão ali, com as quebras de linha.
-- São 34 casos: a pesquisa fala em 30 e diz que o protótipo cumpre o "Fora", mas a D216 é posterior, e o protótipo diverge dela na ordem, na forma da linha, no título partido e no parêntese. Uma saída simples é cada linha carregar sua posição e seu texto original.
+- São 52 casos: a pesquisa fala em 30 e diz que o protótipo cumpre o "Fora", mas a D216 é posterior, e o protótipo diverge dela na ordem, na forma da linha, no título partido e no parêntese. Uma saída simples é cada linha carregar sua posição e seu texto original.
+- Teste que muda por decisão, em `app/shared/importar.test.ts`: a contagem de casos vai de 34 a 52, e "D205-1: cabeçalho que se repete sempre ao lado de número de página sai" ganha `<br>Fora: Tribunal X`. O teste de textos sorteados usa as linhas dos casos e passa a receber "1.1" sozinha: ela conta como número de item, que não aparece em "Fora" (D216). Em troca, ele deixa de dispensar linha com "edital" ou "concurso público" e cabeçalho repetido, que agora têm de estar em um nome ou em "Fora". Nenhum outro teste da leitura muda.
+- Desempenho da D222: com 300.000 caracteres só de números sozinhos na linha, a cópia de teste levou cerca de 3 s, contra 0,5 s antes. A busca dos números deve ser linear, e esse caso entra no teste de tempo.

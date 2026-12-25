@@ -1,8 +1,8 @@
 # Exemplos de edital para os testes da leitura
 
-Contrato dos testes da importação (decisões [D205](decisoes-autonomas.md) e D206). Consulta aos atos: 2026-12-25. São atos oficiais; os trechos foram copiados dos PDFs com `pdftotext`, com as quebras de linha do arquivo, e só cortados onde está dito. As árvores são a saída de um script descartável com as regras da D205 (rodado em 2026-12-25), conferidas item por item contra o texto. O "Fora" do trecho 3 e os casos 31 a 34 seguem a D216, e não o script. "Assuntos e tópicos" dos títulos já contam os tópicos de mesmo nome.
+Contrato dos testes da importação (decisões [D205](decisoes-autonomas.md) e D206). Consulta aos atos: 2026-12-25. São atos oficiais; os trechos foram copiados dos PDFs com `pdftotext`, com as quebras de linha do arquivo, e só cortados onde está dito. As árvores são a saída de um script descartável com as regras da D205 (rodado em 2026-12-25), conferidas item por item contra o texto. O "Fora" do trecho 3 e os casos 31 a 34 seguem a D216, e não o script. A última linha do "Fora" do trecho 2, o "Fora" do caso 25 e os casos 35 a 52 seguem a D222 e a D223; os casos 40 e 47 registram limites aceitos. "Assuntos e tópicos" dos títulos já contam os tópicos de mesmo nome.
 
-Como ler: a árvore mostra matéria → assunto → tópico. "(Base)" = a revisão já vem com Base marcada (D208). "(=)" = nenhum assunto da matéria tem subitem, então cada um ganha um tópico de mesmo nome (D206). "Fora" = o que aparece em "Partes do texto que ficaram de fora" (D216): cada linha do texto da qual nada foi para a lista, inteira, como está no texto e na ordem dele. Número de página e cabeçalho ou rodapé de página não aparecem. Exemplo sem "Fora" escrito = nenhuma linha de fora. Em texto recusado, "Fora" é o que a função devolve; a tela não o mostra.
+Como ler: a árvore mostra matéria → assunto → tópico. "(Base)" = a revisão já vem com Base marcada (D208). "(=)" = nenhum assunto da matéria tem subitem, então cada um ganha um tópico de mesmo nome (D206). "Fora" = o que aparece em "Partes do texto que ficaram de fora" (D216): cada linha do texto da qual nada foi para a lista, inteira, como está no texto e na ordem dele. Número de página não aparece; cabeçalho ou rodapé de página retirado aparece uma vez, no lugar da primeira retirada (D222). Exemplo sem "Fora" escrito = nenhuma linha de fora. Em texto recusado, "Fora" é o que a função devolve; a tela não o mostra.
 
 ## 1. Cebraspe — Caesb, 2024 (nível superior)
 
@@ -204,6 +204,7 @@ NÍVEL SUPERIOR
 CONHECIMENTOS BÁSICOS
 CONHECIMENTOS ESPECÍFICOS
 ANALISTA JUDICIÁRIO – ÁREA FIM (BACHAREL EM DIREITO)
+TRIBUNAL DE JUSTIÇA DO ESTADO DE MATO GROSSO DO SUL | CONCURSO PÚBLICO 2024
 ```
 
 ## 3. FCC — TRT da 15ª Região, 2023 (técnico judiciário)
@@ -494,7 +495,7 @@ compreensão e a construção dos sentidos dos textos.
 | 22 | `O candidato deve chegar cedo.` | nenhuma matéria: recusa<br>Fora: O candidato deve chegar cedo. |
 | 23 | `LÍNGUA PORTUGUESA⏎MATEMÁTICA` | nenhuma matéria: recusa<br>Fora: LÍNGUA PORTUGUESA / MATEMÁTICA |
 | 24 | `CONHECIMENTOS ESPECÍFICOS⏎CARGO 1: ANALISTA⏎DIREITO PENAL: 1 Crime.⏎CONHECIMENTOS ESPECÍFICOS⏎Cargo 2: Técnico⏎DIREITO CIVIL: 1 Bens.` | **Direito Penal**: Crime *(=)*<br>**Direito Civil**: Bens *(=)*<br>Fora: CONHECIMENTOS ESPECÍFICOS / CARGO 1: ANALISTA / CONHECIMENTOS ESPECÍFICOS / Cargo 2: Técnico |
-| 25 | `DIREITO PENAL⏎Crime.⏎EDITAL Nº 1 – CONCURSO PÚBLICO⏎7⏎Penas.` | **Direito Penal**: Crime / Penas *(=)* |
+| 25 | `DIREITO PENAL⏎Crime.⏎EDITAL Nº 1 – CONCURSO PÚBLICO⏎7⏎Penas.` | **Direito Penal**: Crime / Penas *(=)*<br>Fora: EDITAL Nº 1 – CONCURSO PÚBLICO |
 | 26 | `LÍNGUA PORTUGUESA: Crase. Compreensão de textos longos e de textos curtos, conforme a⏎Gramática: normas. Pontuação.` | **Língua Portuguesa** (Base): Crase / Compreensão de textos longos e de textos curtos, conforme a Gramática: normas / Pontuação *(=)* |
 | 27 | `LEGISLAÇÃO: 1 Leis. 5 Decretos. 2 Portarias.` | **Legislação**: Leis. 5 Decretos / Portarias *(=)* |
 | 28 | `DIREITO: 1 Atos. 1.1 Forma. 1. 2 Prazo. 2 Penas. 2.2 Multa. 2.3 Pena.` | **Direito**: Atos [Forma · Prazo] / Penas [Multa · Pena] |
@@ -504,3 +505,21 @@ compreensão e a construção dos sentidos dos textos.
 | 32 | `INFORMÁTICA: .⏎REDAÇÃO: Coesão.` | **Redação**: Coesão *(=)*<br>Fora: INFORMÁTICA: . |
 | 33 | `DIREITO PENAL⏎(Para os cargos de⏎Analista)⏎Crime.` | **Direito Penal**: Crime *(=)*<br>Fora: (Para os cargos de / Analista) |
 | 34 | `NOÇÕES DE DIREITO⏎Observação: vale a lei⏎atual.⏎DIREITO PENAL (NÍVEL SUPERIOR)⏎Crime. Crime.` | **Direito Penal**: Crime *(=)*<br>Fora: NOÇÕES DE DIREITO / Observação: vale a lei / atual. |
+| 35 | `INFORMÁTICA⏎1⏎Redes⏎1.1⏎LAN⏎2⏎Planilhas` | **Informática**: Redes [LAN] / Planilhas |
+| 36 | `INFORMÁTICA⏎1⏎Redes⏎2⏎Planilhas⏎3⏎3⏎Bancos⏎12⏎4⏎Editores` | **Informática**: Redes / Planilhas / Bancos / Editores *(=)* |
+| 37 | `INFORMÁTICA⏎1⏎Redes e⏎2⏎Internet⏎2⏎Planilhas` | **Informática**: Redes e Internet / Planilhas *(=)* |
+| 38 | `INFORMÁTICA: 1 Redes.⏎2⏎Internet. 2 Planilhas.` | **Informática**: Redes. Internet / Planilhas *(=)* |
+| 39 | `INFORMÁTICA⏎1⏎Redes. Planilhas.` | **Informática**: Redes / Planilhas *(=)* |
+| 40 | `INFORMÁTICA⏎1⏎Redes.⏎2⏎Planilhas.⏎3⏎Fórmulas.⏎3⏎Bancos.` | **Informática**: Redes / Planilhas / Fórmulas. Bancos *(=)* |
+| 41 | `DIREITO: Licitação: modalidades,⏎fases e edital⏎12⏎Contratos.` | **Direito**: Licitação: modalidades, fases e edital / Contratos *(=)* |
+| 42 | `DIREITO: 1 Atos.⏎2 Edital de licitação⏎12⏎3 Contratos.` | **Direito**: Atos / Edital de licitação / Contratos *(=)* |
+| 43 | `DIREITO ADMINISTRATIVO⏎Atos⏎Concurso público⏎12⏎Contratos` | **Direito Administrativo**: Atos / Concurso público / Contratos *(=)* |
+| 44 | `DIREITO: Poder: originário, derivado e⏎CONCURSO PÚBLICO 2024⏎29⏎decorrente. Bens.⏎CONCURSO PÚBLICO 2024⏎30⏎Posse.` | **Direito**: Poder: originário, derivado e decorrente / Bens / Posse *(=)*<br>Fora: CONCURSO PÚBLICO 2024 |
+| 45 | `CONHECIMENTOS DO CARGO A⏎DIREITO PENAL⏎1⏎Crime.⏎CARGO B⏎DIREITO PENAL⏎2⏎Penas.` | **Direito Penal**: Crime / Penas *(=)*<br>Fora: CONHECIMENTOS DO CARGO A / CARGO B |
+| 46 | `DIREITO CIVIL⏎Bens.⏎PREFEITURA DE PAULÍNIA⏎11⏎Posse.⏎PREFEITURA DE PAULÍNIA⏎12⏎Danos.` | **Direito Civil**: Bens / Posse / Danos *(=)*<br>Fora: PREFEITURA DE PAULÍNIA |
+| 47 | `INFORMÁTICA: Redes.⏎DIREITO PENAL⏎11⏎Crime.⏎CARGO B⏎DIREITO PENAL⏎12⏎Penas.` | **Informática**: Redes / Crime *(=)*<br>**Cargo B**: Penas *(=)*<br>Fora: DIREITO PENAL |
+| 48 | `O candidato deve chegar cedo.⏎EDITAL Nº 1⏎7` | nenhuma matéria: recusa<br>Fora: O candidato deve chegar cedo. / EDITAL Nº 1 |
+| 49 | `GEOGRAFIA DE SÃO PAULO: Clima.⏎HISTÓRIA DO RIO GRANDE DO SUL: Colônia.` | **Geografia de São Paulo**: Clima *(=)*<br>**História do Rio Grande do Sul**: Colônia *(=)* |
+| 50 | `NOÇÕES DE SUS, ECA E RH: Leis.⏎HISTÓRIA II: Colônia.` | **Noções de SUS, ECA e RH**: Leis *(=)*<br>**História II**: Colônia *(=)* |
+| 51 | `CARGO A⏎DIREITO PENAL: Crime.⏎CARGO B⏎DIREITO CIVIL: Bens.` | **Direito Penal**: Crime *(=)*<br>**Direito Civil**: Bens *(=)*<br>Fora: CARGO A / CARGO B |
+| 52 | `PARTE A – DIREITO DO MAR: Leis.⏎MATEMÁTICA E A LÓGICA: Conjuntos.` | **Parte A – Direito do Mar**: Leis *(=)*<br>**Matemática e a Lógica**: Conjuntos *(=)* |
