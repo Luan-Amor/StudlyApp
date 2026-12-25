@@ -1,28 +1,36 @@
-// Cronômetro do bloco (história 7.1) no banco: só fatos (início, pausas e quando o registro o parou). O
+// Cronômetro do bloco (histórias 7.1 e 7.2) no banco: só fatos (início, pausas e quando o registro o parou). O
 // contado sai deles, em shared/cronometro.ts. Quem chama abre a transação e confere o bloco. A sessão é
 // sempre o bloco com o início: um bloco parcial recomeçado tem um cronômetro para cada início.
 import type { DatabaseSync } from 'node:sqlite';
 import { agoraLocal } from '../shared/cadastro.ts';
-import { situacao, type BlocoContado, type Cronometro, type ModoCronometro, type Pausa } from '../shared/cronometro.ts';
+import { aplicarLeitura, sinalGravavel, situacao, type BlocoContado, type Cronometro, type ModoCronometro, type Pausa } from '../shared/cronometro.ts';
 
 interface Linha {
   id: number;
   modo: ModoCronometro;
   paradoEm: string | null;
+  sinalEm: string;
+}
+interface Achado {
+  id: number;
+  cronometro: Cronometro;
+  /** Último uso conhecido do computador. */
+  sinalEm: string;
 }
 const maior = (...horas: string[]) => horas.reduce((a, b) => (a > b ? a : b));
 
 /** `blocoId` nulo = a sessão registrada que perdeu o bloco. */
-function achar(db: DatabaseSync, blocoId: number | null, iniciadoEm: string): { id: number; cronometro: Cronometro } | undefined {
+export function achar(db: DatabaseSync, blocoId: number | null, iniciadoEm: string): Achado | undefined {
   const l = db
-    .prepare('SELECT id, modo, parado_em AS paradoEm FROM cronometro WHERE bloco_id IS ? AND iniciado_em = ?')
+    .prepare('SELECT id, modo, parado_em AS paradoEm, sinal_em AS sinalEm FROM cronometro WHERE bloco_id IS ? AND iniciado_em = ?')
     .get(blocoId, iniciadoEm) as Linha | undefined;
   if (!l) return undefined;
   const pausas = db
-    .prepare('SELECT tipo, inicio_em AS inicio, fim_em AS fim, devolvida FROM pausa WHERE cronometro_id = ? ORDER BY inicio_em, id')
+    .prepare('SELECT id, tipo, inicio_em AS inicio, fim_em AS fim, devolvida FROM pausa WHERE cronometro_id = ? ORDER BY inicio_em, id')
     .all(l.id) as unknown as (Omit<Pausa, 'devolvida'> & { devolvida: number })[];
   return {
     id: l.id,
+    sinalEm: l.sinalEm,
     cronometro: { modo: l.modo, paradoEm: l.paradoEm, pausas: pausas.map((p) => ({ ...p, devolvida: p.devolvida === 1 })) },
   };
 }
@@ -31,7 +39,25 @@ export const lerCronometro = (db: DatabaseSync, blocoId: number | null, iniciado
   achar(db, blocoId, iniciadoEm)?.cronometro;
 
 export function iniciarCronometro(db: DatabaseSync, blocoId: number, iniciadoEm: string, modo: ModoCronometro): void {
-  db.prepare('INSERT INTO cronometro (bloco_id, iniciado_em, modo, sinal_em) VALUES (?, ?, ?, ?)').run(blocoId, iniciadoEm, modo, iniciadoEm);
+  db.prepare('INSERT INTO cronometro (bloco_id, iniciado_em, modo, sinal_em) VALUES (?, ?, ?, ?)').run(
+    blocoId,
+    iniciadoEm,
+    modo,
+    sinalGravavel(iniciadoEm, iniciadoEm),
+  );
+}
+
+/** Põe o cronômetro em dia com uma leitura do uso do computador, feita em `em`: o último uso foi em `sinal`. */
+export function aplicarUso(db: DatabaseSync, blocoId: number, b: BlocoContado, em: Date, sinal: Date): void {
+  const a = achar(db, blocoId, b.iniciadoEm);
+  const mudanca = a && aplicarLeitura(a.cronometro, b, a.sinalEm, em, sinal);
+  if (!mudanca) return;
+  const { sinalEm, fechar, novas } = mudanca;
+  if (fechar !== undefined) fecharPausa(db, a.id, fechar);
+  for (const { inicio, fim } of novas) {
+    db.prepare("INSERT INTO pausa (cronometro_id, tipo, inicio_em, fim_em) VALUES (?, 'inatividade', ?, ?)").run(a.id, inicio, fim);
+  }
+  if (sinalEm !== a.sinalEm) db.prepare('UPDATE cronometro SET sinal_em = ? WHERE id = ?').run(sinalEm, a.id);
 }
 
 /** Abre uma pausa do usuário, se está contando. */
@@ -53,6 +79,16 @@ export function continuarCronometro(db: DatabaseSync, blocoId: number, b: BlocoC
   if (paradoEm === null) return;
   db.prepare("INSERT INTO pausa (cronometro_id, tipo, inicio_em, fim_em) VALUES (?, 'manual', ?, ?)").run(a.id, paradoEm, maior(paradoEm, hora));
   db.prepare('UPDATE cronometro SET parado_em = NULL WHERE id = ?').run(a.id);
+}
+
+/**
+ * "Eu estava estudando": o tempo da pausa volta a contar; aberta, ela termina aqui. Só vale para a última,
+ * por inatividade e ainda não devolvida. Parado por um registro que foi corrigido, continua parado (D89).
+ */
+export function devolverPausa(db: DatabaseSync, blocoId: number, b: BlocoContado, agora: Date, pausaId: number): void {
+  const ultima = achar(db, blocoId, b.iniciadoEm)?.cronometro.pausas.at(-1);
+  if (!ultima || ultima.id !== pausaId || ultima.tipo !== 'inatividade' || ultima.devolvida) return;
+  db.prepare('UPDATE pausa SET fim_em = COALESCE(fim_em, MAX(inicio_em, ?)), devolvida = 1 WHERE id = ?').run(agoraLocal(agora), pausaId);
 }
 
 /** O bloco foi registrado: a pausa aberta termina aqui. Salvar de novo sem continuar mantém a primeira hora. */

@@ -643,7 +643,16 @@ select[aria-invalid='true'] {
 }
 .cronometro p {
   margin: 0;
+}
+.cronometro > p {
   font-weight: 600;
+}
+/* Abaixo da contagem: a volta da inatividade e "Eu estava estudando" */
+.volta {
+  flex-basis: 100%;
+}
+.proximo > .note {
+  margin: 0 0 16px;
 }
 .links {
   flex-wrap: wrap;

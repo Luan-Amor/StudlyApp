@@ -3,14 +3,19 @@ import { flushSync } from 'react-dom';
 import { agoraLocal, hojeLocal, tempo } from '../../shared/cadastro.ts';
 import {
   minutosContados,
+  pausaADevolver,
   proximoMinuto,
+  SEM_DETECCAO,
   situacao,
   textoContagem,
+  textoDevolvidos,
   textoHorarioCronometro,
   textoTerminado,
+  textoVolta,
   type BlocoContado,
   type Cronometro,
   type ModoCronometro,
+  type Situacao,
 } from '../../shared/cronometro.ts';
 import {
   fimPrevisto,
@@ -47,6 +52,7 @@ import { aCadaSegundo, useRelogio } from './relogio.ts';
 
 /** A resposta com o plano que o bloco registrado tinha, se esta aba o guardou. */
 type Resposta = Proximo & { plano?: PlanoBloco };
+type BlocoDoCronometro = { id: number; iniciadoEm: string };
 type Tela = { t: 'abrindo' } | { t: 'falha' } | EstadoProximo;
 
 const AVISOS: Record<AvisoProximo, string> = {
@@ -65,8 +71,10 @@ const FALHA_DESFAZER = 'Não consegui desfazer o início. Confira se o app ainda
 const FALHA_CORRIGIR = 'Não consegui abrir o registro para corrigir. Confira se o app ainda está rodando e tente de novo.';
 const FALHA_PAUSAR = 'Não consegui pausar o cronômetro. Confira se o app ainda está rodando e tente de novo.';
 const FALHA_CONTINUAR = 'Não consegui continuar o cronômetro. Confira se o app ainda está rodando e tente de novo.';
+const FALHA_DEVOLVER = 'Não consegui devolver o tempo. Confira se o app ainda está rodando e tente de novo.';
 const ID_REGISTRAR = 'registrar-bloco';
 const ID_CRONOMETRO = 'mudar-cronometro';
+const ID_DEVOLVER = 'devolver-tempo';
 
 // A última opção marcada neste navegador (D74) --------------------------------
 
@@ -91,6 +99,8 @@ function guardarOpcao(o: Opcao): void {
     // Sem onde guardar: vale só enquanto esta tela estiver aberta.
   }
 }
+
+const quantasDevolvidas = (c: Cronometro) => c.pausas.filter((p) => p.devolvida).length;
 
 /** O bloco do rascunho, ou do pedido guardado, é o que está em andamento. */
 const emAndamento = (p: DoBloco, tela: Tela) => tela.t === 'andamento' && tela.bloco.id === p.id && tela.iniciadoEm === p.iniciadoEm;
@@ -125,6 +135,8 @@ export function Inicio({
   const [resumo, setResumo] = useState<(Resumo & { plano?: PlanoBloco }) | null>(null);
   const [rascunho, setRascunho] = useState<Rascunho | null>(lerRascunho);
   const [opcao, setOpcao] = useState(lerOpcao);
+  /** A pausa que esta tela acabou de devolver, e a situação em que isso deixou o cronômetro: "7 min devolvidos." vale enquanto as duas não mudarem. */
+  const [devolvida, setDevolvida] = useState<{ pausa: number; situacao: Situacao } | null>(null);
 
   /**
    * O último registro enviado ficou sem resposta e o bloco dele não está mais em andamento: pergunta ao
@@ -159,12 +171,12 @@ export function Inicio({
   /**
    * Faz o pedido e mostra, de uma vez, o estado que ele devolve; se falhar, chama `aoFalhar`. Nulo se
    * falhou ou se outro pedido passou à frente; a recusa de um registro volta sem mudar a tela.
-   * `mexido`: o bloco que este pedido tira de andamento, ou devolve.
+   * `mexido`: o bloco que este pedido tira de andamento, ou devolve. `clique`: veio de um botão do cronômetro.
    */
   const pedir = async <R extends Resposta | { erros: ErrosRegistro }>(
     enviar: () => Promise<R>,
     aoFalhar: () => void,
-    { comecando = false, mexido }: { comecando?: boolean; mexido?: DoBloco } = {},
+    { comecando = false, mexido, clique }: { comecando?: boolean; mexido?: DoBloco; clique?: boolean } = {},
   ): Promise<R | null> => {
     const n = ++pedido.current;
     const ordem = lembrete.numerar();
@@ -179,7 +191,7 @@ export function Inicio({
     }
     // Antes de descartar: o lembrete vale também se o usuário já saiu desta tela.
     if (r && !('erros' in r)) {
-      lembrete.aplicar(ordem, r.estado);
+      lembrete.aplicar(ordem, r.estado, clique);
       if (mexido) lembrete.confirmar(mexido, r.estado);
       if (comecando && r.estado.t === 'andamento' && !r.aviso) lembrete.avisarComeco();
     }
@@ -243,7 +255,15 @@ export function Inicio({
   const estadoCrono = vivo && situacao(vivo, crono, agora);
   /** O último tempo contado que esta tela mostrou: fica no campo se o bloco sair. */
   const ultimoContado = useRef<{ p: DoBloco; contado: TempoContado } | null>(null);
-  const contadoDe = (c: Cronometro, b: BlocoContado): TempoContado => ({ minutos: minutosContados(c, b, agora), paradoEm: c.paradoEm });
+  const contadoDe = (c: Cronometro, b: BlocoContado): TempoContado => ({
+    minutos: minutosContados(c, b, agora),
+    paradoEm: c.paradoEm,
+    devolvidas: quantasDevolvidas(c),
+  });
+  const aDevolver = vivo && pausaADevolver(vivo, crono, agora);
+  /** A última pausa, se é a que esta tela acabou de devolver. */
+  const ultimaPausa = vivo?.pausas.at(-1);
+  const devolveu = ultimaPausa?.devolvida && devolvida?.pausa === ultimaPausa.id && devolvida.situacao === estadoCrono ? ultimaPausa : null;
   if (vivo) ultimoContado.current = { p: { id: crono.id, iniciadoEm: crono.iniciadoEm }, contado: contadoDe(vivo, crono) };
   useEffect(() => {
     lembrete.naTela.current = crono !== null;
@@ -295,12 +315,13 @@ export function Inicio({
       depois = noTitulo,
       seFalhar,
       ...opcoes
-    }: { comecando?: boolean; mexido?: DoBloco; depois?: () => HTMLElement | null; seFalhar?: () => HTMLElement | null },
+    }: { comecando?: boolean; mexido?: DoBloco; clique?: boolean; depois?: () => HTMLElement | null; seFalhar?: () => HTMLElement | null },
   ) => {
     // Segundo clique de um clique duplo: cairia no botão que acabou de entrar no lugar do primeiro.
     if (e.detail > 1) return;
     const botao = e.currentTarget as HTMLElement;
     setAviso('');
+    setDevolvida(null);
     setEnviando(true);
     const deuCerto = await pedir(enviar, () => setAviso(falha), opcoes);
     setEnviando(false);
@@ -319,6 +340,7 @@ export function Inicio({
     if (e.detail > 1) return;
     flushSync(() => {
       setAgora(new Date());
+      setDevolvida(null);
       mudarRascunho({ ...r, aberto });
     });
     (aberto ? primeiroCampo() : document.getElementById(ID_REGISTRAR))?.focus();
@@ -328,17 +350,23 @@ export function Inicio({
   const corrigir = (e: MouseEvent, r: Resumo, { id, iniciadoEm, ...resto }: NonNullable<Resumo['corrigir']>, plano?: PlanoBloco) => {
     if (e.detail > 1) return;
     const refeitas = r.revisao && { refeitas: r.revisao.refeitas, refeitasCertas: r.revisao.refeitasCertas };
+    const ultimo = ultimoContado.current;
+    const devolvidas = ultimo?.p.id === id && ultimo.p.iniciadoEm === iniciadoEm ? ultimo.contado.devolvidas : undefined;
     // Antes do envio: o registro é apagado na hora, e a resposta pode se perder. Se for recusado, `pedir` descarta.
     mudarRascunho(
-      rascunhoGravado({ id, iniciadoEm }, { feitas: r.novas, certas: r.certas, chute: r.chutes, consulta: r.consultadas, ...refeitas, ...resto }),
+      rascunhoGravado(
+        { id, iniciadoEm },
+        { feitas: r.novas, certas: r.certas, chute: r.chutes, consulta: r.consultadas, ...refeitas, ...resto },
+        { devolvidas },
+      ),
     );
     void agir(
       e,
       async () => {
         const p = await api.corrigir({ id, iniciadoEm, plano: plano ?? null });
         // Prevalece sobre o resumo: outra aba pode ter corrigido e salvado no meio.
-        const paradoEm = p.estado.t === 'andamento' ? p.estado.cronometro?.paradoEm : undefined;
-        if (p.corrigido) mudarRascunho(rascunhoGravado({ id, iniciadoEm }, p.corrigido, paradoEm));
+        const c = p.estado.t === 'andamento' ? p.estado.cronometro : undefined;
+        if (p.corrigido) mudarRascunho(rascunhoGravado({ id, iniciadoEm }, p.corrigido, c && { paradoEm: c.paradoEm, devolvidas: quantasDevolvidas(c) }));
         return p;
       },
       FALHA_CORRIGIR,
@@ -346,18 +374,48 @@ export function Inicio({
     );
   };
 
-  /** O foco volta ao botão, que é o mesmo com outro rótulo, se ninguém o levou para outro lugar. */
-  const noCronometro = () => {
-    const b = document.getElementById(ID_CRONOMETRO);
+  /** O foco estava neste botão e ninguém o levou para outro lugar. */
+  const focoEraDe = (botao: HTMLElement | null) => {
     const f = document.activeElement;
-    if (f && f !== document.body && f !== b) return null;
-    return b ?? titulo.current;
+    return !f || f === document.body || f === botao;
   };
-  const mudarCronometro = (e: MouseEvent, { id, iniciadoEm }: { id: number; iniciadoEm: string }, pausado: boolean) =>
-    void agir(e, () => (pausado ? api.continuar : api.pausar)({ id, iniciadoEm }), pausado ? FALHA_CONTINUAR : FALHA_PAUSAR, {
-      depois: noCronometro,
-      seFalhar: noCronometro,
-    });
+  /** O foco volta ao botão, que é o mesmo com outro rótulo, se ninguém o levou para outro lugar. */
+  const noBotao = (id: string) => () => {
+    const b = document.getElementById(id);
+    return focoEraDe(b) ? (b ?? titulo.current) : null;
+  };
+  /** Antes de enviar: com uma pausa por inatividade aberta, "Continuar" a termina, e nenhuma aba avisa que ela voltou sozinha. */
+  const avisarClique = ({ id, iniciadoEm }: BlocoDoCronometro) => {
+    if (aDevolver) lembrete.clicar({ id, iniciadoEm }, aDevolver.id);
+  };
+  const mudarCronometro = (e: MouseEvent, { id, iniciadoEm }: BlocoDoCronometro, pausado: boolean) =>
+    void agir(
+      e,
+      () => {
+        if (pausado) avisarClique({ id, iniciadoEm });
+        return (pausado ? api.continuar : api.pausar)({ id, iniciadoEm });
+      },
+      pausado ? FALHA_CONTINUAR : FALHA_PAUSAR,
+      { clique: true, depois: noBotao(ID_CRONOMETRO), seFalhar: noBotao(ID_CRONOMETRO) },
+    );
+  /** "Eu estava estudando". */
+  const devolver = (e: MouseEvent, b: BlocoDoCronometro & BlocoContado, pausa: number) =>
+    void agir(
+      e,
+      async () => {
+        avisarClique(b);
+        const r = await api.devolver({ id: b.id, iniciadoEm: b.iniciadoEm, pausa });
+        const c = r.estado.t === 'andamento' ? r.estado.cronometro : undefined;
+        if (c) setDevolvida({ pausa, situacao: situacao(c, b, new Date()) });
+        return r;
+      },
+      FALHA_DEVOLVER,
+      {
+        clique: true,
+        depois: () => (focoEraDe(document.getElementById(ID_DEVOLVER)) ? titulo.current : null),
+        seFalhar: noBotao(ID_DEVOLVER),
+      },
+    );
 
   const avisarNoFim = async (e: MouseEvent, p: DoBloco) => {
     if (e.detail > 1) return;
@@ -374,6 +432,7 @@ export function Inicio({
     const plano = tela.t === 'andamento' ? { duracao: tela.bloco.duracao, leitura: tela.bloco.leitura, dia: tela.dia } : undefined;
     guardarEnviado({ pedido: p, plano });
     setAviso('');
+    setDevolvida(null);
     setEnviando(true);
     const r = await pedir(
       async () => {
@@ -506,6 +565,7 @@ export function Inicio({
             {iniciadoEm !== null && !semAssunto && (
               <div role="status">
                 {lembra && <p>O fim previsto chegou. Registre o bloco quando terminar.</p>}
+                {devolveu && <p>{textoDevolvidos(devolveu)}</p>}
                 {/* Só o estado: a contagem mudaria a cada segundo, e seria lida toda vez. */}
                 {estadoCrono === 'terminado' && <p>{textoTerminado(bloco.duracao)}</p>}
                 {estadoCrono === 'contando' && <span className="sr">Cronômetro contando.</span>}
@@ -525,8 +585,25 @@ export function Inicio({
                 >
                   {estadoCrono === 'pausado' ? 'Continuar' : 'Pausar'}
                 </button>
+                {aDevolver && (
+                  <div className="volta">
+                    {aDevolver.fim !== null && <p>{textoVolta(aDevolver, agora)}</p>}
+                    {/* O mesmo botão com a pausa aberta ou fechada: não perde o foco quando ela volta sozinha. */}
+                    <button
+                      id={ID_DEVOLVER}
+                      type="button"
+                      ref={refSome}
+                      className="link"
+                      disabled={enviando}
+                      onClick={(e) => devolver(e, crono!, aDevolver.id)}
+                    >
+                      Eu estava estudando
+                    </button>
+                  </div>
+                )}
               </div>
             )}
+            {vivo?.semDeteccao && estadoCrono !== 'terminado' && <p className="note">{SEM_DETECCAO}</p>}
             {r.aberto && !semAssunto ? (
               <Registro
                 key={`${bloco.id} ${iniciadoEm}`}

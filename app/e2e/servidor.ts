@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import type { Cenario } from './uso-simulado.ts';
 
 const APP = resolve(import.meta.dirname, '..');
 
@@ -10,8 +11,8 @@ export interface Servidor {
   url: string;
   dbPath: string;
   parar(): Promise<void>;
-  /** Muda a hora do servidor. Só se ele subiu com uma. */
-  acertar(hora: Date): Promise<void>;
+  /** Muda a hora do servidor, que faz antes as leituras de uso do caminho. Só se ele subiu com uma. */
+  acertar(hora: Date, cenario: Cenario): Promise<void>;
 }
 
 async function portaLivre(): Promise<number> {
@@ -29,9 +30,9 @@ async function portaLivre(): Promise<number> {
  * Sobe `node server/index.ts` (o mesmo do `npm start`, telas já geradas) num banco dado. Com `hora`, sobe o
  * servidor de `servidor-relogio.ts`, que só muda de hora quando o teste manda.
  */
-export async function subir(dbPath: string, hora?: Date): Promise<Servidor> {
+export async function subir(dbPath: string, hora?: Date, cenario?: Cenario): Promise<Servidor> {
   const porta = await portaLivre();
-  const filho: ChildProcess = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', ...(hora ? ['e2e/servidor-relogio.ts', String(hora.getTime())] : ['server/index.ts'])], {
+  const filho: ChildProcess = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', ...(hora ? ['e2e/servidor-relogio.ts', String(hora.getTime()), JSON.stringify(cenario)] : ['server/index.ts'])], {
     cwd: APP,
     env: { ...process.env, PORT: String(porta), STUDLY_DB: dbPath },
     stdio: ['ignore', 'pipe', 'pipe', ...(hora ? (['ipc'] as const) : [])],
@@ -56,11 +57,11 @@ export async function subir(dbPath: string, hora?: Date): Promise<Servidor> {
   return {
     url: `http://127.0.0.1:${porta}`,
     dbPath,
-    acertar: (h) =>
+    acertar: (h, cenario) =>
       new Promise<void>((ok, falha) => {
         if (!hora) return falha(new Error('servidor sem relógio de teste'));
         filho.once('message', () => ok());
-        filho.send({ agora: h.getTime() });
+        filho.send({ agora: h.getTime(), cenario });
       }),
     parar: () =>
       new Promise<void>((ok) => {

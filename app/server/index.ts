@@ -3,13 +3,15 @@ import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { hojeLocal } from '../shared/cadastro.ts';
+import type { Proximo } from '../shared/proximo.ts';
 import { openDb, resolveDbPath, schemaVersion, transacao } from './db/open.ts';
 import { concluir, lerCadastro, salvarEdital, salvarProva, salvarSemana, type Resultado } from './cadastro.ts';
 import { atualizarCiclo, lerCiclo } from './ciclo.ts';
-import { comecar, continuar, desfazer, pausar, proximoEmDia } from './proximo.ts';
+import { comecar, continuar, desfazer, devolver, pausar, proximoEmDia } from './proximo.ts';
 import { lerCaderno } from './caderno.ts';
 import { editalFechado, lerEntregas } from './entregas.ts';
 import { corrigir, diasEstudados, registrar } from './registro.ts';
+import { acompanharUso, type LerSemUso, type Uso } from './uso.ts';
 
 export const DEFAULT_PORT = 5317;
 const HOST = '127.0.0.1';
@@ -34,6 +36,8 @@ export interface StartOptions {
   webDir?: string;
   /** Relógio do servidor; só os testes o trocam. */
   agora?: Relogio;
+  /** Leitura do uso do computador; só os testes a trocam. */
+  semUso?: LerSemUso;
 }
 
 export interface Running {
@@ -41,6 +45,7 @@ export interface Running {
   db: DatabaseSync;
   port: number;
   dbPath: string;
+  uso: Uso;
   close(): Promise<void>;
 }
 
@@ -155,21 +160,40 @@ const ACOES = {
   '/api/proximo/corrigir': corrigir,
   '/api/proximo/pausar': pausar,
   '/api/proximo/continuar': continuar,
+  '/api/proximo/devolver': devolver,
 } as const;
+/** Acionar um destes é usar o computador, de qualquer aba. "Começar" já grava o sinal com o início. */
+const CLIQUES = ['/api/proximo/pausar', '/api/proximo/continuar', '/api/proximo/devolver'];
 
-/** Rotas /api/proximo*, que devolvem o estado da tela inicial ou, em Registrar, o motivo de cada campo recusado; false se a rota for outra. */
-async function rotaProximo(db: DatabaseSync, relogio: Relogio, req: IncomingMessage, res: ServerResponse, path: string): Promise<boolean> {
+/** Só o servidor em execução sabe se o computador informa o uso: não vem do banco. */
+function comDeteccao(r: Proximo, uso: Uso): Proximo {
+  const { estado } = r;
+  if (estado.t !== 'andamento' || !estado.cronometro || !uso.semDeteccao()) return r;
+  return { ...r, estado: { ...estado, cronometro: { ...estado.cronometro, semDeteccao: true } } };
+}
+
+/** Rotas /api/proximo*. Antes de responder, põem o cronômetro em dia com o uso do computador. Elas devolvem o estado da tela inicial ou, em Registrar, o motivo de cada campo recusado; false se a rota for outra. */
+async function rotaProximo(db: DatabaseSync, relogio: Relogio, uso: Uso, req: IncomingMessage, res: ServerResponse, path: string): Promise<boolean> {
   if (path === '/api/proximo') {
     if (req.method !== 'GET') return metodo(res);
-    sendJson(res, 200, proximoEmDia(db, relogio()));
+    await uso.emDia();
+    sendJson(res, 200, comDeteccao(proximoEmDia(db, relogio()), uso));
     return true;
   }
   if (Object.hasOwn(ACOES, path)) {
     if (req.method !== 'POST') return metodo(res);
     const corpo = await lerJson(req);
-    const r = corpo.ok ? ACOES[path as keyof typeof ACOES](db, corpo.valor, relogio()) : null;
-    if (r) sendJson(res, 'erros' in r ? 422 : 200, r);
-    else sendJson(res, 400, { erros: ['corpo inválido'] });
+    let r: ReturnType<(typeof ACOES)[keyof typeof ACOES]> = null;
+    if (corpo.ok) {
+      await uso.emDia();
+      const agora = relogio();
+      if (CLIQUES.includes(path)) uso.clique(agora);
+      r = ACOES[path as keyof typeof ACOES](db, corpo.valor, agora);
+      uso.rearmar();
+    }
+    if (!r) sendJson(res, 400, { erros: ['corpo inválido'] });
+    else if ('erros' in r) sendJson(res, 422, r);
+    else sendJson(res, 200, comDeteccao(r, uso));
     return true;
   }
   return false;
@@ -180,7 +204,7 @@ function metodo(res: ServerResponse): true {
   return true;
 }
 
-export function createHandler(db: DatabaseSync, webDir: string, relogio: Relogio = () => new Date()) {
+export function createHandler(db: DatabaseSync, webDir: string, relogio: Relogio, uso: Uso) {
   return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     const url = new URL(req.url ?? '/', 'http://localhost');
     if (url.pathname.startsWith('/api/')) {
@@ -217,7 +241,7 @@ export function createHandler(db: DatabaseSync, webDir: string, relogio: Relogio
         else sendJson(res, 400, { erros: ['janela inválida: use ?de=AAAA-MM-DD&ate=AAAA-MM-DD'] });
         return;
       }
-      if (await rotaProximo(db, relogio, req, res, url.pathname)) return;
+      if (await rotaProximo(db, relogio, uso, req, res, url.pathname)) return;
       if (await rotaCadastro(db, relogio, req, res, url.pathname)) return;
       sendJson(res, 404, { error: 'não encontrado' });
       return;
@@ -236,7 +260,9 @@ export async function start(opts: StartOptions = {}): Promise<Running> {
   const dbPath = opts.dbPath ?? resolveDbPath();
   const webDir = resolve(opts.webDir ?? DEFAULT_WEB_DIR);
   const db = openDb(dbPath);
-  const handler = createHandler(db, webDir, opts.agora);
+  const relogio = opts.agora ?? (() => new Date());
+  const uso = acompanharUso(db, relogio, opts.semUso);
+  const handler = createHandler(db, webDir, relogio, uso);
   const server = createServer((req, res) => {
     handler(req, res).catch(() => {
       if (!res.headersSent) sendJson(res, 500, { error: 'erro interno' });
@@ -260,6 +286,8 @@ export async function start(opts: StartOptions = {}): Promise<Running> {
     });
   });
 
+  uso.comecar();
+
   const actualPort = (server.address() as { port: number }).port;
   let closing: Promise<void> | undefined;
   return {
@@ -267,8 +295,10 @@ export async function start(opts: StartOptions = {}): Promise<Running> {
     db,
     port: actualPort,
     dbPath,
+    uso,
     close: () =>
       (closing ??= new Promise<void>((ok) => {
+        uso.encerrar();
         server.closeAllConnections();
         server.close(() => {
           db.close();

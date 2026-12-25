@@ -3,14 +3,14 @@ title: 'Pausar sozinho por inatividade'
 type: feature
 ticket: '2'
 created: '2026-12-25'
-status: in-progress
+status: built
 baseline_revision: '957db837a5a1df0141d869c3e2e3d067aad7dc2d'
 route: full
 route_source: auto
 risk: high
-review: ''
-review_source: ''
-lenses_ran: []
+review: thorough
+review_source: pinned
+lenses_ran: [blind-hunter, edge-case-hunter, verification-gap, intent-alignment]
 review_loop_iteration: 0
 followup_review_recommended: false
 context:
@@ -114,16 +114,16 @@ Caminhos a partir de `app/`, conferidos no código de `957db83` (igual ao da pes
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `shared/cronometro.ts`, `shared/cronometro.test.ts` -- `id` em `Pausa`, `semDeteccao?` em `Cronometro`, constantes de 5 e 30 min, regra da leitura, próxima leitura, pausa que se pode devolver, textos novos -- uma regra só para servidor e tela
-- [ ] `server/cronometro.ts`, `server/proximo.ts`, `shared/proximo.ts` -- `sinal_em` = início − 1 s; aplicar uma leitura no banco; `devolver` -- E07-REQ-25 a 29
-- [ ] `server/uso.ts` -- leitura por `gdbus`, timer encadeado, `emDia`, falhas, encerrar -- E07-REQ-24 e 30
-- [ ] `server/index.ts` -- leitura injetável em `start`, espera de `emDia` em toda rota `/api/proximo*`, clique como sinal, rota `/api/proximo/devolver`, `semDeteccao` no estado, armar depois do `listen`, encerrar em `close` -- liga tudo
-- [ ] `server/uso.test.ts`, `server/cronometro.test.ts` -- linhas automáticas da matriz, com o id do requisito no nome
-- [ ] `e2e/servidor-relogio.ts`, `e2e/servidor.ts`, `e2e/app.ts` e um auxiliar comum ao teste de unidade -- uso simulado e leituras no caminho de cada salto -- os 39 e2e da 7.1 passam iguais
-- [ ] `web/src/api.ts`, `web/src/Inicio.tsx`, `web/src/Registro.tsx`, `web/src/styles.css` -- texto da volta, "Eu estava estudando", "N min devolvidos.", aviso sem detecção, campo que acompanha a devolução -- E07-REQ-26, 28 e 30
-- [ ] `web/src/lembrete.ts` -- notificações da pausa e da volta, fechamento e clique em outra aba -- E07-REQ-10
-- [ ] `e2e/inatividade.spec.ts` -- linhas e2e da matriz, inclusive os dois defeitos medidos no protótipo: "Continuar" em outra aba e o campo de 38 para 45
-- [ ] `_bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md`, seção "Cronômetro do bloco" -- os dois textos exatos da D93 (linha de `sinal_em` e item da lista) e o que mudou: tipo `inatividade`, regra dos 5 e 30 min, leituras, devolver -- a história pede
+- [x] `shared/cronometro.ts`, `shared/cronometro.test.ts` -- `id` em `Pausa`, `semDeteccao?` em `Cronometro`, constantes de 5 e 30 min, regra da leitura, próxima leitura, pausa que se pode devolver, textos novos -- uma regra só para servidor e tela
+- [x] `server/cronometro.ts`, `server/proximo.ts`, `shared/proximo.ts` -- `sinal_em` = início − 1 s; aplicar uma leitura no banco; `devolver` -- E07-REQ-25 a 29
+- [x] `server/uso.ts` -- leitura por `gdbus`, timer encadeado, `emDia`, falhas, encerrar -- E07-REQ-24 e 30
+- [x] `server/index.ts` -- leitura injetável em `start`, espera de `emDia` em toda rota `/api/proximo*`, clique como sinal, rota `/api/proximo/devolver`, `semDeteccao` no estado, armar depois do `listen`, encerrar em `close` -- liga tudo
+- [x] `server/uso.test.ts`, `server/cronometro.test.ts` -- linhas automáticas da matriz, com o id do requisito no nome
+- [x] `e2e/servidor-relogio.ts`, `e2e/servidor.ts`, `e2e/app.ts` e um auxiliar comum ao teste de unidade -- uso simulado e leituras no caminho de cada salto -- os 39 e2e da 7.1 passam iguais
+- [x] `web/src/api.ts`, `web/src/Inicio.tsx`, `web/src/Registro.tsx`, `web/src/styles.css` -- texto da volta, "Eu estava estudando", "N min devolvidos.", aviso sem detecção, campo que acompanha a devolução -- E07-REQ-26, 28 e 30
+- [x] `web/src/lembrete.ts` -- notificações da pausa e da volta, fechamento e clique em outra aba -- E07-REQ-10
+- [x] `e2e/inatividade.spec.ts` -- linhas e2e da matriz, inclusive os dois defeitos medidos no protótipo: "Continuar" em outra aba e o campo de 38 para 45
+- [x] `_bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md`, seção "Cronômetro do bloco" -- os dois textos exatos da D93 (linha de `sinal_em` e item da lista) e o que mudou: tipo `inatividade`, regra dos 5 e 30 min, leituras, devolver -- a história pede
 
 **Acceptance Criteria:**
 - E07-REQ-24: ENQUANTO o cronômetro estiver ligado, o app deve ler o uso só pelo servidor, sem depender de aba aberta.
@@ -135,9 +135,51 @@ Caminhos a partir de `app/`, conferidos no código de `957db83` (igual ao da pes
 
 ## Implementation Notes
 
+- **Retomada (2026-12-25):** a primeira execução escreveu o código e os testes de todas as tarefas de `app/` e caiu durante os e2e (a sessão do GNOME caiu; sem indício de defeito do código). As mudanças sem commit em `app/` são dela: não descartar nem refazer. `npm test` 407 de 407 e `npm run typecheck` sem erros sobre esse código. Falta: comparar o diff com cada tarefa e completar o que faltar, atualizar `decisao-tecnologia-e-dados.md`, rodar os e2e, marcar as tarefas.
+
+- **Conclusão (2026-12-25):** diff comparado com cada tarefa, sem código a completar. Nesta sessão: `decisao-tecnologia-e-dados.md` atualizado, com os dois textos da D93 iguais aos da história, e o título de um e2e corrigido (prometia a volta e o registro, que são de outro teste). `npm run typecheck` sem erros; `npm test` 407 de 407; e2e 243 de 243 (107, 79 e 57, em três partes simultâneas), sem falha nem pulado. Leitura real pelo `gdbus` respondeu em milissegundos. `schema.sql` sem mudança.
+
 ## Plan Change Log
 
 ## Review Triage Log
+
+### 2026-12-25 — Review pass
+- verdicts: 30 findings — high 0, medium 4, low 15, false 11, maybe-false 0
+- findings:
+  - Blind Hunter
+  - `[false]` `[reject]` o tempo suspenso ficaria fora do tempo sem uso do Mutter — a pesquisa leu no código do Mutter 46 que acordar da suspensão zera o tempo ocioso; o acordar vale como sinal e a ausência inteira é medida do último sinal gravado. Suspensão real segue não testada.
+  - `[low]` `[reject]` perder a detecção com a pausa por inatividade aberta termina essa pausa — ocorre, mas é o que a D69 e o E07-REQ-30 mandam (a hora de cada leitura vale como sinal), e exige o `gdbus` parar de responder no meio de uma ausência.
+  - `[low]` `[reject]` erro do banco no timer para as leituras até o próximo pedido — só com o banco falhando depois de `busy_timeout` de 5 s, sem outro processo que o grave no uso comum; a busca de 10 s rearma.
+  - `[low]` `[reject]` erro ao gravar o uso faz as rotas `/api/proximo*` responderem 500 — mesma causa rara; com o banco falhando, as próprias rotas também falhariam.
+  - `[low]` `[reject]` `gdbus` lento atrasa o clique e a hora gravada em até 2 s — só com o GNOME sem responder; no uso comum são milissegundos.
+  - `[low]` `[reject]` o clique vale como sinal antes de validar o corpo — clique de aba atrasada é uso do computador, como o plano diz; corpo malformado não sai do app.
+  - `[false]` `[reject]` as leituras deveriam parar na pausa de 30 min ou mais — a história manda ler a cada 30 s enquanto o cronômetro não terminou, e o aviso de falta de detecção depende delas.
+  - `[low]` `[reject]` o motivo da falha de leitura não é registrado — não muda nada para o usuário, e o app não tem registro de eventos.
+  - `[low]` `[reject]` clique que falha cala o "Cronômetro de volta" daquela pausa — ocorre se o servidor cair no clique e a pausa depois voltar sozinha; quem clicou está na tela, e painel e tempo ficam certos. Avisar antes do envio é do plano; desfazer pediria outra mensagem entre abas.
+  - `[low]` `[reject]` pausa que chega com o pedido de permissão aberto não notifica nem depois de aceito — janela de segundos com o usuário ausente; o fim já se comporta assim.
+  - `[false]` `[reject]` devolver sem efeito não dá aviso — a história pede "uma devolução só", e o plano manda devolver o estado sem aviso.
+  - `[low]` `[reject]` depois de recarregar, resposta perdida de "Corrigir" trata as devoluções como zero — exige recarga, resposta perdida, devolução anterior e tempo gravado menor que o contado, tudo junto.
+  - `[false]` `[reject]` texto da volta e falta de detecção fora da região de status — a D75 define o que ela anuncia, e a história manda seguir a história 1; só "N min devolvidos." entra.
+  - `[false]` `[reject]` ausência longa só em minutos e "devolvidos" maior que o ganho no fim — são os textos exatos da história: "Você ficou N min" e "50 min devolvidos.", com 41 aproveitados.
+  - `[low]` `[reject]` o servidor de teste pode travar em vez de mostrar o erro, `subir` sem cenário falha, e a espera de 250 ms — o prazo do teste acusa a falha, todos os chamadores passam o cenário, e a espera é a mesma dos e2e anteriores.
+  - Edge Case Hunter
+  - `[low]` `[reject]` resposta do `gdbus` com mais de 1 s de variação simularia uso novo — cerca de dez leituras antes da pausa já fixam o maior valor visto; só ocorre se todas forem mais de 1 s mais lentas que uma posterior.
+  - `[false]` `[reject]` suspender e acordar sem tocar em nada adianta o último uso — mesma refutação do primeiro achado: acordar zera o tempo ocioso.
+  - `[low]` `[reject]` três falhas com pausa aberta de menos de 30 min a terminam — mesma causa e mesmo motivo do segundo achado.
+  - `[low]` `[reject]` registrar nas duas primeiras falhas depois de reabrir não desconta o app fechado — só sem `gdbus` e no primeiro minuto; é o custo que o plano aceitou.
+  - Verification Gap
+  - `[medium]` `[patch]` nada provava que o servidor lê o uso sozinho, sem pedido da página — dois casos novos em `uso.test.ts`, por `start()` e sem GET; falham sem `uso.comecar()` ou `uso.rearmar()`.
+  - `[medium]` `[patch]` nenhuma ação era enviada com a leitura vencida — caso novo em `uso.test.ts`, que registra às 14:40 com a leitura vencida; falha sem `await uso.emDia()` nas ações.
+  - `[medium]` `[patch]` "Corrigir de novo" não provava que a devolução anterior deixa o tempo gravado — e2e novo: grava 36 com 40 contados, e o campo mostra 36, também depois de recarregar.
+  - `[medium]` `[patch]` nada provava que a pausa terminada ao salvar não vira "Cronômetro de volta" em outra aba depois de corrigir — e2e novo com duas abas; falha sem a condição `paradoEm === null`.
+  - `[low]` `[reject]` clique contado às outras abas e não desfeito na falha — o mesmo caso relatado pelo Blind Hunter.
+  - Intent Alignment
+  - `[false]` `[reject]` a pausa termina no sinal visto pela leitura, até uns 30 s depois do primeiro uso — é o limite da fonte, que só informa o último uso; a D96 o registra, e a linha da tabela pede só "volta sozinho".
+  - `[false]` `[reject]` lê depois do fim nominal quando uma ausência ainda pode ter começado antes dele — é o que o E07-REQ-29 exige; terminado de vez, não lê, e há teste.
+  - `[false]` `[reject]` empate no segundo do fim (último sinal às 14:56:00) pausa em vez de terminar — a história só manda terminar sem desconto se a duração vier "antes de 5 minutos"; no empate, não veio.
+  - `[false]` `[reject]` três linhas "Teste automático" cobertas por e2e — os e2e observam superfície mais externa que a pedida.
+  - `[low]` `[reject]` o clique vale como sinal antes de validar o pedido — o mesmo caso relatado pelo Blind Hunter.
+  - `[false]` `[reject]` a documentação foi além dos dois textos da D93 e um teste da 7.1 usa o uso simulado — o plano pede os dois, e as asserções do teste não mudaram.
 
 ## Design Notes
 
@@ -191,3 +233,34 @@ Caminhos a partir de `app/`, conferidos no código de `957db83` (igual ao da pes
 - Uma leitura real, só de consulta, pela função de `server/uso.ts`: responde um número de milissegundos.
 - `git diff` de `server/db/schema.sql` vazio. Os dois textos da D93 idênticos aos da história.
 - Não verificável aqui, só relatar: suspensão real, tela bloqueada, ausência real de 5 min, notificação real do GNOME, leitor de tela.
+
+## Auto Run Result
+
+Status: built
+
+**O que mudou:** sem uso do computador por 5 min, o cronômetro pausa desde o último sinal, e o tempo não conta. Antes de 30 min ele volta sozinho; depois, espera "Continuar". "Eu estava estudando" devolve a última pausa. O app avisa quando pausa, quando volta e quando o computador não informa o uso.
+
+**Arquivos (em `app/`, salvo indicação):**
+- `shared/cronometro.ts`, `shared/proximo.ts` -- regra da inatividade, próxima leitura, pausa que se pode devolver, textos, pedido de devolver
+- `server/uso.ts` (novo) -- leitura por `gdbus`, timer, falhas e encerramento
+- `server/cronometro.ts`, `server/proximo.ts`, `server/index.ts` -- aplicar a leitura no banco, devolver, rota nova e uso em dia antes de cada resposta
+- `web/src/Inicio.tsx`, `Registro.tsx`, `api.ts`, `lembrete.ts`, `styles.css` -- texto da volta, botão, avisos, campo que acompanha a devolução, notificações
+- `server/uso.test.ts`, `e2e/inatividade.spec.ts`, `e2e/uso-simulado.ts` (novos), `server/cronometro.test.ts`, `shared/cronometro.test.ts`, `e2e/app.ts`, `e2e/servidor.ts`, `e2e/servidor-relogio.ts` -- testes e uso simulado
+- `_bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md` -- textos da D93, regra, leituras e devolução
+
+**Revisão (thorough, 4 lentes, 30 achados):** 4 `patch` médios, todos de teste que faltava, sem mudança no código do app; 0 adiados; 26 rejeitados (15 baixos e 11 falsos), cada um com o motivo em "Review Triage Log".
+
+**Revisão de acompanhamento:** `false`. Corrigidos: 0 altos, 4 médios, 0 baixos. São só testes, e cada um falhou sem a proteção correspondente; não há risco específico por verificar neles.
+
+**Verificação, na árvore final:**
+- `npm run typecheck`: sem erros
+- `npm test`: 410 de 410, 0 pulados
+- `npx vite build` e e2e em três partes simultâneas: 245 de 245 (107, 81 e 57), 0 falhas, 0 pulados
+- Leitura real pelo `gdbus`: respondeu 142 ms. `schema.sql` e `package.json` sem mudança
+- Tabela de casos: todas as linhas têm teste que rodou e passou
+
+**Riscos restantes:**
+- Não verificável aqui: suspensão real, tela bloqueada, ausência real de 5 min, notificação real do GNOME, leitor de tela.
+- Se "Continuar" ou "Eu estava estudando" falhar e a mesma pausa depois voltar sozinha, nenhuma aba notifica "Cronômetro de volta". Painel e tempo ficam certos.
+- Se o `gdbus` parar de responder no meio de uma ausência, a terceira falha vale como uso e termina a pausa de menos de 30 min (D69). O painel avisa que não há detecção.
+- App reaberto com o `gdbus` quebrado: por cerca de 1 min, até a terceira falha, o tempo fechado ainda aparece contado, e um registro salvo nesse minuto não o desconta.

@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { concluir, lerCadastro, salvarEdital, salvarProva, salvarSemana } from './cadastro.ts';
+import { UsoSimulado } from '../e2e/uso-simulado.ts';
 import { openDb, SCHEMA_VERSION, schemaVersion } from './db/open.ts';
 import { lerEntregas } from './entregas.ts';
 import { start } from './index.ts';
@@ -91,7 +92,7 @@ test('E07-REQ-03: começar grava um cronômetro com o início do bloco; repetir,
     assert.deepEqual(e.cronometro, { modo: 'simples', paradoEm: null, pausas: [] });
     const [linha] = cronometros(db);
     assert.deepEqual(linha, {
-      id: 1, bloco_id: e.bloco.id, iniciado_em: INICIO, modo: 'simples', foco_min: null, pausa_min: null, sinal_em: INICIO, parado_em: null,
+      id: 1, bloco_id: e.bloco.id, iniciado_em: INICIO, modo: 'simples', foco_min: null, pausa_min: null, sinal_em: as('14:04:59'), parado_em: null,
     });
     for (const cronometro of [undefined, 'simples'] as const) {
       assert.deepEqual(comecar(db, { ...estado.bloco, cronometro }, em(14, 9)), { estado: e });
@@ -502,8 +503,9 @@ test('E07-REQ-17: o banco recusa segunda pausa aberta, fim antes do início e mo
 
 test('E07-REQ-01/11/14: pelas rotas, com o relógio do servidor: 400 em modo desconhecido; reiniciar mantém o cronômetro', async () => {
   const dbPath = novo();
-  let agora = em(14, 5);
-  const subir = () => start({ port: 0, dbPath, webDir: tmp, agora: () => agora });
+  // Sempre em uso, com as leituras que o tempo real faria no caminho.
+  const simulado = new UsoSimulado(em(14, 5).getTime());
+  const subir = () => start({ port: 0, dbPath, webDir: tmp, agora: simulado.agora, semUso: simulado.ler });
   let app = await subir();
   const chamar = async (metodo: string, rota: string, corpo?: unknown) => {
     const r = await fetch(`http://127.0.0.1:${app.port}/api/${rota}`, { method: metodo, body: corpo === undefined ? undefined : JSON.stringify(corpo) });
@@ -522,7 +524,7 @@ test('E07-REQ-01/11/14: pelas rotas, com o relógio do servidor: 400 em modo des
     assert.equal((await chamar('GET', 'proximo')).corpo.estado.t, 'bloco');
     const { estado } = (await chamar('POST', 'proximo/comecar', { ...bloco, cronometro: 'simples' })).corpo;
     const p = { id: estado.bloco.id, iniciadoEm: estado.iniciadoEm };
-    agora = em(14, 20);
+    await simulado.passar(app.uso, em(14, 20).getTime());
     assert.equal((await chamar('GET', 'proximo/pausar')).status, 405);
     assert.equal((await chamar('POST', 'proximo/pausar', { id: 'x' })).status, 400);
     const pausado = await chamar('POST', 'proximo/pausar', p);
@@ -530,9 +532,9 @@ test('E07-REQ-01/11/14: pelas rotas, com o relógio do servidor: 400 em modo des
     await app.close();
     app = await subir();
     assert.deepEqual((await chamar('GET', 'proximo')).corpo, pausado.corpo);
-    agora = em(14, 27);
+    await simulado.passar(app.uso, em(14, 27).getTime());
     const { cronometro } = (await chamar('POST', 'proximo/continuar', p)).corpo.estado as { cronometro: Cronometro };
-    assert.deepEqual(cronometro.pausas, [{ tipo: 'manual', inicio: as('14:20:00'), fim: as('14:27:00'), devolvida: false }]);
+    assert.deepEqual(cronometro.pausas, [{ id: 1, tipo: 'manual', inicio: as('14:20:00'), fim: as('14:27:00'), devolvida: false }]);
   } finally {
     await app.close();
   }

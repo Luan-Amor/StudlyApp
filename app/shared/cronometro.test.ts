@@ -2,18 +2,24 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  aplicarLeitura,
   contado,
   falta,
   fimDoCronometro,
   minutosContados,
+  pausaADevolver,
   proximoMinuto,
   situacao,
   somarPausas,
   textoContagem,
+  textoDevolvidos,
   textoHorarioCronometro,
   textoNotificacaoFim,
+  textoNotificacaoPausa,
+  textoNotificacaoVolta,
   textoPausas,
   textoTerminado,
+  textoVolta,
   tituloCronometro,
   type Cronometro,
   type Pausa,
@@ -24,7 +30,7 @@ import { textoResumo, type Resumo } from './registro.ts';
 /** Dia de dezembro de 2026. */
 const em = (d: number, h: number, min: number, s = 0) => new Date(2026, 11, d, h, min, s);
 const iso = (d: number, hora: string) => `2026-12-${d}T${hora}`;
-const pausa = (inicio: string, fim: string | null = null, resto: Partial<Pausa> = {}): Pausa => ({ tipo: 'manual', inicio, fim, devolvida: false, ...resto });
+const pausa = (inicio: string, fim: string | null = null, resto: Partial<Pausa> = {}): Pausa => ({ id: 1, tipo: 'manual', inicio, fim, devolvida: false, ...resto });
 const cron = (...pausas: Pausa[]): Cronometro => ({ modo: 'simples', paradoEm: null, pausas });
 const B = { iniciadoEm: iso(24, '14:05:00'), duracao: 56 };
 const PAUSADO = cron(pausa(iso(24, '14:20:00')));
@@ -138,4 +144,101 @@ test('E07-REQ-18: soma os segundos, arredonda ao minuto mais próximo e omite o 
   const r: Resumo = { materia: 'M', assunto: 'A', dia: '2026-12-24', novas: 14, certas: 10, chutes: 0, consultadas: 0, diaConta: true, pausas: { manual: 420 } };
   assert.match(textoResumo(r, em(24, 15, 8)), /Hoje conta como dia estudado\. Pausas: 7 min suas\.$/);
   assert.match(textoResumo({ ...r, pausas: { manual: 20 } }, em(24, 15, 8)), /Hoje conta como dia estudado\.$/);
+});
+
+// História 7.2: inatividade --------------------------------------------------------
+
+const inatividade = (inicio: string, fim: string | null = null, resto: Partial<Pausa> = {}) => pausa(inicio, fim, { tipo: 'inatividade', ...resto });
+
+test('E07-REQ-25/29: pausa por inatividade aberta desde 24 de dezembro, vista em 24, 25 e 26', () => {
+  const c = cron(inatividade(iso(24, '14:20:00')));
+  for (const [d, desde] of [[24, '14:20'], [25, 'ontem, às 14:20'], [26, '24 de dezembro, às 14:20']] as const) {
+    assert.equal(textoContagem(c, B, em(d, 16, 0)), `Cronômetro pausado: sem uso do computador desde ${desde}. Faltam 41:00.`);
+  }
+  assert.equal(tituloCronometro(c, B, em(24, 16, 0)), 'Pausado · Studly');
+  assert.equal(textoHorarioCronometro(c, B, em(24, 16, 0)), 'Começou às 14:05.');
+});
+
+test('E07-REQ-26: depois da volta, vista em 24, 25 e 26; e a pausa que virou o dia', () => {
+  const p = inatividade(iso(24, '14:20:00'), iso(24, '14:27:00'));
+  for (const [d, periodo] of [[24, ', das'], [25, ' ontem, das'], [26, ' em 24 de dezembro, das']] as const) {
+    assert.equal(textoVolta(p, em(d, 14, 28)), `Você ficou 7 min sem usar o computador${periodo} 14:20 às 14:27. Esse tempo não conta.`);
+    // O botão continua lá.
+    assert.equal(pausaADevolver(cron(p), { ...B, duracao: 60 * 72 }, em(d, 14, 28)), p);
+  }
+  const virou = inatividade(iso(24, '23:50:00'), iso(25, '00:10:00'));
+  for (const [d, periodo] of [
+    [25, 'de ontem, às 23:50, até hoje, às 00:10'],
+    [26, 'de 24 de dezembro, às 23:50, até ontem, às 00:10'],
+    [27, 'de 24 de dezembro, às 23:50, até 25 de dezembro, às 00:10'],
+  ] as const) {
+    assert.equal(textoVolta(virou, em(d, 0, 15)), `Você ficou 20 min sem usar o computador, ${periodo}. Esse tempo não conta.`);
+  }
+  // Relógio atrasado: o texto de hoje.
+  assert.match(textoVolta(virou, em(24, 14, 0)), /computador, das 23:50 às 00:10\. /);
+});
+
+test('E07-REQ-28: a pausa que se pode devolver: a última, por inatividade, não devolvida, até terminar', () => {
+  const [ab, fe] = [inatividade(iso(24, '14:20:00')), inatividade(iso(24, '14:20:00'), iso(24, '14:27:00'))];
+  assert.equal(pausaADevolver(cron(ab), B, em(24, 18, 0)), ab);
+  assert.equal(pausaADevolver(cron(fe), B, em(24, 15, 7, 59)), fe);
+  assert.equal(pausaADevolver(cron(fe), B, em(24, 15, 8)), null);
+  assert.equal(pausaADevolver({ ...cron(fe), paradoEm: iso(24, '14:50:00') }, B, em(24, 18, 0)), fe);
+  assert.equal(pausaADevolver(cron({ ...fe, devolvida: true }), B, em(24, 14, 30)), null);
+  assert.equal(pausaADevolver(cron(fe, pausa(iso(24, '14:30:00'))), B, em(24, 14, 31)), null);
+  assert.equal(pausaADevolver(cron(), B, em(24, 14, 31)), null);
+  assert.equal(textoDevolvidos(fe), '7 min devolvidos.');
+  assert.equal(textoDevolvidos({ ...ab, fim: iso(24, '15:10:00') }), '50 min devolvidos.');
+});
+
+test('E07-REQ-10: notificação da pausa, com a data se começou antes do dia em que sai; e a da volta', () => {
+  assert.equal(textoNotificacaoPausa(inatividade(iso(24, '23:50:00')), em(24, 23, 55)), 'Sem uso do computador desde 23:50. Esse tempo não conta.');
+  assert.equal(
+    textoNotificacaoPausa(inatividade(iso(24, '23:58:00')), em(25, 0, 3)),
+    'Sem uso do computador desde 24 de dezembro, às 23:58. Esse tempo não conta.',
+  );
+  assert.equal(
+    textoNotificacaoVolta(inatividade(iso(24, '14:20:00'), iso(24, '14:27:00'))),
+    '7 min sem uso do computador não contam. Se estava estudando, devolva o tempo na tela do bloco.',
+  );
+});
+
+test('E07-REQ-17/18: resumo com 7 min por inatividade e 3 do usuário; devolvida, só os 3', () => {
+  const sua = pausa(iso(24, '14:30:00'), iso(24, '14:33:00'));
+  const inat = inatividade(iso(24, '14:20:00'), iso(24, '14:27:00'));
+  assert.equal(textoPausas(somarPausas([inat, sua])), 'Pausas: 7 min por inatividade e 3 min suas.');
+  assert.equal(textoPausas(somarPausas([inat])), 'Pausas: 7 min por inatividade.');
+  assert.equal(textoPausas(somarPausas([{ ...inat, devolvida: true }, sua])), 'Pausas: 3 min suas.');
+});
+
+test('E07-REQ-29: ausências sorteadas: as leituras de 30 em 30 s e as de uma vez no fim de cada ausência dão as mesmas pausas', () => {
+  // Gerador fixo: a falha se repete.
+  let semente = 7;
+  const sorteio = (max: number) => (semente = (semente * 48271) % 2147483647) % max;
+  const t0 = em(24, 14, 5).getTime();
+  const hora = (s: number) => new Date(t0 + s * 1000);
+  for (let vez = 0; vez < 400; vez++) {
+    // Uso e ausência alternados, em múltiplos de 30 s, para a volta cair em uma leitura.
+    const ausencias: [number, number][] = [];
+    for (let s = 0; s < 5400; ) {
+      const de = s + 30 * (1 + sorteio(30));
+      s = de + 30 * (1 + sorteio(sorteio(4) ? 24 : 80));
+      ausencias.push([de, s]);
+    }
+    const fim = ausencias.at(-1)![1] + 30;
+    const rodar = (noFim: boolean) => {
+      let [pausas, sinalEm]: [Pausa[], string] = [[], iso(24, '14:04:59')];
+      for (let s = 0; s <= fim; s += 30) {
+        const a = ausencias.find(([de, ate]) => de <= s && s < ate);
+        if (noFim && a && s > a[0]) continue;
+        const m = aplicarLeitura(cron(...pausas), B, sinalEm, hora(s), hora(a ? a[0] : s));
+        if (!m) continue;
+        sinalEm = m.sinalEm;
+        if (m.fechar) pausas = pausas.map((p) => (p.fim === null ? { ...p, fim: m.fechar! } : p));
+        pausas = [...pausas, ...m.novas.map((x) => inatividade(x.inicio, x.fim))];
+      }
+      return pausas;
+    };
+    assert.deepEqual(rodar(true), rodar(false), `vez ${vez}: ${JSON.stringify(ausencias)}`);
+  }
 });

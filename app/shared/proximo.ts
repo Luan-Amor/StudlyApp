@@ -38,7 +38,7 @@ export type EstadoProximo =
   | { t: 'nadaAteProva' }
   | { t: 'nenhum' };
 
-/** Por que Começar, Desfazer, Registrar, Corrigir, Pausar ou Continuar não gravou nada. */
+/** Por que Começar, Desfazer, Registrar, Corrigir, Pausar, Continuar ou devolver não gravou nada. */
 export type AvisoProximo =
   | 'proximoMudou'
   | 'outroEmAndamento'
@@ -69,6 +69,10 @@ export interface PedidoDesfazer {
 export interface PedidoCronometro {
   id: number;
   iniciadoEm: string;
+}
+/** `pausa` = o id da que a tela oferecia ao acionar "Eu estava estudando". */
+export interface PedidoDevolver extends PedidoCronometro {
+  pausa: number;
 }
 /** O plano do bloco enquanto estava em andamento: um registro parcial o muda no banco. */
 export interface PlanoBloco {

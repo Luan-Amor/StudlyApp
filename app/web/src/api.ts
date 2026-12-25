@@ -14,7 +14,7 @@ import {
 import type { Ciclo } from '../../shared/ciclo.ts';
 import type { Caderno } from '../../shared/caderno.ts';
 import type { EditalFechado, Entregas } from '../../shared/entregas.ts';
-import type { PedidoComecar, PedidoCorrigir, PedidoCronometro, PedidoDesfazer, Proximo } from '../../shared/proximo.ts';
+import type { PedidoComecar, PedidoCorrigir, PedidoCronometro, PedidoDesfazer, PedidoDevolver, Proximo } from '../../shared/proximo.ts';
 import type { ErrosRegistro, PedidoRegistro } from '../../shared/registro.ts';
 
 // Modelo da tela ----------------------------------------------------------
@@ -323,6 +323,7 @@ export const api = {
   desfazer: (p: PedidoDesfazer) => pedirProximo('POST', '/api/proximo/desfazer', p),
   pausar: (p: PedidoCronometro) => pedirProximo('POST', '/api/proximo/pausar', p),
   continuar: (p: PedidoCronometro) => pedirProximo('POST', '/api/proximo/continuar', p),
+  devolver: (p: PedidoDevolver) => pedirProximo('POST', '/api/proximo/devolver', p),
   corrigir: (p: PedidoCorrigir) => pedirProximo('POST', '/api/proximo/corrigir', p),
   /** O estado novo com o resumo, ou o motivo de cada campo recusado. */
   registrar: async (p: PedidoRegistro): Promise<Proximo | { erros: ErrosRegistro }> => {

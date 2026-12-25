@@ -2,12 +2,19 @@
 import { test as base, expect, type Page } from '@playwright/test';
 import { DatabaseSync } from 'node:sqlite';
 import { bancoNovo, subir, type Servidor } from './servidor.ts';
+import type { Cenario } from './uso-simulado.ts';
 
 export interface App {
   url: string;
   dbPath: string;
   /** Para e sobe o servidor no mesmo banco (como fechar e reabrir o app). */
   reiniciar(antes?: () => void): Promise<void>;
+  /** Fecha o app e o abre de novo nesta hora: no intervalo, ninguém lê o uso do computador. */
+  fecharAte(quando: Date): Promise<void>;
+  /** O computador fica sem uso de `de` até `ate`. Fora desses períodos, está em uso o tempo todo. Vale para os próximos `irPara`. */
+  semUso(de: Date, ate: Date): void;
+  /** O computador deixa de informar o uso, ou volta a informar. */
+  semInformar(falha: boolean): void;
   /**
    * Leva os dois relógios para esta hora: primeiro o do servidor, porque os prazos da página fazem pedidos.
    * `passo` dispara todos os prazos do caminho, como a passagem real do tempo; sem ele, a página salta.
@@ -26,7 +33,8 @@ export const test = base.extend<{ app: App; horaInicial: Date | null }>({
   app: async ({ horaInicial }, use) => {
     const banco = bancoNovo();
     let hora = horaInicial ?? undefined;
-    let srv: Servidor = await subir(banco.dbPath, hora);
+    const cenario: Cenario = { semUso: [], falha: false };
+    let srv: Servidor = await subir(banco.dbPath, hora, cenario);
     const app: App = {
       get url() {
         return srv.url;
@@ -35,11 +43,22 @@ export const test = base.extend<{ app: App; horaInicial: Date | null }>({
       async reiniciar(antes) {
         await srv.parar();
         antes?.();
-        srv = await subir(banco.dbPath, hora);
+        srv = await subir(banco.dbPath, hora, cenario);
+      },
+      async fecharAte(quando) {
+        await srv.parar();
+        hora = quando;
+        srv = await subir(banco.dbPath, hora, cenario);
+      },
+      semUso(de, ate) {
+        cenario.semUso.push([de.getTime(), ate.getTime()]);
+      },
+      semInformar(falha) {
+        cenario.falha = falha;
       },
       async irPara(p, quando, passo) {
         hora = quando;
-        await srv.acertar(quando);
+        await srv.acertar(quando, cenario);
         const falta = quando.getTime() - (await p.evaluate(() => Date.now()));
         if (falta < 0) await p.clock.setSystemTime(quando);
         else if (passo) await p.clock.runFor(falta);
