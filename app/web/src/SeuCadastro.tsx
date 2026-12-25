@@ -62,7 +62,7 @@ export function SeuCadastro(p: Props) {
         <button type="button" className="btn" onClick={p.aoDescartar}>
           Descartar alterações
         </button>
-        <button type="button" className="btn pri" onClick={p.aoSalvar}>
+        <button type="button" className="btn pri" id="salvar-aba" onClick={p.aoSalvar}>
           {SALVAR[p.aba]}
         </button>
       </div>

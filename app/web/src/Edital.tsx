@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { participacoes, pesoErro, pesoNumero, plural } from '../../shared/cadastro.ts';
 import { novaChave, type MateriaT } from './api.ts';
 import { achar, contarTopicos, type Achado, type Ctx } from './ctx.ts';
+import { tirarItem } from './itens.ts';
 
 interface NomeProps {
   id: string;
@@ -56,19 +57,18 @@ function Nome({ id, nome, placeholder, rotulo, aoMudar, aoSair, aoEnter, aoFocar
 
 const itemDe = (r: Achado) => (r.tipo === 'm' ? r.m : r.tipo === 'a' ? r.a : r.t);
 
-function tirar(r: Achado): void {
-  const item = itemDe(r);
-  (r.lista as unknown[]).splice((r.lista as unknown[]).indexOf(item), 1);
-}
-
 interface Props {
   ctx: Ctx;
   sel: string | null;
   setSel(chave: string): void;
   excluir(chave: string): void;
+  /** Abre a importação. O botão só aparece com o edital vazio. */
+  aoColar?(): void;
+  /** Na conferência da importação, o título e a abertura são os dela. */
+  semAbertura?: boolean;
 }
 
-export function Edital({ ctx, sel, setSel, excluir }: Props) {
+export function Edital({ ctx, sel, setSel, excluir, aoColar, semAbertura }: Props) {
   const { dados, editar, gravar, focar } = ctx;
   const edital = dados.edital;
   const m: MateriaT | undefined = edital.find((x) => x.chave === sel) ?? edital[0];
@@ -88,17 +88,13 @@ export function Edital({ ctx, sel, setSel, excluir }: Props) {
       if (!r || itemDe(r).nome.trim()) return;
       if (r.tipo === 'm' && (r.m.pesoTexto.trim() || r.m.assuntos.length)) return;
       if (r.tipo === 'a' && r.a.topicos.length) return;
-      tirar(r);
+      tirarItem(d.edital, chave);
       descartou = true;
     });
     if (!descartou) gravar('edital');
   };
 
-  const remover = (chave: string) =>
-    editar((d) => {
-      const r = achar(d.edital, chave);
-      if (r) tirar(r);
-    });
+  const remover = (chave: string) => editar((d) => tirarItem(d.edital, chave));
 
   const novaMateria = () => {
     const k = novaChave();
@@ -133,10 +129,24 @@ export function Edital({ ctx, sel, setSel, excluir }: Props) {
 
   return (
     <>
-      {ctx.modo === 'onboarding' && <h1>O que cai na sua prova?</h1>}
-      <p className="muted">
-        Copie as matérias do edital, com o peso de cada uma. Se o edital novo ainda não saiu, use o anterior e corrija depois.
-      </p>
+      {!semAbertura && (
+        <>
+          {ctx.modo === 'onboarding' && <h1>O que cai na sua prova?</h1>}
+          <p className="muted">
+            Copie as matérias do edital, com o peso de cada uma. Se o edital novo ainda não saiu, use o anterior e corrija depois.
+          </p>
+        </>
+      )}
+      {aoColar && !edital.length && (
+        <div className="colar">
+          <button type="button" className="btn" id="colar-edital" onClick={aoColar}>
+            Colar o texto do edital
+          </button>
+          <span className="muted small">
+            O app lê o conteúdo programático e monta as matérias, os assuntos e os tópicos para você conferir.
+          </span>
+        </div>
+      )}
       <div className="edital">
         <section className="panel" aria-label="Matérias">
           <div className="mrow mhead" aria-hidden="true">
@@ -192,7 +202,9 @@ export function Edital({ ctx, sel, setSel, excluir }: Props) {
                   onKeyDown={(e) => {
                     if (e.key !== 'Enter') return;
                     e.preventDefault();
-                    focar('add-assunto');
+                    // Depois de importar, há vários pesos a preencher em seguida.
+                    const proxima = edital.slice(i + 1).find((y) => pesoErro(y.pesoTexto));
+                    focar(proxima ? `peso-${proxima.chave}` : 'add-assunto');
                   }}
                 />
                 <span className="share">{part[i] === null ? '' : `${part[i]}%`}</span>

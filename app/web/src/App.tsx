@@ -9,7 +9,6 @@ import {
   INICIO_IGUAL_FIM,
   JA_CONCLUIDO,
   ordenarDias,
-  plural,
   textoConflito,
   type Aba,
   type Alvo,
@@ -35,19 +34,23 @@ import {
   type AssuntoT,
   type TopicoT,
 } from './api.ts';
-import { achar, contarTopicos, type Ctx } from './ctx.ts';
+import { BarraDesfazer } from './BarraDesfazer.tsx';
+import type { Ctx } from './ctx.ts';
 import { Edital } from './Edital.tsx';
 import { Data } from './Data.tsx';
 import { Semana, formVazio, temHorario, type FormFaixa } from './Semana.tsx';
 import { Caderno } from './Caderno.tsx';
 import { Entregas } from './Entregas.tsx';
 import { Faltas, type ItemFalta } from './Faltas.tsx';
+import { Importar } from './Importar.tsx';
 import { Inicio } from './Inicio.tsx';
+import { conteudo, devolverItem, guardarItem, semPeso, textoContagem, tirarItem, type Excluido } from './itens.ts';
 import { useLembrete } from './lembrete.ts';
 import { Limites } from './Limites.tsx';
 import { MeuCiclo, type EstadoCiclo } from './MeuCiclo.tsx';
 import { useRelogio } from './relogio.ts';
 import { NOMES_ABA, SeuCadastro } from './SeuCadastro.tsx';
+import { useTocados } from './tocados.ts';
 
 type Vista =
   | { t: 'abrindo' }
@@ -68,12 +71,8 @@ const VAZIO: Dados = {
   limites: Array.from({ length: 7 }, () => ({ texto: '', min: null })),
 };
 
-/** Só o item excluído e onde ele estava: o Desfazer o devolve no edital atual, sem desfazer o resto. */
-type Desfazer = { msg: string; indice: number } & (
-  | { tipo: 'm'; item: MateriaT }
-  | { tipo: 'a'; pai: string; item: AssuntoT }
-  | { tipo: 't'; pai: string; item: TopicoT }
-);
+/** Um item excluído ou, depois de importar, o edital inteiro de antes e o que ficou no lugar dele. */
+type Desfazer = Excluido | { tipo: 'importacao'; msg: string; antes: MateriaT[]; importado: string };
 
 /** Aplica ids devolvidos pelo servidor num item solto (matéria, assunto ou tópico) e nos filhos. */
 function idsNoItem(item: { chave: string; id?: number; assuntos?: AssuntoT[]; topicos?: TopicoT[] }, mapa: Map<string, number>) {
@@ -88,10 +87,14 @@ export function App() {
   const dadosRef = useRef<Dados>(VAZIO);
   const [salvo, setSalvo] = useState<Dados>(VAZIO);
   const [sel, setSel] = useState<string | null>(null);
-  const [tocados, setTocados] = useState<ReadonlySet<string>>(new Set());
+  const { tocados, tocar, limpar: limparTocados } = useTocados();
   const [mostrarFaltas, setMostrarFaltas] = useState(false);
   const [errosServidor, setErrosServidor] = useState<string[]>([]);
   const [desfazer, setDesfazer] = useState<Desfazer | null>(null);
+  /** A importação está aberta, no lugar do passo ou das abas. Não é uma vista: a gravação e os avisos seguem o modo de baixo. */
+  const [importando, setImportando] = useState(false);
+  /** O texto do campo da importação: fica depois de cancelar, enquanto a página estiver aberta. */
+  const [textoImportar, setTextoImportar] = useState('');
   const [form, setFormState] = useState<FormFaixa>(formVazio());
   const formRef = useRef<FormFaixa>(form);
   const [falhaSalvar, setFalhaSalvar] = useState(false);
@@ -124,6 +127,8 @@ export function App() {
     dadosRef.current = n;
     setDados(n);
     setMsg('');
+    // Desfazer a importação devolve o edital inteiro: na primeira mudança ele já apagaria o que veio depois.
+    setDesfazer((u) => (u?.tipo === 'importacao' && conteudo(n.edital) !== u.importado ? null : u));
   }, []);
 
   const setForm = useCallback((fn: (f: FormFaixa) => FormFaixa) => {
@@ -176,7 +181,8 @@ export function App() {
           setDesfazer((u) => {
             if (!u) return u;
             const n = copia(u);
-            idsNoItem(n.item, mapa);
+            if (n.tipo === 'importacao') aplicarIds(n.antes, mapa);
+            else idsNoItem(n.item, mapa);
             return n;
           });
         } else if (aba === 'prova') {
@@ -231,8 +237,6 @@ export function App() {
     void abrir();
   }, [abrir]);
 
-  const tocar = useCallback((id: string) => setTocados((s) => (s.has(id) ? s : new Set(s).add(id))), []);
-
   const limparAvisos = () => {
     setMostrarFaltas(false);
     setErrosServidor([]);
@@ -246,7 +250,7 @@ export function App() {
   /** Saída da tela antiga do primeiro acesso: descarta o digitado e abre o que está gravado. */
   const irAoInicio = () => {
     limparAvisos();
-    setTocados(new Set());
+    limparTocados();
     setForm(() => formVazio());
     void abrir();
   };
@@ -289,70 +293,49 @@ export function App() {
 
   // Edital: excluir sem confirmação, com Desfazer.
   const excluir = (chave: string) => {
-    const r = achar(dadosRef.current.edital, chave);
+    const r = guardarItem(dadosRef.current.edital, chave);
     if (!r) return;
-    const original = r.tipo === 'm' ? r.m : r.tipo === 'a' ? r.a : r.t;
-    // Item com conteúdo (nome, peso, assuntos ou tópicos) ganha Desfazer; um item novo vazio só some.
-    const temConteudo =
-      !!original.nome.trim() ||
-      (r.tipo === 'm' && (!!r.m.pesoTexto.trim() || r.m.assuntos.length > 0)) ||
-      (r.tipo === 'a' && r.a.topicos.length > 0);
-    const nome = original.nome.trim() || (r.tipo === 'm' ? 'Matéria sem nome' : r.tipo === 'a' ? 'Assunto sem nome' : 'Tópico sem nome');
-    const indice = (r.lista as unknown[]).indexOf(original);
-    const guardado: Desfazer | null = !temConteudo
-      ? null
-      : r.tipo === 'm'
-        ? { tipo: 'm', item: copia(r.m), indice, msg: '' }
-        : r.tipo === 'a'
-          ? { tipo: 'a', pai: r.m.chave, item: copia(r.a), indice, msg: '' }
-          : { tipo: 't', pai: r.a.chave, item: copia(r.t), indice, msg: '' };
-    const texto =
-      r.tipo === 'm'
-        ? `“${nome}” excluída com ${plural(r.m.assuntos.length, 'assunto', 'assuntos')} e ${plural(contarTopicos(r.m), 'tópico', 'tópicos')}.`
-        : r.tipo === 'a'
-          ? `“${nome}” excluído com ${plural(r.a.topicos.length, 'tópico', 'tópicos')}.`
-          : `“${nome}” excluído.`;
-    editar((d) => {
-      const x = achar(d.edital, chave);
-      if (!x) return;
-      const item = x.tipo === 'm' ? x.m : x.tipo === 'a' ? x.a : x.t;
-      (x.lista as unknown[]).splice((x.lista as unknown[]).indexOf(item), 1);
-    });
+    editar((d) => tirarItem(d.edital, chave));
     gravar('edital');
-    if (guardado) {
-      setDesfazer({ ...guardado, msg: texto });
-      focar('desfazer');
-    } else {
-      focar('add-materia');
-    }
+    if (r.excluido) setDesfazer(r.excluido);
+    focar(r.excluido ? 'desfazer' : 'add-materia');
   };
 
   const acionarDesfazer = () => {
     if (!desfazer) return;
     const u = desfazer;
     setDesfazer(null);
-    // Devolve o item na posição antiga do edital atual (posição limitada ao tamanho da lista);
-    // se o pai também saiu, não há onde devolver.
-    let devolveu = false;
+    let devolveu = true;
     editar((d) => {
-      const pos = (l: unknown[]) => Math.min(u.indice, l.length);
-      if (u.tipo === 'm') {
-        d.edital.splice(pos(d.edital), 0, copia(u.item));
-        devolveu = true;
-        return;
-      }
-      const p = achar(d.edital, u.pai);
-      if (u.tipo === 'a' && p?.tipo === 'm') {
-        p.m.assuntos.splice(pos(p.m.assuntos), 0, copia(u.item));
-        devolveu = true;
-      } else if (u.tipo === 't' && p?.tipo === 'a') {
-        p.a.topicos.splice(pos(p.a.topicos), 0, copia(u.item));
-        devolveu = true;
-      }
+      if (u.tipo === 'importacao') d.edital = copia(u.antes);
+      else devolveu = devolverItem(d.edital, u);
     });
     if (!devolveu) return;
     gravar('edital');
     focar('add-materia');
+  };
+
+  // Importação: o edital só muda, e só é gravado, em "Usar este edital".
+  const abrirImportacao = () => {
+    setImportando(true);
+    focar('imp-texto');
+  };
+  const cancelarImportacao = () => {
+    setImportando(false);
+    focar('colar-edital');
+  };
+  const usarImportado = (edital: MateriaT[]) => {
+    const antes = dadosRef.current.edital;
+    editar((d) => {
+      d.edital = edital;
+    });
+    setDesfazer({ tipo: 'importacao', msg: `Edital importado: ${textoContagem(edital)}.`, antes, importado: conteudo(edital) });
+    setImportando(false);
+    setTextoImportar('');
+    const falta = semPeso(edital)[0];
+    setSel((falta ?? edital[0]).chave);
+    focar(falta ? `peso-${falta.chave}` : vista.t === 'edicao' ? 'salvar-aba' : 'continuar');
+    gravar('edital');
   };
 
   // Semana: adicionar ou alterar faixa (nada é gravado se houver conflito).
@@ -465,7 +448,7 @@ export function App() {
       setDados(d);
       setSalvo(d);
       limparAvisos();
-      setTocados(new Set());
+      limparTocados();
       setForm(() => formVazio());
       setVista({ t: 'inicio' });
     } catch {
@@ -479,7 +462,7 @@ export function App() {
   const abrirCiclo = async () => {
     diaDoCiclo.current = hojeLocal();
     limparAvisos();
-    setTocados(new Set());
+    limparTocados();
     setForm(() => formVazio());
     setCiclo({ t: 'abrindo' });
     setVista({ t: 'ciclo' });
@@ -543,7 +526,7 @@ export function App() {
     const aba = ABAS[vista.aba];
     editar((x) => trocarSecao(x, salvo, aba));
     limparAvisos();
-    setTocados(new Set());
+    limparTocados();
     setForm(() => formVazio());
   };
 
@@ -552,8 +535,9 @@ export function App() {
     dadosRef.current = d;
     setDados(d);
     setSel(d.edital[0]?.chave ?? null);
-    setTocados(new Set());
+    limparTocados();
     limparAvisos();
+    setImportando(false);
     setForm(() => formVazio());
     setVista({ t: 'edicao', aba: 0 });
   };
@@ -575,6 +559,7 @@ export function App() {
   // Clique na notificação: tela inicial, se nada digitado se perder com isso.
   const lembrete = useLembrete(() => {
     if (vista.t === 'edicao') {
+      if (importando && textoImportar.trim()) return;
       const { inicio, fim } = formRef.current;
       if (!inicio && !fim && !ABAS.some((_, j) => pendente(j))) sairEdicao();
     } else if (vista.t === 'ciclo') {
@@ -680,14 +665,7 @@ export function App() {
       {itens.length > 0 && !jaConcluido && (
         <Faltas titulo={vista.t === 'onboarding' ? 'Falta isto para concluir' : 'Corrija antes de salvar'} itens={itens} aoIr={irFalta} />
       )}
-      {desfazer && (
-        <div className="undo" role="status">
-          <span>{desfazer.msg}</span>
-          <button type="button" id="desfazer" onClick={acionarDesfazer}>
-            Desfazer
-          </button>
-        </div>
-      )}
+      {desfazer && <BarraDesfazer msg={desfazer.msg} aoDesfazer={acionarDesfazer} />}
     </>
   );
 
@@ -715,9 +693,24 @@ export function App() {
     );
   }
 
+  // Os avisos da tela do edital esperam a volta: a importação mostra só ela.
+  if (importando) {
+    return (
+      <Importar
+        modo={ctx.modo}
+        hoje={hoje}
+        texto={textoImportar}
+        setTexto={setTextoImportar}
+        focar={focar}
+        aoCancelar={cancelarImportacao}
+        aoUsar={usarImportado}
+      />
+    );
+  }
+
   const corpo =
     i === 0 ? (
-      <Edital ctx={ctx} sel={sel} setSel={setSel} excluir={excluir} />
+      <Edital ctx={ctx} sel={sel} setSel={setSel} excluir={excluir} aoColar={abrirImportacao} />
     ) : i === 1 ? (
       <Data ctx={ctx} />
     ) : (
@@ -787,7 +780,7 @@ export function App() {
         <span className="muted small">Tudo o que é válido fica salvo enquanto você preenche.</span>
         <span className="sp" />
         {i < 2 ? (
-          <button type="button" className="btn pri" onClick={() => ir(i + 1)}>
+          <button type="button" className="btn pri" id="continuar" onClick={() => ir(i + 1)}>
             Continuar para {NOMES_ABA[i + 1].toLowerCase()}
           </button>
         ) : (
