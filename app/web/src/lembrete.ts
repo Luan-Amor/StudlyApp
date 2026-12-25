@@ -1,33 +1,40 @@
 // Lembrete no fim previsto do bloco (história 4.4): título da aba, texto do painel e, com permissão,
-// uma notificação do sistema. Fica no App porque vale em qualquer tela.
+// uma notificação do sistema. Fica no App porque vale em qualquer tela. Guarda também o cronômetro vivo
+// do bloco (história 7.1): o que o servidor contou por último, buscado a cada 10 s só se há cronômetro.
 import { useEffect, useRef, useState, type RefObject } from 'react';
+import { fimDoCronometro, situacao, textoNotificacaoFim, TITULO_NOTIFICACAO_FIM, tituloCronometro, type Cronometro } from '../../shared/cronometro.ts';
 import { fimPrevisto, textoNotificacao, type EstadoProximo, type Proximo } from '../../shared/proximo.ts';
 import { api } from './api.ts';
 import type { DoBloco } from './Registro.tsx';
-import { useRelogio } from './relogio.ts';
+import { aCadaSegundo, useRelogio } from './relogio.ts';
 
 const TITULO = 'Studly';
 const TITULO_LEMBRETE = 'Registrar bloco · Studly';
 const CANAL = 'studly-lembrete';
+/** De quanto em quanto tempo o cronômetro é buscado, em milissegundos. */
+export const BUSCA_CRONOMETRO = 10_000;
 
 /** O bloco em andamento que esta aba conhece. O objeto é o mesmo enquanto o início for o mesmo. */
 interface Conhecido {
   id: number;
   iniciadoEm: string;
-  fim: Date;
+  duracao: number;
   materia: string;
   assunto: string | null;
+  cronometro?: Cronometro;
   /** Falso quando outra aba o tirou de andamento e esta ainda o mostra. */
   ativo: boolean;
   /** O fim deste início ainda não foi percebido: é quando se decide, uma vez, se há notificação. */
   armado: boolean;
 }
-/** O que uma aba conta às outras. */
-type Mensagem = DoBloco & { t: 'saiu' | 'voltou' };
+/** O que uma aba conta às outras. `mudou` = o bloco em andamento pode ser outro: quem recebe relê. */
+type Mensagem = (DoBloco & { t: 'saiu' | 'voltou' }) | { t: 'mudou' };
 
 export interface Lembrete {
-  /** O lembrete deste bloco está valendo: o fim chegou e ele continua em andamento. */
+  /** O lembrete deste bloco, sem cronômetro, está valendo: o fim chegou e ele continua em andamento. */
   lembra(p: DoBloco): boolean;
+  /** O cronômetro deste bloco, como o servidor o deu por último; nulo se não tem ou se o bloco saiu de andamento. */
+  cronometro(p: DoBloco): Cronometro | null;
   /** O que oferecer antes do fim: o botão, a resposta ao pedido feito para este início, ou nada. */
   oferta(p: DoBloco): 'pedir' | 'aceita' | 'negada' | null;
   /** Só a partir de um clique. Resolve quando o usuário responde. */
@@ -38,6 +45,12 @@ export interface Lembrete {
   aplicar(n: number, estado: EstadoProximo): void;
   /** Depois de `aplicar`: o servidor respondeu a um pedido que tira `p` de andamento ou o devolve; as outras abas ficam sabendo. */
   confirmar(p: DoBloco, estado: EstadoProximo): void;
+  /** Um bloco começou: as outras abas releem o estado. */
+  avisarComeco(): void;
+  /** Em volta de cada pedido da tela inicial, até depois de `aplicar`: com cronômetro, as buscas esperam o fim dele. */
+  enviando(sim: boolean): void;
+  /** A tela inicial mostra um bloco que começou com cronômetro: a busca segue mesmo que ele saia, porque pode voltar. */
+  naTela: RefObject<boolean>;
   /** O edital foi salvo: a exclusão da matéria tira o bloco de andamento. */
   conferirEdital(): Promise<void>;
   /** A tela inicial, quando está aberta: recebe o estado novo que a conferência do fim achou. */
@@ -46,7 +59,11 @@ export interface Lembrete {
 
 const mesmo = (a: DoBloco | null, b: DoBloco | null) => !!a && !!b && a.id === b.id && a.iniciadoEm === b.iniciadoEm;
 const temBloco = (p: DoBloco, e: EstadoProximo) => e.t === 'andamento' && mesmo(p, { id: e.bloco.id, iniciadoEm: e.iniciadoEm });
-const tagDe = (b: DoBloco) => `studly-${b.id}-${b.iniciadoEm}`;
+const terminou = (b: Conhecido, hora: Date) => !!b.cronometro && situacao(b.cronometro, b, hora) === 'terminado';
+/** Quando avisar; nulo se o cronômetro está pausado. */
+const fimDe = (b: Conhecido) => (b.cronometro ? fimDoCronometro(b.cronometro, b) : fimPrevisto(b.iniciadoEm, b.duracao));
+/** A do cronômetro diz também o acontecimento (D77). */
+const tagDe = (b: Conhecido) => `studly-${b.id}-${b.iniciadoEm}${b.cronometro ? '-terminou' : ''}`;
 /** Lida sempre na hora: pode mudar em outra aba ou nas configurações. */
 const permissao = (): NotificationPermission | null => ('Notification' in window ? Notification.permission : null);
 
@@ -67,6 +84,10 @@ export function useLembrete(aoClicar: () => void): Lembrete {
   /** O último início notificado: o relógio do computador pode ser atrasado. */
   const notificada = useRef('');
   const pedindo = useRef(false);
+  /** Pedidos da tela inicial em envio, e se uma busca ficou esperando por eles. */
+  const envios = useRef(0);
+  const buscaAdiada = useRef(false);
+  const naTela = useRef(false);
   /** O início para o qual o usuário respondeu ao pedido de permissão. */
   const respondido = useRef<DoBloco | null>(null);
   const canal = useRef<BroadcastChannel | null>(null);
@@ -83,7 +104,10 @@ export function useLembrete(aoClicar: () => void): Lembrete {
     if (notificada.current === tag || permissao() !== 'granted') return;
     notificada.current = tag;
     try {
-      const notificacao = new Notification('Fim previsto do bloco', { body: textoNotificacao(b), tag });
+      const notificacao = new Notification(b.cronometro ? TITULO_NOTIFICACAO_FIM : 'Fim previsto do bloco', {
+        body: b.cronometro ? textoNotificacaoFim(b) : textoNotificacao(b),
+        tag,
+      });
       notificacao.onclick = () => {
         window.focus();
         notificacao.close();
@@ -95,8 +119,11 @@ export function useLembrete(aoClicar: () => void): Lembrete {
     }
   };
 
-  /** O fim chegou, com permissão: confere se o bloco ainda está em andamento antes de notificar. */
-  const conferirFim = async (b: Conhecido) => {
+  /**
+   * O fim chegou: confere no servidor antes de notificar. Com cronômetro, outra aba pode tê-lo pausado: aí
+   * `aplicar` arma de novo, e nada além do cronômetro muda na tela (D87).
+   */
+  const conferirFim = async (b: Conhecido, notifica: boolean) => {
     const n = numerar();
     let r: Proximo | null;
     try {
@@ -107,8 +134,9 @@ export function useLembrete(aoClicar: () => void): Lembrete {
     // Registrado, desfeito ou trocado durante a espera.
     if (bloco.current !== b) return;
     if (r) aplicar(n, r.estado);
-    if (bloco.current === b && b.ativo) notificar(b);
-    else if (r && !temBloco(b, r.estado)) mostrar.current?.(r);
+    if (bloco.current === b && b.ativo) {
+      if (notifica && (!b.cronometro || terminou(b, new Date()))) notificar(b);
+    } else if (r && !b.cronometro && !temBloco(b, r.estado)) mostrar.current?.(r);
   };
 
   /** Olha o relógio. É aqui, uma vez por início, que se decide a notificação. */
@@ -116,9 +144,14 @@ export function useLembrete(aoClicar: () => void): Lembrete {
     const hora = new Date();
     setAgora(hora);
     const b = bloco.current;
-    if (!b?.armado || hora < b.fim) return;
+    if (!b?.armado) return;
+    const fim = fimDe(b);
+    if (!fim || hora < fim) return;
+    // Com cronômetro, o pedido em envio pode ser o de pausar: a decisão fica para depois dele.
+    if (b.cronometro && (!b.ativo || envios.current)) return;
     b.armado = false;
-    if (permissao() === 'granted' && !pedindo.current) void conferirFim(b);
+    const notifica = permissao() === 'granted' && !pedindo.current;
+    if (notifica || b.cronometro) void conferirFim(b, notifica);
   };
 
   /** Depois de qualquer mudança no bloco conhecido. */
@@ -139,16 +172,41 @@ export function useLembrete(aoClicar: () => void): Lembrete {
     if (e.t !== 'andamento' || e.iniciadoEm === null || e.semAssunto) bloco.current = null;
     else {
       const { id, materia, assunto, duracao } = e.bloco;
-      if (b && temBloco(b, e)) Object.assign(b, { materia, assunto, ativo: true });
-      else {
-        const fim = fimPrevisto(e.iniciadoEm, duracao);
-        bloco.current = { id, iniciadoEm: e.iniciadoEm, fim, materia, assunto, ativo: true, armado: new Date() < fim };
-      }
+      const { iniciadoEm, cronometro } = e;
+      if (b && temBloco(b, e)) Object.assign(b, { materia, assunto, duracao, cronometro, ativo: true });
+      else bloco.current = { id, iniciadoEm, duracao, materia, assunto, cronometro, ativo: true, armado: !cronometro && new Date() < fimPrevisto(iniciadoEm, duracao) };
+      // Pausado, corrigido ou ainda contando: o fim verdadeiro está por vir.
+      const atual = bloco.current!;
+      if (cronometro && !terminou(atual, new Date())) atual.armado = true;
     }
     acertar();
   };
 
-  const avisar = (t: Mensagem['t'], { id, iniciadoEm }: DoBloco) => canal.current?.postMessage({ t, id, iniciadoEm } satisfies Mensagem);
+  /** Relê o estado, sem mexer no painel. Falha: nada muda. */
+  const reler = async () => {
+    if (envios.current) {
+      buscaAdiada.current = true;
+      return;
+    }
+    const n = numerar();
+    try {
+      aplicar(n, (await api.proximo()).estado);
+    } catch {
+      // Com cronômetro, a volta seguinte tenta de novo.
+    }
+  };
+  const enviando = (sim: boolean) => {
+    envios.current += sim ? 1 : -1;
+    if (envios.current) return;
+    if (buscaAdiada.current) {
+      buscaAdiada.current = false;
+      void reler();
+    }
+    if (bloco.current?.cronometro) ver();
+  };
+
+  const avisar = (t: 'saiu' | 'voltou', { id, iniciadoEm }: DoBloco) => canal.current?.postMessage({ t, id, iniciadoEm } satisfies Mensagem);
+  const avisarMudou = () => canal.current?.postMessage({ t: 'mudou' } satisfies Mensagem);
 
   const confirmar = (p: DoBloco, e: EstadoProximo) => {
     const b = bloco.current;
@@ -166,6 +224,8 @@ export function useLembrete(aoClicar: () => void): Lembrete {
   };
 
   const conferirEdital = async () => {
+    // Antes de sair: outra aba pode lembrar de um bloco que esta não conhece.
+    avisarMudou();
     const b = bloco.current;
     if (!b) return;
     const n = numerar();
@@ -180,10 +240,14 @@ export function useLembrete(aoClicar: () => void): Lembrete {
   };
 
   const receber = (m: Mensagem) => {
+    if (m.t === 'mudou') return void reler();
     const b = bloco.current;
-    if (!b || !mesmo(b, m)) return;
+    const conhecido = !!b && mesmo(b, m);
     // O que já tinha sido pedido pode ter sido lido antes da mudança.
-    minimo.current = ultimoPedido.current + 1;
+    if (conhecido) minimo.current = ultimoPedido.current + 1;
+    // Corrigir muda o cronômetro; e esta aba pode não ter visto o bloco começar.
+    if (m.t === 'voltou' && !(conhecido && !b.cronometro)) return void reler();
+    if (!conhecido) return;
     b.ativo = m.t === 'voltou';
     acertar();
   };
@@ -204,15 +268,31 @@ export function useLembrete(aoClicar: () => void): Lembrete {
   }, []);
 
   const b = bloco.current;
-  useRelogio(ver, b && agora < b.fim ? b.fim : undefined);
+  const fim = b && fimDe(b);
+  useRelogio(ver, fim && agora < fim ? fim : undefined);
+  useRelogio(
+    () => {
+      if (bloco.current?.cronometro || naTela.current) void reler();
+    },
+    undefined,
+    BUSCA_CRONOMETRO,
+  );
 
-  const lembrando = !!b?.ativo && agora >= b.fim;
-  useEffect(() => {
-    document.title = lembrando ? TITULO_LEMBRETE : TITULO;
-  }, [lembrando]);
+  const vivo = b?.ativo ? b.cronometro : undefined;
+  const lembrando = !!b?.ativo && !vivo && agora >= fim!;
+  // Direto na página: um estado por segundo aqui redesenharia o app inteiro.
+  const escreverTitulo = useRef(() => {});
+  escreverTitulo.current = () => {
+    const titulo = vivo ? tituloCronometro(vivo, b!, new Date()) : lembrando ? TITULO_LEMBRETE : TITULO;
+    if (document.title !== titulo) document.title = titulo;
+  };
+  useEffect(() => escreverTitulo.current());
+  const contando = !!vivo && situacao(vivo, b!, agora) === 'contando';
+  useEffect(() => (contando ? aCadaSegundo(() => escreverTitulo.current()) : undefined), [contando]);
 
   return {
     lembra: (p) => lembrando && mesmo(b, p),
+    cronometro: (p) => (vivo && mesmo(b, p) ? vivo : null),
     oferta: (p) => {
       const atual = permissao();
       if (atual === 'default') return 'pedir';
@@ -231,13 +311,17 @@ export function useLembrete(aoClicar: () => void): Lembrete {
       respondido.current = { id: p.id, iniciadoEm: p.iniciadoEm };
       // Aceita só depois do fim: esse início não notifica mais.
       const atual = bloco.current;
-      if (atual && new Date() >= atual.fim) atual.armado = false;
+      const fim = atual && fimDe(atual);
+      if (atual && fim && new Date() >= fim) atual.armado = false;
       redesenhar();
       ver();
     },
     numerar,
     aplicar,
     confirmar,
+    avisarComeco: avisarMudou,
+    enviando,
+    naTela,
     conferirEdital,
     mostrar,
   };

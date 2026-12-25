@@ -1,12 +1,13 @@
-// Tela inicial (história 3.1): lê o próximo bloco, começa e desfaz o início. Registrar fica em registro.ts.
+// Tela inicial (história 3.1): lê o próximo bloco, começa, desfaz o início, pausa e continua o cronômetro (história 7.1). Registrar fica em registro.ts.
 // Cada pedido põe o ciclo em dia, confere e grava na mesma transação, com um só "agora".
 import type { DatabaseSync } from 'node:sqlite';
 import { agoraLocal, hojeLocal, type Cadastro } from '../shared/cadastro.ts';
 import { questoes } from '../shared/ciclo.ts';
 import { somarDias } from '../shared/entregas.ts';
-import type { EstadoProximo, PedidoComecar, PedidoDesfazer, Proximo } from '../shared/proximo.ts';
+import type { EstadoProximo, PedidoComecar, PedidoCronometro, PedidoDesfazer, Proximo } from '../shared/proximo.ts';
 import { lerCadastro } from './cadastro.ts';
 import { atualizarCiclo, devolverBloco, lerDia } from './ciclo.ts';
+import { apagarCronometro, continuarCronometro, iniciarCronometro, lerCronometro, pausarCronometro } from './cronometro.ts';
 import { transacao } from './db/open.ts';
 
 interface EmAndamento {
@@ -36,8 +37,17 @@ export function emAndamento(db: DatabaseSync, c: Cadastro): EmAndamento | undefi
   const revisao = atividade === 'revisao' ? { revisao: true as const } : {};
   const assunto = c.edital.flatMap((m) => m.assuntos).find((a) => a.id === assuntoId);
   const topicos = (assunto?.topicos ?? []).map((t) => ({ id: t.id!, nome: t.nome }));
+  const cronometro = iniciadoEm === null ? undefined : lerCronometro(db, b.id, iniciadoEm);
   return {
-    estado: { t: 'andamento', bloco: { ...b, ...revisao, questoes: questoes(b.duracao) }, dia, iniciadoEm, topicos, semAssunto: assuntoId === null },
+    estado: {
+      t: 'andamento',
+      bloco: { ...b, ...revisao, questoes: questoes(b.duracao) },
+      dia,
+      iniciadoEm,
+      topicos,
+      semAssunto: assuntoId === null,
+      ...(cronometro ? { cronometro } : {}),
+    },
     assuntoId,
   };
 }
@@ -97,16 +107,38 @@ export const textoOuNulo = (v: unknown) => v === null || typeof v === 'string';
 
 function ehComecar(v: unknown): v is PedidoComecar {
   const p = objeto(v);
-  return typeof p.materia === 'string' && textoOuNulo(p.assunto) && Number.isInteger(p.duracao) && Number.isInteger(p.leitura) && [undefined, true].includes(p.revisao as undefined);
+  return (
+    typeof p.materia === 'string' &&
+    textoOuNulo(p.assunto) &&
+    Number.isInteger(p.duracao) &&
+    Number.isInteger(p.leitura) &&
+    [undefined, true].includes(p.revisao as undefined) &&
+    [undefined, 'simples'].includes(p.cronometro as undefined)
+  );
 }
 function ehDesfazer(v: unknown): v is PedidoDesfazer {
   const p = objeto(v);
   return Number.isInteger(p.id) && textoOuNulo(p.iniciadoEm);
 }
+const ehCronometro = (v: unknown): v is PedidoCronometro => ehDesfazer(v) && v.iniciadoEm !== null;
+
+/**
+ * A hora do novo início. A sessão é achada pelo bloco e pelo início: recomeçar o bloco no segundo de uma
+ * sessão já registrada, ou antes dela com o relógio atrasado, grava 1 segundo depois da última.
+ */
+function inicioProprio(db: DatabaseSync, blocoId: number, agora: Date): string {
+  const hora = agoraLocal(agora);
+  const { ultimo } = db.prepare('SELECT MAX(iniciado_em) AS ultimo FROM registro_bloco WHERE bloco_id = ?').get(blocoId) as { ultimo: string | null };
+  if (ultimo === null || ultimo < hora) return hora;
+  const seguinte = new Date(ultimo);
+  seguinte.setSeconds(seguinte.getSeconds() + 1);
+  return agoraLocal(seguinte);
+}
 
 /**
  * Começa o próximo bloco se ele ainda é o que a tela mostrava (o conteúdo, não o id: uma edição
- * recria blocos iguais). Repetir o pedido mantém a primeira hora. Nulo se o corpo não tem a forma esperada.
+ * recria blocos iguais). Repetir o pedido mantém a primeira hora e o primeiro modo. O cronômetro começa
+ * na mesma transação; bloco sem assunto começa sem ele. Nulo se o corpo não tem a forma esperada.
  */
 export function comecar(db: DatabaseSync, pedido: unknown, agora: Date): Proximo | null {
   if (!ehComecar(pedido)) return null;
@@ -119,16 +151,21 @@ export function comecar(db: DatabaseSync, pedido: unknown, agora: Date): Proximo
     const { estado, assuntoId } = lerOferta(db, c, hoje);
     if (estado.t === 'andamento') return igual(estado.bloco) ? { estado } : { estado, aviso: 'outroEmAndamento' };
     if (estado.t !== 'bloco' || !igual(estado.bloco)) return { estado, aviso: 'proximoMudou' };
+    let id = estado.bloco.id;
+    let inicio = agoraLocal(agora);
     if (assuntoId !== undefined) {
       // Só entra no banco ao começar, e fora de qualquer ciclo: a sequência dele não muda. O tempo sai do dia planejado.
-      db.prepare(
+      const r = db.prepare(
         `INSERT INTO bloco_planejado (faixa, materia_id, assunto_id, atividade, duracao_min, ordem, estado, dia, iniciado_em)
          SELECT CASE m.faixa_base WHEN 1 THEN 'base' ELSE 'especifica' END, m.id, a.id, 'revisao', ?, 0, 'em_andamento', ?, ?
            FROM assunto a JOIN materia m ON m.id = a.materia_id WHERE a.id = ?`,
-      ).run(estado.bloco.duracao, estado.dia, agoraLocal(agora), assuntoId);
+      ).run(estado.bloco.duracao, estado.dia, inicio, assuntoId);
+      id = Number(r.lastInsertRowid);
     } else {
-      db.prepare("UPDATE bloco_planejado SET estado = 'em_andamento', iniciado_em = ? WHERE id = ?").run(agoraLocal(agora), estado.bloco.id);
+      inicio = inicioProprio(db, id, agora);
+      db.prepare("UPDATE bloco_planejado SET estado = 'em_andamento', iniciado_em = ? WHERE id = ?").run(inicio, id);
     }
+    if (pedido.cronometro && pedido.assunto !== null) iniciarCronometro(db, id, inicio, pedido.cronometro);
     return { estado: lerEstado(db, c, hoje) };
   });
 }
@@ -144,6 +181,8 @@ export function desfazer(db: DatabaseSync, pedido: unknown, agora: Date): Proxim
     const hoje = hojeLocal(agora);
     const atual = emAndamento(db, c)?.estado;
     const mesmo = atual?.bloco.id === pedido.id && atual.iniciadoEm === pedido.iniciadoEm;
+    // Antes de o bloco sair do banco: depois, o cronômetro já não teria o vínculo.
+    if (mesmo && pedido.iniciadoEm !== null) apagarCronometro(db, pedido.id, pedido.iniciadoEm);
     if (mesmo && !atual.bloco.revisao) devolverBloco(db, pedido.id, c, hoje);
     else {
       if (mesmo) db.prepare('DELETE FROM bloco_planejado WHERE id = ?').run(pedido.id);
@@ -153,3 +192,24 @@ export function desfazer(db: DatabaseSync, pedido: unknown, agora: Date): Proxim
     return atual && !mesmo ? { estado, aviso: 'andamentoMudou' } : { estado };
   });
 }
+
+/**
+ * Muda o cronômetro do bloco em andamento, se ele ainda é o que a tela mostrava. Pedido repetido, ou que
+ * chegou depois de o cronômetro mudar de estado, só devolve o estado atual. Nulo se o corpo não tem a forma esperada.
+ */
+function mudarCronometro(db: DatabaseSync, pedido: unknown, agora: Date, mudar: typeof pausarCronometro): Proximo | null {
+  if (!ehCronometro(pedido)) return null;
+  return transacao(db, () => {
+    const c = lerCadastro(db);
+    const atual = emAndamento(db, c)?.estado;
+    if (atual?.bloco.id === pedido.id && atual.iniciadoEm === pedido.iniciadoEm) {
+      mudar(db, pedido.id, { iniciadoEm: pedido.iniciadoEm, duracao: atual.bloco.duracao }, agora);
+      return { estado: emAndamento(db, c)!.estado };
+    }
+    const hoje = hojeLocal(agora);
+    atualizarCiclo(db, c, hoje);
+    return { estado: lerEstado(db, c, hoje), aviso: 'cronometroMudou' };
+  });
+}
+export const pausar = (db: DatabaseSync, pedido: unknown, agora: Date) => mudarCronometro(db, pedido, agora, pausarCronometro);
+export const continuar = (db: DatabaseSync, pedido: unknown, agora: Date) => mudarCronometro(db, pedido, agora, continuarCronometro);

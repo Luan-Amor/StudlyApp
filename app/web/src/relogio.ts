@@ -4,15 +4,15 @@ import { useEffect, useRef } from 'react';
 const ESPERA_MAX = 2 ** 31 - 1;
 
 /**
- * Chama `ao` a cada minuto, ao focar a janela e ao voltar à aba: para a tela notar que o dia virou.
+ * Chama `ao` a cada minuto (ou `cada` milissegundos), ao focar a janela e ao voltar à aba: para a tela notar que o dia virou.
  * Com `instante`, também quando o relógio chegar nele. Quem chama deixa de passá-lo depois que ele chegou.
  */
-export function useRelogio(ao: () => void, instante?: Date): void {
+export function useRelogio(ao: () => void, instante?: Date, cada = 60_000): void {
   const atual = useRef(ao);
   atual.current = ao;
   useEffect(() => {
     const ver = () => atual.current();
-    const t = setInterval(ver, 60_000);
+    const t = setInterval(ver, cada);
     window.addEventListener('focus', ver);
     document.addEventListener('visibilitychange', ver);
     return () => {
@@ -20,7 +20,7 @@ export function useRelogio(ao: () => void, instante?: Date): void {
       window.removeEventListener('focus', ver);
       document.removeEventListener('visibilitychange', ver);
     };
-  }, []);
+  }, [cada]);
 
   const ms = instante?.getTime();
   useEffect(() => {
@@ -34,4 +34,17 @@ export function useRelogio(ao: () => void, instante?: Date): void {
     armar();
     return () => clearTimeout(t);
   }, [ms]);
+}
+
+/** Chama `ao` na virada de cada segundo do relógio. Devolve como parar. */
+export function aCadaSegundo(ao: () => void): () => void {
+  let t: ReturnType<typeof setTimeout>;
+  const armar = () => {
+    t = setTimeout(() => {
+      ao();
+      armar();
+    }, 1000 - (Date.now() % 1000));
+  };
+  armar();
+  return () => clearTimeout(t);
 }

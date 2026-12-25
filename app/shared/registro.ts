@@ -3,6 +3,7 @@
 // informa "agora".
 import type { Situacao } from './caderno.ts';
 import { dataBr, diaMes, diasAte, hojeLocal, limiteMinutos, plural } from './cadastro.ts';
+import { textoPausas, type TipoPausa } from './cronometro.ts';
 
 /** Questões novas para o bloco contar como concluído (INV-5). */
 export const NOVAS_MIN = 10;
@@ -33,6 +34,8 @@ export interface PedidoRegistro extends NumerosDigitados {
   comeco?: Comeco;
   /** Nulo = "O assunto todo", ou assunto com menos de dois tópicos. */
   topico: number | null;
+  /** O tempo é o contado pelo cronômetro, sem o usuário mexer no campo. Ausente sem cronômetro. */
+  tempoContado?: boolean;
   /** Só confere se o pedido foi gravado; nunca grava. */
   soConferir?: boolean;
 }
@@ -207,6 +210,8 @@ export function textoConta(bloco: { duracao: number; leitura: number }, comeco: 
 export interface ValoresGravados extends Numeros {
   comeco: Comeco;
   topico: number | null;
+  /** Presente se o tempo foi o contado pelo cronômetro, sem mudança; ausente = informado à mão. */
+  ajustado?: 0;
 }
 
 /** A sessão gravada, para o resumo. */
@@ -229,7 +234,9 @@ export interface Resumo {
    * O que falta para "Corrigir registro": o bloco e os outros valores gravados. Ausente = não dá para
    * corrigir: o bloco não tinha hora de início, ou não está mais no ciclo.
    */
-  corrigir?: { id: number; iniciadoEm: string } & Pick<ValoresGravados, 'tempo' | 'comeco' | 'topico'>;
+  corrigir?: { id: number; iniciadoEm: string } & Pick<ValoresGravados, 'tempo' | 'comeco' | 'topico' | 'ajustado'>;
+  /** Segundos de cada tipo de pausa do cronômetro. Ausente se não houve. */
+  pausas?: Partial<Record<TipoPausa, number>>;
 }
 
 /** Matéria e assunto do resumo; o nome do que saiu do edital não aparece. */
@@ -259,7 +266,7 @@ function fraseDaRevisao(r: Resumo): string {
   return `Próxima revisão em ${s.degrau} dias, ${dataBr(s.data)}.`;
 }
 
-/** Acerto limpo, se o bloco contou e se o dia contou, conforme o dia de `agora`. */
+/** Acerto limpo, se o bloco contou e se o dia contou, conforme o dia de `agora`; por último, as pausas. */
 export function textoResumo(r: Resumo, agora: Date): string {
   const retirado = r.materia === null || r.assunto === null;
   const naoVolta = 'O assunto saiu do edital, então o bloco não volta para o ciclo.';
@@ -286,5 +293,5 @@ export function textoResumo(r: Resumo, agora: Date): string {
     if (refeitas) frases.unshift(`Refeitas: ${plural(refeitasCertas, 'certa', 'certas')} de ${refeitas}.`);
     frases.push(fraseDaRevisao(r));
   }
-  return [...frases, fraseDoDia(r, hojeLocal(agora))].join(' ');
+  return [...frases, fraseDoDia(r, hojeLocal(agora)), textoPausas(r.pausas ?? {})].filter(Boolean).join(' ');
 }

@@ -2,6 +2,17 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEv
 import { flushSync } from 'react-dom';
 import { agoraLocal, hojeLocal, tempo } from '../../shared/cadastro.ts';
 import {
+  minutosContados,
+  proximoMinuto,
+  situacao,
+  textoContagem,
+  textoHorarioCronometro,
+  textoTerminado,
+  type BlocoContado,
+  type Cronometro,
+  type ModoCronometro,
+} from '../../shared/cronometro.ts';
+import {
   fimPrevisto,
   textoAtividade,
   textoFiltro,
@@ -29,9 +40,10 @@ import {
   Registro,
   type DoBloco,
   type Rascunho,
+  type TempoContado,
 } from './Registro.tsx';
-import type { Lembrete } from './lembrete.ts';
-import { useRelogio } from './relogio.ts';
+import { BUSCA_CRONOMETRO, type Lembrete } from './lembrete.ts';
+import { aCadaSegundo, useRelogio } from './relogio.ts';
 
 /** A resposta com o plano que o bloco registrado tinha, se esta aba o guardou. */
 type Resposta = Proximo & { plano?: PlanoBloco };
@@ -44,13 +56,41 @@ const AVISOS: Record<AvisoProximo, string> = {
   jaRegistrado: 'Este bloco já estava registrado. Vale o primeiro registro.',
   registroMudou: 'O bloco em andamento mudou enquanto esta tela estava aberta. O registro não foi salvo.',
   cicloMudou: 'O ciclo mudou enquanto esta tela estava aberta. O registro ficou como estava.',
+  cronometroMudou: 'O bloco em andamento mudou enquanto esta tela estava aberta. O cronômetro não mudou.',
 };
 const FALHA_COMECAR = 'Não consegui começar o bloco. Confira se o app ainda está rodando e tente de novo.';
 const FALHA_REGISTRAR =
   'Não consegui salvar o registro. O que você digitou continua nesta tela. Confira se o app ainda está rodando e tente de novo.';
 const FALHA_DESFAZER = 'Não consegui desfazer o início. Confira se o app ainda está rodando e tente de novo.';
 const FALHA_CORRIGIR = 'Não consegui abrir o registro para corrigir. Confira se o app ainda está rodando e tente de novo.';
+const FALHA_PAUSAR = 'Não consegui pausar o cronômetro. Confira se o app ainda está rodando e tente de novo.';
+const FALHA_CONTINUAR = 'Não consegui continuar o cronômetro. Confira se o app ainda está rodando e tente de novo.';
 const ID_REGISTRAR = 'registrar-bloco';
+const ID_CRONOMETRO = 'mudar-cronometro';
+
+// A última opção marcada neste navegador (D74) --------------------------------
+
+type Opcao = 'sem' | ModoCronometro;
+const OPCOES: { valor: Opcao; rotulo: string }[] = [
+  { valor: 'sem', rotulo: 'Sem cronômetro' },
+  { valor: 'simples', rotulo: 'Com cronômetro' },
+];
+const OPCAO = 'studly.cronometro';
+function lerOpcao(): Opcao {
+  try {
+    const v = localStorage.getItem(OPCAO);
+    return OPCOES.find((o) => o.valor === v)?.valor ?? 'sem';
+  } catch {
+    return 'sem';
+  }
+}
+function guardarOpcao(o: Opcao): void {
+  try {
+    localStorage.setItem(OPCAO, o);
+  } catch {
+    // Sem onde guardar: vale só enquanto esta tela estiver aberta.
+  }
+}
 
 /** O bloco do rascunho, ou do pedido guardado, é o que está em andamento. */
 const emAndamento = (p: DoBloco, tela: Tela) => tela.t === 'andamento' && tela.bloco.id === p.id && tela.iniciadoEm === p.iniciadoEm;
@@ -84,6 +124,7 @@ export function Inicio({
   const diaDaTela = useRef('');
   const [resumo, setResumo] = useState<(Resumo & { plano?: PlanoBloco }) | null>(null);
   const [rascunho, setRascunho] = useState<Rascunho | null>(lerRascunho);
+  const [opcao, setOpcao] = useState(lerOpcao);
 
   /**
    * O último registro enviado ficou sem resposta e o bloco dele não está mais em andamento: pergunta ao
@@ -129,6 +170,7 @@ export function Inicio({
     const ordem = lembrete.numerar();
     const dia = hojeLocal();
     esperando.current = true;
+    lembrete.enviando(true);
     let r: R | null;
     try {
       r = await enviar();
@@ -139,7 +181,9 @@ export function Inicio({
     if (r && !('erros' in r)) {
       lembrete.aplicar(ordem, r.estado);
       if (mexido) lembrete.confirmar(mexido, r.estado);
+      if (comecando && r.estado.t === 'andamento' && !r.aviso) lembrete.avisarComeco();
     }
+    lembrete.enviando(false);
     if (n !== pedido.current) return null;
     if (!r || 'erros' in r) {
       esperando.current = false;
@@ -190,8 +234,26 @@ export function Inicio({
     };
   });
 
-  const fim = tela.t === 'andamento' && tela.iniciadoEm !== null ? fimPrevisto(tela.iniciadoEm, tela.bloco.duracao) : null;
-  const antesDoFim = fim !== null && agora < fim;
+  // O bloco vem de `tela`; o cronômetro, sempre do lembrete, que o acompanha em outras abas. `tela` com
+  // cronômetro e lembrete sem ele: outra aba tirou o bloco de andamento, e só o cronômetro some (D87).
+  const crono = tela.t === 'andamento' && tela.iniciadoEm !== null && tela.cronometro
+    ? { id: tela.bloco.id, iniciadoEm: tela.iniciadoEm, duracao: tela.bloco.duracao, daTela: tela.cronometro }
+    : null;
+  const vivo = crono && lembrete.cronometro(crono);
+  const estadoCrono = vivo && situacao(vivo, crono, agora);
+  /** O último tempo contado que esta tela mostrou: fica no campo se o bloco sair. */
+  const ultimoContado = useRef<{ p: DoBloco; contado: TempoContado } | null>(null);
+  const contadoDe = (c: Cronometro, b: BlocoContado): TempoContado => ({ minutos: minutosContados(c, b, agora), parado: c.paradoEm !== null });
+  if (vivo) ultimoContado.current = { p: { id: crono.id, iniciadoEm: crono.iniciadoEm }, contado: contadoDe(vivo, crono) };
+  useEffect(() => {
+    lembrete.naTela.current = crono !== null;
+    return () => {
+      lembrete.naTela.current = false;
+    };
+  });
+
+  const fim = tela.t === 'andamento' && tela.iniciadoEm !== null && !crono ? fimPrevisto(tela.iniciadoEm, tela.bloco.duracao) : null;
+  const antesDoFim = crono ? vivo !== null && estadoCrono !== 'terminado' : fim !== null && agora < fim;
   useRelogio(() => {
     setAgora(new Date());
     const mostraEstado = tela.t !== 'abrindo' && tela.t !== 'falha';
@@ -199,7 +261,7 @@ export function Inicio({
     const enviado = lerEnviado();
     const faltaConferir = !!enviado && !emAndamento(enviado.pedido, tela);
     if (faltaConferir || diaDaTela.current !== hojeLocal()) void buscarSozinho();
-  }, antesDoFim ? fim : undefined);
+  }, (vivo ? proximoMinuto(vivo, crono!, agora) : antesDoFim && fim) || undefined, crono ? BUSCA_CRONOMETRO : undefined);
 
   useLayoutEffect(() => {
     if (focos) alvoDoFoco.current()?.focus();
@@ -209,9 +271,9 @@ export function Inicio({
     setFocos((n) => n + 1);
   };
 
-  // "Avisar no fim do bloco" some sozinho quando o fim chega: se o foco estava nele, vai ao título.
+  // "Avisar no fim do bloco" some sozinho quando o fim chega, e o botão do cronômetro, também se o bloco sai: se o foco estava nele, vai ao título.
   const perdeuFoco = useRef(false);
-  const refAvisar = useCallback(
+  const refSome = useCallback(
     (botao: HTMLButtonElement) => () => {
       // Ainda na página: o React solta a referência antes de remover o elemento.
       if (document.activeElement === botao) perdeuFoco.current = true;
@@ -229,7 +291,11 @@ export function Inicio({
     e: MouseEvent,
     enviar: () => Promise<Proximo>,
     falha: string,
-    { depois = noTitulo, ...opcoes }: { comecando?: boolean; mexido?: DoBloco; depois?: () => HTMLElement | null },
+    {
+      depois = noTitulo,
+      seFalhar,
+      ...opcoes
+    }: { comecando?: boolean; mexido?: DoBloco; depois?: () => HTMLElement | null; seFalhar?: () => HTMLElement | null },
   ) => {
     // Segundo clique de um clique duplo: cairia no botão que acabou de entrar no lugar do primeiro.
     if (e.detail > 1) return;
@@ -240,7 +306,7 @@ export function Inicio({
     setEnviando(false);
     // Se deu certo, o botão saiu da tela: o foco vai ao título, e não ao botão que entrou no lugar.
     // Se falhou, volta ao botão: desabilitá-lo tira o foco dele em alguns navegadores.
-    focar(deuCerto ? depois : () => botao);
+    focar(deuCerto ? depois : (seFalhar ?? (() => botao)));
   };
 
   const mudarRascunho = (r: Rascunho) => {
@@ -278,6 +344,19 @@ export function Inicio({
       { mexido: { id, iniciadoEm }, depois: () => primeiroCampo() ?? titulo.current },
     );
   };
+
+  /** O foco volta ao botão, que é o mesmo com outro rótulo, se ninguém o levou para outro lugar. */
+  const noCronometro = () => {
+    const b = document.getElementById(ID_CRONOMETRO);
+    const f = document.activeElement;
+    if (f && f !== document.body && f !== b) return null;
+    return b ?? titulo.current;
+  };
+  const mudarCronometro = (e: MouseEvent, { id, iniciadoEm }: { id: number; iniciadoEm: string }, pausado: boolean) =>
+    void agir(e, () => (pausado ? api.continuar : api.pausar)({ id, iniciadoEm }), pausado ? FALHA_CONTINUAR : FALHA_PAUSAR, {
+      depois: noCronometro,
+      seFalhar: noCronometro,
+    });
 
   const avisarNoFim = async (e: MouseEvent, p: DoBloco) => {
     if (e.detail > 1) return;
@@ -371,12 +450,37 @@ export function Inicio({
           <>
             {outroDia && <p>{outroDia}</p>}
             <Painel bloco={bloco}>
+              {bloco.assunto !== null && (
+                <fieldset>
+                  <legend>Cronômetro</legend>
+                  <div className="chips">
+                    {OPCOES.map((o) => (
+                      <label key={o.valor}>
+                        <input
+                          type="radio"
+                          name="cronometro"
+                          checked={opcao === o.valor}
+                          disabled={enviando}
+                          onChange={() => {
+                            guardarOpcao(o.valor);
+                            setOpcao(o.valor);
+                          }}
+                        />
+                        {o.rotulo}
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              )}
               <button
                 key="comecar"
                 type="button"
                 className="btn pri"
                 disabled={enviando}
-                onClick={(e) => void agir(e, () => api.comecar(bloco), FALHA_COMECAR, { comecando: true })}
+                onClick={(e) => {
+                  const cronometro = opcao !== 'sem' && bloco.assunto !== null ? opcao : undefined;
+                  void agir(e, () => api.comecar({ ...bloco, cronometro }), FALHA_COMECAR, { comecando: true });
+                }}
               >
                 Começar
               </button>
@@ -389,13 +493,38 @@ export function Inicio({
         const este: DoBloco = { id: bloco.id, iniciadoEm };
         const r = rascunho && emAndamento(rascunho, tela) ? rascunho : rascunhoVazio(bloco.id, iniciadoEm);
         const lembra = lembrete.lembra(este);
+        const ultimo = ultimoContado.current;
+        const contado = crono ? (ultimo && emAndamento(ultimo.p, tela) ? ultimo.contado : contadoDe(crono.daTela, crono)) : undefined;
         const oferta = antesDoFim && !lembra && !semAssunto ? lembrete.oferta(este) : null;
         return (
           <Painel bloco={bloco}>
-            {iniciadoEm !== null && <p className="num">{textoHorario(iniciadoEm, bloco.duracao, agora)}</p>}
+            {iniciadoEm !== null && (
+              <p className="num">{crono ? textoHorarioCronometro(vivo, crono, agora) : textoHorario(iniciadoEm, bloco.duracao, agora)}</p>
+            )}
             {/* Fora do formulário e sempre no painel: o lembrete é anunciado uma vez, quando o fim chega. */}
             {iniciadoEm !== null && !semAssunto && (
-              <div role="status">{lembra && <p>O fim previsto chegou. Registre o bloco quando terminar.</p>}</div>
+              <div role="status">
+                {lembra && <p>O fim previsto chegou. Registre o bloco quando terminar.</p>}
+                {/* Só o estado: a contagem mudaria a cada segundo, e seria lida toda vez. */}
+                {estadoCrono === 'terminado' && <p>{textoTerminado(bloco.duracao)}</p>}
+                {estadoCrono === 'contando' && <span className="sr">Cronômetro contando.</span>}
+                {estadoCrono === 'pausado' && <span className="sr">Cronômetro pausado.</span>}
+              </div>
+            )}
+            {vivo && estadoCrono !== 'terminado' && (
+              <div className="cronometro">
+                <Contagem cronometro={vivo} bloco={crono!} contando={estadoCrono === 'contando'} />
+                <button
+                  id={ID_CRONOMETRO}
+                  type="button"
+                  ref={refSome}
+                  className="btn"
+                  disabled={enviando}
+                  onClick={(e) => mudarCronometro(e, crono!, estadoCrono === 'pausado')}
+                >
+                  {estadoCrono === 'pausado' ? 'Continuar' : 'Pausar'}
+                </button>
+              </div>
             )}
             {r.aberto && !semAssunto ? (
               <Registro
@@ -403,6 +532,7 @@ export function Inicio({
                 bloco={bloco}
                 topicos={topicos}
                 agora={agora}
+                contado={contado}
                 rascunho={r}
                 enviando={enviando}
                 aoMudar={mudarRascunho}
@@ -411,7 +541,7 @@ export function Inicio({
               />
             ) : (
               <>
-                {!lembra && (
+                {!lembra && estadoCrono !== 'terminado' && (
                   <p className={semAssunto ? undefined : 'small muted'}>
                     {semAssunto
                       ? 'O assunto deste bloco saiu do edital, e o registro precisa de um. Desfaça o início para seguir com o próximo bloco.'
@@ -421,11 +551,11 @@ export function Inicio({
                 {oferta && (
                   <p className="small">
                     {oferta === 'pedir' ? (
-                      <button type="button" ref={refAvisar} className="link" onClick={(e) => void avisarNoFim(e, este)}>
-                        Avisar no fim do bloco
+                      <button type="button" ref={refSome} className="link" onClick={(e) => void avisarNoFim(e, este)}>
+                        {crono ? 'Avisar quando pausar ou terminar' : 'Avisar no fim do bloco'}
                       </button>
                     ) : oferta === 'aceita' ? (
-                      `O aviso vai aparecer às ${agoraLocal(fim!).slice(11, 16)}.`
+                      crono ? 'O aviso vai aparecer quando o cronômetro pausar ou terminar.' : `O aviso vai aparecer às ${agoraLocal(fim!).slice(11, 16)}.`
                     ) : (
                       'O navegador bloqueou as notificações. O lembrete aparece nesta tela e no título da aba.'
                     )}
@@ -512,6 +642,17 @@ export function Inicio({
       </section>
       {conteudo()}
     </main>
+  );
+}
+
+/** Quanto falta, à parte: só ela é redesenhada a cada segundo. `timer` não é lido sozinho pelo leitor de tela. */
+function Contagem({ cronometro, bloco, contando }: { cronometro: Cronometro; bloco: BlocoContado; contando: boolean }) {
+  const [, setTique] = useState(0);
+  useEffect(() => (contando ? aCadaSegundo(() => setTique((n) => n + 1)) : undefined), [contando]);
+  return (
+    <p className="num" role="timer">
+      {textoContagem(cronometro, bloco, new Date())}
+    </p>
   );
 }
 

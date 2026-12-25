@@ -2,6 +2,7 @@
 // nada, e conta os dias estudados. "Sessão" são os registros gravados de uma vez, um ou dois, com o mesmo início.
 import type { DatabaseSync } from 'node:sqlite';
 import { agoraLocal, dataValida, hojeLocal, type Cadastro } from '../shared/cadastro.ts';
+import { minutosContados, somarPausas } from '../shared/cronometro.ts';
 import type { AvisoProximo, PedidoCorrigir, PlanoBloco, Proximo } from '../shared/proximo.ts';
 import {
   conferir,
@@ -18,6 +19,7 @@ import {
 import { situacaoDe } from './caderno.ts';
 import { lerCadastro } from './cadastro.ts';
 import { atualizarCiclo, devolverBloco, voltarCiclo } from './ciclo.ts';
+import { lerCronometro, pararCronometro } from './cronometro.ts';
 import { transacao } from './db/open.ts';
 import { emAndamento, lerEstado, objeto, textoOuNulo } from './proximo.ts';
 
@@ -33,6 +35,7 @@ function ehRegistro(v: unknown): v is PedidoRegistro {
     [p.refeitas, p.refeitasCertas].every((v) => v === undefined || digitado(v)) &&
     COMECOS.includes(p.comeco) &&
     (p.topico === null || Number.isInteger(p.topico)) &&
+    (p.tempoContado === undefined || typeof p.tempoContado === 'boolean') &&
     (p.soConferir === undefined || typeof p.soConferir === 'boolean')
   );
 }
@@ -73,6 +76,8 @@ interface Sessao {
   chutes: number;
   consultadas: number;
   minutos: number;
+  /** 0 ou 1. */
+  ajustado: number;
 }
 
 /** A sessão com esse início entre os registros do bloco; com `soltos`, também entre os que perderam o bloco. */
@@ -84,7 +89,7 @@ const lerSessao = (db: DatabaseSync, blocoId: number, inicio: string, soltos: bo
               CASE WHEN SUM(atividade = 'leitura') THEN 'leitura' WHEN SUM(atividade = 'resumo') THEN 'resumo' ELSE 'direto' END AS comeco,
               MAX(atividade = 'revisao') AS revisao, SUM(refeitas) AS refeitas, SUM(refeitas_certas) AS refeitasCertas,
               SUM(novas) AS novas, SUM(novas_certas) AS certas, SUM(novas_chutes) AS chutes,
-              SUM(novas_consultadas) AS consultadas, SUM(minutos) AS minutos
+              SUM(novas_consultadas) AS consultadas, SUM(minutos) AS minutos, MAX(ajustado) AS ajustado
          FROM registro_bloco
         WHERE iniciado_em = ? AND (bloco_id = ? ${soltos ? 'OR bloco_id IS NULL' : ''})
         GROUP BY iniciado_em`,
@@ -143,6 +148,9 @@ function igual(c: Cadastro, s: Sessao, p: PedidoRegistro, n: Numeros): boolean {
   );
 }
 
+/** O tempo foi o contado pelo cronômetro, sem mudança. */
+const semAjuste = (s: Sessao): { ajustado?: 0 } => (s.ajustado ? {} : { ajustado: 0 });
+
 /** O resumo da sessão, para quem a pediu com o bloco e o início dados. */
 function resumoDe(db: DatabaseSync, s: Sessao, p: Pick<PedidoRegistro, 'id' | 'iniciadoEm'>): Resumo {
   const dia = s.iniciadoEm.slice(0, 10);
@@ -154,8 +162,9 @@ function resumoDe(db: DatabaseSync, s: Sessao, p: Pick<PedidoRegistro, 'id' | 'i
     .get(s.assuntoId) as Pick<Resumo, 'materia' | 'assunto'>;
   const corrigir =
     p.iniciadoEm !== null && s.blocoId === p.id && corrigivel(db, p.id)
-      ? { corrigir: { id: p.id, iniciadoEm: p.iniciadoEm, tempo: s.minutos, comeco: s.comeco, topico: s.topicoId } }
+      ? { corrigir: { id: p.id, iniciadoEm: p.iniciadoEm, tempo: s.minutos, comeco: s.comeco, topico: s.topicoId, ...semAjuste(s) } }
       : {};
+  const pausas = somarPausas(lerCronometro(db, s.blocoId, s.iniciadoEm)?.pausas ?? []);
   return {
     materia: nomes.materia,
     assunto: nomes.assunto,
@@ -169,6 +178,7 @@ function resumoDe(db: DatabaseSync, s: Sessao, p: Pick<PedidoRegistro, 'id' | 'i
       : {}),
     diaConta: diasEstudados(db, dia, dia)!.total > 0,
     ...corrigir,
+    ...(Object.keys(pausas).length ? { pausas } : {}),
   };
 }
 
@@ -210,6 +220,11 @@ export function registrar(db: DatabaseSync, pedido: unknown, agora: Date): Proxi
 
     // Os registros entram antes de o ciclo ser posto em dia: o ciclo seguinte já os vê.
     const inicio = pedido.iniciadoEm ?? agoraLocal(agora);
+    // Medido antes de parar o cronômetro e de o ciclo mudar a duração de um parcial. O servidor não
+    // acredita em um tempo maior do que contou, mas também não o recusa (D83).
+    const { cronometro } = atual.estado;
+    const aceito = cronometro && pedido.tempoContado === true && n.tempo <= minutosContados(cronometro, { iniciadoEm: inicio, duracao: bloco.duracao }, agora);
+    if (cronometro) pararCronometro(db, bloco.id, inicio, agora);
     const partes = bloco.revisao
       ? [{ atividade: 'revisao', minutos: n.tempo }]
       : dividirMinutos(bloco, pedido.comeco ?? 'direto', n.feitas, n.tempo);
@@ -217,12 +232,12 @@ export function registrar(db: DatabaseSync, pedido: unknown, agora: Date): Proxi
     const grava = db.prepare(
       `INSERT INTO registro_bloco (bloco_id, assunto_id, topico_id, atividade, tempo_tipo, iniciado_em, minutos,
                                    refeitas, refeitas_certas, novas, novas_certas, novas_chutes, novas_consultadas, ajustado)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     for (const { atividade, minutos } of partes) {
       const numeros = atividade === 'questoes' || atividade === 'revisao' ? [n.feitas, n.certas, n.chute, n.consulta] : [0, 0, 0, 0];
       const tipo = atividade === 'leitura' ? 'passivo' : 'ativo'; // INV-10
-      grava.run(bloco.id, assuntoId, topicoId, atividade, tipo, inicio, minutos, ...refeitas, ...numeros);
+      grava.run(bloco.id, assuntoId, topicoId, atividade, tipo, inicio, minutos, ...refeitas, ...numeros, aceito ? 0 : 1);
     }
     if (n.feitas >= NOVAS_MIN || bloco.revisao) {
       db.prepare("UPDATE bloco_planejado SET estado = 'feito' WHERE id = ?").run(bloco.id);
@@ -239,7 +254,7 @@ export function registrar(db: DatabaseSync, pedido: unknown, agora: Date): Proxi
 /**
  * Apaga a sessão recém-gravada, põe o bloco em andamento com o mesmo início e desfaz o que ela mudou no
  * ciclo. Só vale para a última sessão, com o bloco ainda no ciclo e nenhum outro em andamento. Repetir o
- * pedido devolve o estado. Nulo se o corpo não tem a forma esperada.
+ * pedido devolve o estado. O cronômetro volta parado na hora do registro, ou terminado (D89). Nulo se o corpo não tem a forma esperada.
  */
 export function corrigir(db: DatabaseSync, pedido: unknown, agora: Date): Proximo | null {
   if (!ehCorrigir(pedido)) return null;
@@ -279,6 +294,7 @@ export function corrigir(db: DatabaseSync, pedido: unknown, agora: Date): Proxim
         tempo: s.minutos,
         comeco: s.comeco,
         topico: s.topicoId,
+        ...semAjuste(s),
       },
     };
   });

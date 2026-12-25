@@ -6,7 +6,7 @@ import { hojeLocal } from '../shared/cadastro.ts';
 import { openDb, resolveDbPath, schemaVersion, transacao } from './db/open.ts';
 import { concluir, lerCadastro, salvarEdital, salvarProva, salvarSemana, type Resultado } from './cadastro.ts';
 import { atualizarCiclo, lerCiclo } from './ciclo.ts';
-import { comecar, desfazer, proximoEmDia } from './proximo.ts';
+import { comecar, continuar, desfazer, pausar, proximoEmDia } from './proximo.ts';
 import { lerCaderno } from './caderno.ts';
 import { editalFechado, lerEntregas } from './entregas.ts';
 import { corrigir, diasEstudados, registrar } from './registro.ts';
@@ -26,10 +26,14 @@ const MIME: Record<string, string> = {
   '.woff2': 'font/woff2',
 };
 
+export type Relogio = () => Date;
+
 export interface StartOptions {
   port?: number;
   dbPath?: string;
   webDir?: string;
+  /** Relógio do servidor; só os testes o trocam. */
+  agora?: Relogio;
 }
 
 export interface Running {
@@ -100,14 +104,14 @@ function responder(res: ServerResponse, r: Resultado): void {
   else sendJson(res, r.status, { erros: r.erros });
 }
 
-const SECOES = {
+const SECOES: Record<string, (db: DatabaseSync, corpo: unknown, hoje: string, agora: Date) => Resultado> = {
   '/api/cadastro/edital': salvarEdital,
   '/api/cadastro/prova': salvarProva,
   '/api/cadastro/semana': salvarSemana,
-} as const;
+};
 
 /** Rotas /api/cadastro*; false se a rota não for do cadastro. */
-async function rotaCadastro(db: DatabaseSync, req: IncomingMessage, res: ServerResponse, path: string): Promise<boolean> {
+async function rotaCadastro(db: DatabaseSync, relogio: Relogio, req: IncomingMessage, res: ServerResponse, path: string): Promise<boolean> {
   if (path === '/api/cadastro') {
     if (req.method !== 'GET') return metodo(res);
     sendJson(res, 200, lerCadastro(db));
@@ -116,7 +120,8 @@ async function rotaCadastro(db: DatabaseSync, req: IncomingMessage, res: ServerR
   if (path === '/api/cadastro/concluir') {
     if (req.method !== 'POST') return metodo(res);
     await lerJson(req);
-    responder(res, concluir(db));
+    const agora = relogio();
+    responder(res, concluir(db, hojeLocal(agora), agora));
     return true;
   }
   if (Object.hasOwn(SECOES, path)) {
@@ -126,17 +131,18 @@ async function rotaCadastro(db: DatabaseSync, req: IncomingMessage, res: ServerR
       sendJson(res, 400, { erros: ['corpo JSON inválido'] });
       return true;
     }
-    responder(res, SECOES[path as keyof typeof SECOES](db, corpo.valor));
+    const agora = relogio();
+    responder(res, SECOES[path](db, corpo.valor, hojeLocal(agora), agora));
     return true;
   }
   return false;
 }
 
 /** O ciclo depois de replanejar o atraso e, se for o caso, gerar o seguinte. */
-function cicloEmDia(db: DatabaseSync) {
+function cicloEmDia(db: DatabaseSync, agora: Date) {
   return transacao(db, () => {
     const c = lerCadastro(db);
-    const hoje = hojeLocal();
+    const hoje = hojeLocal(agora);
     atualizarCiclo(db, c, hoje);
     return lerCiclo(db, c, hoje);
   });
@@ -147,19 +153,21 @@ const ACOES = {
   '/api/proximo/desfazer': desfazer,
   '/api/proximo/registrar': registrar,
   '/api/proximo/corrigir': corrigir,
+  '/api/proximo/pausar': pausar,
+  '/api/proximo/continuar': continuar,
 } as const;
 
 /** Rotas /api/proximo*, que devolvem o estado da tela inicial ou, em Registrar, o motivo de cada campo recusado; false se a rota for outra. */
-async function rotaProximo(db: DatabaseSync, req: IncomingMessage, res: ServerResponse, path: string): Promise<boolean> {
+async function rotaProximo(db: DatabaseSync, relogio: Relogio, req: IncomingMessage, res: ServerResponse, path: string): Promise<boolean> {
   if (path === '/api/proximo') {
     if (req.method !== 'GET') return metodo(res);
-    sendJson(res, 200, proximoEmDia(db, new Date()));
+    sendJson(res, 200, proximoEmDia(db, relogio()));
     return true;
   }
   if (Object.hasOwn(ACOES, path)) {
     if (req.method !== 'POST') return metodo(res);
     const corpo = await lerJson(req);
-    const r = corpo.ok ? ACOES[path as keyof typeof ACOES](db, corpo.valor, new Date()) : null;
+    const r = corpo.ok ? ACOES[path as keyof typeof ACOES](db, corpo.valor, relogio()) : null;
     if (r) sendJson(res, 'erros' in r ? 422 : 200, r);
     else sendJson(res, 400, { erros: ['corpo inválido'] });
     return true;
@@ -172,7 +180,7 @@ function metodo(res: ServerResponse): true {
   return true;
 }
 
-export function createHandler(db: DatabaseSync, webDir: string) {
+export function createHandler(db: DatabaseSync, webDir: string, relogio: Relogio = () => new Date()) {
   return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     const url = new URL(req.url ?? '/', 'http://localhost');
     if (url.pathname.startsWith('/api/')) {
@@ -182,7 +190,7 @@ export function createHandler(db: DatabaseSync, webDir: string) {
       }
       if (url.pathname === '/api/ciclo') {
         if (req.method !== 'GET') metodo(res);
-        else sendJson(res, 200, cicloEmDia(db));
+        else sendJson(res, 200, cicloEmDia(db, relogio()));
         return;
       }
       if (url.pathname === '/api/edital-fechado') {
@@ -191,7 +199,7 @@ export function createHandler(db: DatabaseSync, webDir: string) {
         return;
       }
       if (url.pathname === '/api/entregas') {
-        const entregas = lerEntregas(db, url.searchParams.get('semana'), hojeLocal());
+        const entregas = lerEntregas(db, url.searchParams.get('semana'), hojeLocal(relogio()));
         if (req.method !== 'GET') metodo(res);
         else if (entregas) sendJson(res, 200, entregas);
         else sendJson(res, 400, { erros: ['semana inválida: use ?semana=AAAA-MM-DD'] });
@@ -199,7 +207,7 @@ export function createHandler(db: DatabaseSync, webDir: string) {
       }
       if (url.pathname === '/api/caderno') {
         if (req.method !== 'GET') metodo(res);
-        else sendJson(res, 200, lerCaderno(db, hojeLocal()));
+        else sendJson(res, 200, lerCaderno(db, hojeLocal(relogio())));
         return;
       }
       if (url.pathname === '/api/dias-estudados') {
@@ -209,8 +217,8 @@ export function createHandler(db: DatabaseSync, webDir: string) {
         else sendJson(res, 400, { erros: ['janela inválida: use ?de=AAAA-MM-DD&ate=AAAA-MM-DD'] });
         return;
       }
-      if (await rotaProximo(db, req, res, url.pathname)) return;
-      if (await rotaCadastro(db, req, res, url.pathname)) return;
+      if (await rotaProximo(db, relogio, req, res, url.pathname)) return;
+      if (await rotaCadastro(db, relogio, req, res, url.pathname)) return;
       sendJson(res, 404, { error: 'não encontrado' });
       return;
     }
@@ -228,7 +236,7 @@ export async function start(opts: StartOptions = {}): Promise<Running> {
   const dbPath = opts.dbPath ?? resolveDbPath();
   const webDir = resolve(opts.webDir ?? DEFAULT_WEB_DIR);
   const db = openDb(dbPath);
-  const handler = createHandler(db, webDir);
+  const handler = createHandler(db, webDir, opts.agora);
   const server = createServer((req, res) => {
     handler(req, res).catch(() => {
       if (!res.headersSent) sendJson(res, 500, { error: 'erro interno' });

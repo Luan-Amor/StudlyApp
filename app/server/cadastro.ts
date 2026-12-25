@@ -23,6 +23,7 @@ import {
   type Topico,
 } from '../shared/cadastro.ts';
 import { antesDeSalvar, atualizarCiclo, refazerCiclo } from './ciclo.ts';
+import { apagarCronometroDaMateria } from './cronometro.ts';
 import { transacao } from './db/open.ts';
 
 /** Resultado de uma gravação: o cadastro inteiro, ou a lista do que foi recusado (nada gravado). */
@@ -220,7 +221,10 @@ function tirarAusentes(db: DatabaseSync, manter: Record<keyof Marcas, number[]>,
   };
 
   const semBlocos = db.prepare('DELETE FROM bloco_planejado WHERE materia_id = ?');
-  for (const id of materias) semBlocos.run(id);
+  for (const id of materias) {
+    apagarCronometroDaMateria(db, id);
+    semBlocos.run(id);
+  }
   // O pendente não segura o assunto: sem ele, o ciclo o refaz.
   const soltar = db.prepare("UPDATE bloco_planejado SET assunto_id = NULL WHERE assunto_id = ? AND estado = 'pendente'");
   for (const id of assuntos) soltar.run(id);

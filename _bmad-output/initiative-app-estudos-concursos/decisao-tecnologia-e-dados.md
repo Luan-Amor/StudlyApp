@@ -5,7 +5,7 @@ created: 2026-12-23
 ticket: _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/tickets/story-decidir-tecnologia-e-modelo-de-dados-do-app.md
 covers: [E01-REQ-01]
 invariants: [INV-12]
-schema_version: 7
+schema_version: 8
 ---
 
 # Decisão: tecnologia e modelo de dados do app
@@ -55,7 +55,7 @@ O app abre em **http://localhost:5317**, sem login nem conta. Outra porta: `PORT
 - `STUDLY_DB=/caminho/arquivo.db` usa outro arquivo.
 - Se o arquivo não existir, o app o cria vazio com o esquema completo. Reabrir o app reabre o mesmo arquivo; nada é apagado.
 - Backup: com o app fechado, copie `studly.db` junto com `studly.db-wal` e `studly.db-shm`, se existirem (o banco usa WAL; copiar só o `.db` pode perder dados após uma queda).
-- Versão do esquema em `PRAGMA user_version` (hoje `7`). Um arquivo de versão anterior é migrado na abertura, numa transação que só acrescenta tabelas e colunas. Um arquivo de versão mais nova que o app é recusado com mensagem.
+- Versão do esquema em `PRAGMA user_version` (hoje `8`). Um arquivo de versão anterior é migrado na abertura, numa transação que só acrescenta tabelas e colunas. Um arquivo de versão mais nova que o app é recusado com mensagem.
 
 ## Modelo de dados
 
@@ -71,6 +71,8 @@ erDiagram
   bloco_planejado |o--o{ registro_bloco : "registra"
   assunto ||--o{ registro_bloco : "estudado em"
   topico |o--o{ registro_bloco : "estudado em"
+  bloco_planejado |o--o{ cronometro : "conta"
+  cronometro ||--o{ pausa : tem
 ```
 
 `prova`, `cadastro`, `faixa_horario`, `limite_dia` e `caderno` não se ligam às demais.
@@ -180,7 +182,7 @@ Começar e desfazer o início (história 3.1, `app/server/proximo.ts`). A confer
 | novas, novas_certas | inteiros | questões novas; certas ≤ feitas |
 | novas_chutes | inteiro | acertos marcados como chute antes do gabarito (INV-1); ≤ certas |
 | novas_consultadas | inteiro | acertos com consulta (não são acerto limpo, INV-2); chutes + consultadas ≤ certas |
-| ajustado | 0/1 | 1 = tempo informado ou corrigido à mão, sem o cronômetro; o épico 4 grava sempre 1 |
+| ajustado | 0/1 | 0 = tempo contado pelo cronômetro e aceito sem mudança (épico 7); 1 = informado ou mudado à mão, e todo registro sem cronômetro |
 
 Registrar o fim do bloco (história 4.2, `app/server/registro.ts`; decisões do agente em `tickets/epic-registro-de-bloco/decisoes-autonomas.md`). A conferência, os registros e a mudança no ciclo ficam na mesma transação: grava tudo ou nada.
 
@@ -191,12 +193,41 @@ Registrar o fim do bloco (história 4.2, `app/server/registro.ts`; decisões do 
 - **Ordem (D21):** os registros entram antes de o ciclo ser posto em dia, então o ciclo seguinte já os vê na prioridade.
 - **Pedido repetido (D15, D26, D29):** a sessão gravada é achada por `iniciado_em`, com `bloco_id` igual ou nulo; em bloco sem hora, pelo último registro com esse `bloco_id`. O app devolve o resumo dela e não grava outra. Com `soConferir`, o pedido só procura a sessão e nunca grava (D30).
 
+- **Tempo do cronômetro (D83):** a tela diz, em `tempoContado`, se o usuário não mexeu no campo. O servidor grava `ajustado` 0, nos dois registros da sessão, só se ela tem cronômetro, `tempoContado` é verdadeiro e o tempo não passa dos minutos inteiros que ele mesmo contou (no mínimo 1). Senão, grava 1, sem recusar.
+- **Parar o cronômetro (D80):** na mesma transação, a pausa aberta termina na hora de salvar, e `cronometro.parado_em` recebe essa hora, se ainda estava nulo.
+
 Corrigir o registro recém-salvo (história 4.3; D17, D31 a D34). "Corrigir registro", no resumo, apaga a sessão e devolve o bloco a `em_andamento` com o mesmo `iniciado_em`, tudo ou nada; o formulário reabre com os valores que estavam gravados. Até salvar de novo, o registro não existe e o dia pode deixar de contar.
 
 - **Quando vale (D34):** só para a última sessão gravada, com o bloco ainda no ciclo e nenhum outro em andamento. Senão, nada muda e a tela avisa. Bloco sem hora de início não se corrige. Repetir o pedido devolve o bloco já em andamento.
 - **Concluído:** o bloco mantém o plano; só o estado muda.
+- **Cronômetro (D89):** nada muda nele: `parado_em` continua preenchido, e o bloco volta pausado desde essa hora, ou terminado. O `ajustado` anterior volta com os outros valores: era 0 e o tempo não mudou, continua 0; senão, 1.
 - **Parcial (D32, D33):** duração, leitura e dia de antes vêm da aba que registrou, porque o banco não os guarda. Os outros blocos não mudam; podem sobrar blocos da base a mais no fim da base. Se uma edição refez os pendentes, o bloco não existe mais e a correção é recusada.
 - **Ciclo gerado pelo registro (D31):** todo ciclo com `registro_ate` maior ou igual ao menor id da sessão é retirado. Os pendentes de id até `bloco_ate` voltam ao ciclo anterior, com os mesmos ids, e os de id maior são apagados. Com `bloco_ate` 0, os pendentes são refeitos conforme o cadastro atual, menos no ciclo só da base, em que gerar criaria dias que não existiam.
+
+### Cronômetro do bloco: `cronometro` e `pausa` (épico 7, esquema 8)
+
+O cronômetro é opcional: bloco sem ele não tem linha nenhuma. O banco guarda só fatos, e o tempo contado não é gravado: sai do início, das pausas e da duração do bloco, em `app/shared/cronometro.ts`, que o servidor e a tela usam igual.
+
+| Tabela | Campo | Tipo | Regra |
+| --- | --- | --- | --- |
+| cronometro | bloco_id | inteiro | bloco contado; fica nulo quando o bloco registrado é apagado com a matéria |
+| cronometro | iniciado_em | data e hora | o mesmo do bloco e do registro; com `bloco_id`, identifica a sessão e não se repete |
+| cronometro | modo | texto | `simples` ou `pomodoro`; o servidor ainda recusa `pomodoro` (história 7.3) |
+| cronometro | foco_min, pausa_min | inteiros | > 0 em `pomodoro`; nulos em `simples` |
+| cronometro | sinal_em | data e hora | último uso conhecido do computador; nasce com a hora do início e ainda não decide nada (história 7.2) |
+| cronometro | parado_em | data e hora | quando o registro o parou; com o bloco de novo em andamento, espera "Continuar" |
+| pausa | cronometro_id | inteiro | apagar o cronômetro apaga as pausas |
+| pausa | tipo | texto | `manual`, `inatividade` ou `pomodoro`; hoje só `manual` |
+| pausa | inicio_em, fim_em | data e hora | fim ≥ início; fim nulo = pausa aberta, no máximo uma por cronômetro |
+| pausa | devolvida | 0/1 | 1 = o tempo voltou a contar; só em pausa de inatividade já fechada |
+
+- **Contado:** tempo desde o início menos as pausas fechadas não devolvidas, medido até a pausa aberta, até `parado_em` ou até agora; entre 0 e a duração do bloco. Ao chegar à duração, o cronômetro termina.
+- **Começar:** a linha entra na transação que começa o bloco. Repetir o pedido mantém a hora e o modo.
+- **Pausar e continuar:** conferem o bloco e o início. Pedido repetido ou atrasado só devolve o estado. A pausa nunca começa antes do início nem do fim da anterior, e nunca termina antes de começar, mesmo com o relógio atrasado.
+- **Continuar depois de corrigir (D89):** grava uma pausa `manual` de `parado_em` até agora e limpa `parado_em`. Salvar de novo sem continuar não grava pausa.
+- **Desfazer o início** apaga o cronômetro e as pausas. **Excluir a matéria** apaga o do bloco em andamento; o de uma sessão já registrada fica, sem bloco.
+- **Horas (INV-10):** pausa nunca entra em `registro_bloco`, nas horas de "Minhas entregas" nem no tempo usado do dia, que continua a gastar a duração planejada.
+- **Mesmo segundo (D85):** começar um bloco que já tem registro com início igual ou posterior a agora grava o maior desses inícios mais 1 segundo, com ou sem cronômetro.
 
 ### Caderno de erros: calculado dos registros (épico 6, esquema 7)
 

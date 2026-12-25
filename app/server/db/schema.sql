@@ -1,4 +1,4 @@
--- Esquema do Studly, versão 7.
+-- Esquema do Studly, versão 8.
 -- Contrato: _bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md
 -- Aplicado na abertura do banco; todo comando é idempotente (IF NOT EXISTS / OR IGNORE).
 -- Coluna nova em tabela que já existe entra também em MIGRACOES (open.ts).
@@ -178,3 +178,39 @@ CREATE TABLE IF NOT EXISTS caderno_erro (
 CREATE UNIQUE INDEX IF NOT EXISTS caderno_erro_aberto
   ON caderno_erro(assunto_id) WHERE saiu_em IS NULL;
 CREATE INDEX IF NOT EXISTS caderno_erro_proxima ON caderno_erro(proxima_revisao);
+
+-- Cronômetro do bloco (épico 7) ---------------------------------------------
+-- Só fatos: o tempo contado sai do início, das pausas e da duração do bloco (shared/cronometro.ts).
+-- Pausa nunca entra em registro_bloco (INV-10).
+
+CREATE TABLE IF NOT EXISTS cronometro (
+  id           INTEGER PRIMARY KEY,
+  -- Nulo se o bloco foi apagado depois de registrado.
+  bloco_id     INTEGER REFERENCES bloco_planejado(id) ON DELETE SET NULL,
+  -- O mesmo de bloco_planejado e de registro_bloco: junto com o bloco, identifica a sessão.
+  iniciado_em  TEXT    NOT NULL,
+  modo         TEXT    NOT NULL CHECK (modo IN ('simples', 'pomodoro')),
+  -- Minutos de foco e de pausa usados; nulos no modo simples.
+  foco_min     INTEGER CHECK (foco_min > 0),
+  pausa_min    INTEGER CHECK (pausa_min > 0),
+  -- Último uso conhecido do computador.
+  sinal_em     TEXT    NOT NULL,
+  -- Quando o registro parou o cronômetro. Com o bloco de novo em andamento, espera "Continuar" (D89).
+  parado_em    TEXT,
+  CHECK ((modo = 'pomodoro') = (foco_min IS NOT NULL) AND (foco_min IS NULL) = (pausa_min IS NULL))
+);
+CREATE UNIQUE INDEX IF NOT EXISTS cronometro_sessao ON cronometro(bloco_id, iniciado_em);
+
+CREATE TABLE IF NOT EXISTS pausa (
+  id             INTEGER PRIMARY KEY,
+  cronometro_id  INTEGER NOT NULL REFERENCES cronometro(id) ON DELETE CASCADE,
+  tipo           TEXT    NOT NULL CHECK (tipo IN ('manual', 'inatividade', 'pomodoro')),
+  inicio_em      TEXT    NOT NULL,
+  fim_em         TEXT,   -- Nulo = pausa aberta.
+  -- 1 = "Eu estava estudando": o tempo voltou a contar.
+  devolvida      INTEGER NOT NULL DEFAULT 0 CHECK (devolvida IN (0, 1)),
+  CHECK (fim_em IS NULL OR fim_em >= inicio_em),
+  CHECK (devolvida = 0 OR (tipo = 'inatividade' AND fim_em IS NOT NULL))
+);
+CREATE INDEX IF NOT EXISTS pausa_cronometro ON pausa(cronometro_id);
+CREATE UNIQUE INDEX IF NOT EXISTS pausa_aberta ON pausa(cronometro_id) WHERE fim_em IS NULL;

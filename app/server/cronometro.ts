@@ -1,0 +1,83 @@
+// Cronômetro do bloco (história 7.1) no banco: só fatos (início, pausas e quando o registro o parou). O
+// contado sai deles, em shared/cronometro.ts. Quem chama abre a transação e confere o bloco. A sessão é
+// sempre o bloco com o início: um bloco parcial recomeçado tem um cronômetro para cada início.
+import type { DatabaseSync } from 'node:sqlite';
+import { agoraLocal } from '../shared/cadastro.ts';
+import { situacao, type BlocoContado, type Cronometro, type ModoCronometro, type Pausa } from '../shared/cronometro.ts';
+
+interface Linha {
+  id: number;
+  modo: ModoCronometro;
+  paradoEm: string | null;
+}
+const maior = (...horas: string[]) => horas.reduce((a, b) => (a > b ? a : b));
+
+/** `blocoId` nulo = a sessão registrada que perdeu o bloco. */
+function achar(db: DatabaseSync, blocoId: number | null, iniciadoEm: string): { id: number; cronometro: Cronometro } | undefined {
+  const l = db
+    .prepare('SELECT id, modo, parado_em AS paradoEm FROM cronometro WHERE bloco_id IS ? AND iniciado_em = ?')
+    .get(blocoId, iniciadoEm) as Linha | undefined;
+  if (!l) return undefined;
+  const pausas = db
+    .prepare('SELECT tipo, inicio_em AS inicio, fim_em AS fim, devolvida FROM pausa WHERE cronometro_id = ? ORDER BY inicio_em, id')
+    .all(l.id) as unknown as (Omit<Pausa, 'devolvida'> & { devolvida: number })[];
+  return {
+    id: l.id,
+    cronometro: { modo: l.modo, paradoEm: l.paradoEm, pausas: pausas.map((p) => ({ ...p, devolvida: p.devolvida === 1 })) },
+  };
+}
+
+export const lerCronometro = (db: DatabaseSync, blocoId: number | null, iniciadoEm: string): Cronometro | undefined =>
+  achar(db, blocoId, iniciadoEm)?.cronometro;
+
+export function iniciarCronometro(db: DatabaseSync, blocoId: number, iniciadoEm: string, modo: ModoCronometro): void {
+  db.prepare('INSERT INTO cronometro (bloco_id, iniciado_em, modo, sinal_em) VALUES (?, ?, ?, ?)').run(blocoId, iniciadoEm, modo, iniciadoEm);
+}
+
+/** Abre uma pausa do usuário, se está contando. */
+export function pausarCronometro(db: DatabaseSync, blocoId: number, b: BlocoContado, agora: Date): void {
+  const a = achar(db, blocoId, b.iniciadoEm);
+  if (!a || situacao(a.cronometro, b, agora) !== 'contando') return;
+  // Com o relógio atrasado, nunca antes do início nem de uma pausa anterior: o mesmo tempo sairia duas vezes.
+  const inicio = maior(agoraLocal(agora), b.iniciadoEm, ...a.cronometro.pausas.map((p) => p.fim!));
+  db.prepare("INSERT INTO pausa (cronometro_id, tipo, inicio_em) VALUES (?, 'manual', ?)").run(a.id, inicio);
+}
+
+/** Fecha a pausa aberta. Parado por um registro que foi corrigido: a pausa é sua, desde que ele parou (D89). */
+export function continuarCronometro(db: DatabaseSync, blocoId: number, b: BlocoContado, agora: Date): void {
+  const a = achar(db, blocoId, b.iniciadoEm);
+  if (!a || situacao(a.cronometro, b, agora) !== 'pausado') return;
+  const hora = agoraLocal(agora);
+  fecharPausa(db, a.id, hora);
+  const { paradoEm } = a.cronometro;
+  if (paradoEm === null) return;
+  db.prepare("INSERT INTO pausa (cronometro_id, tipo, inicio_em, fim_em) VALUES (?, 'manual', ?, ?)").run(a.id, paradoEm, maior(paradoEm, hora));
+  db.prepare('UPDATE cronometro SET parado_em = NULL WHERE id = ?').run(a.id);
+}
+
+/** O bloco foi registrado: a pausa aberta termina aqui. Salvar de novo sem continuar mantém a primeira hora. */
+export function pararCronometro(db: DatabaseSync, blocoId: number, iniciadoEm: string, agora: Date): void {
+  const a = achar(db, blocoId, iniciadoEm);
+  if (!a) return;
+  const hora = agoraLocal(agora);
+  const fim = maior(hora, ...a.cronometro.pausas.map((p) => p.fim ?? p.inicio));
+  fecharPausa(db, a.id, hora);
+  db.prepare('UPDATE cronometro SET parado_em = COALESCE(parado_em, ?) WHERE id = ?').run(fim, a.id);
+}
+
+const fecharPausa = (db: DatabaseSync, id: number, hora: string) =>
+  db.prepare('UPDATE pausa SET fim_em = MAX(inicio_em, ?) WHERE cronometro_id = ? AND fim_em IS NULL').run(hora, id);
+
+/** O início foi desfeito. As pausas saem junto. */
+export function apagarCronometro(db: DatabaseSync, blocoId: number, iniciadoEm: string): void {
+  db.prepare('DELETE FROM cronometro WHERE bloco_id = ? AND iniciado_em = ?').run(blocoId, iniciadoEm);
+}
+
+/** Antes de apagar os blocos da matéria: o do bloco em andamento sai; os de sessões registradas ficam, sem bloco. */
+export function apagarCronometroDaMateria(db: DatabaseSync, materiaId: number): void {
+  db.prepare(
+    `DELETE FROM cronometro WHERE EXISTS (
+       SELECT 1 FROM bloco_planejado b
+        WHERE b.id = cronometro.bloco_id AND b.iniciado_em = cronometro.iniciado_em AND b.estado = 'em_andamento' AND b.materia_id = ?)`,
+  ).run(materiaId);
+}

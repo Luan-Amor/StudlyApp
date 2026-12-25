@@ -24,8 +24,13 @@ export interface DoBloco {
 type CampoTexto = 'refeitas' | 'refeitasCertas' | 'feitas' | 'certas' | 'chute' | 'consulta';
 export interface Rascunho extends DoBloco, Record<CampoTexto, string> {
   aberto: boolean;
-  /** Nulo enquanto segue o relógio. */
+  /** Nulo enquanto segue o relógio, ou o cronômetro. */
   tempo: string | null;
+  /**
+   * Só com cronômetro: o tempo está fixo sem o usuário ter mexido nele, então continua a ser o contado.
+   * `envio`: o do primeiro envio, que falhou. `correcao`: o gravado, até o cronômetro voltar a contar.
+   */
+  fixo?: 'envio' | 'correcao';
   comeco: Comeco;
   topico: number | null;
 }
@@ -80,7 +85,7 @@ export const rascunhoVazio = (id: number, iniciadoEm: string | null): Rascunho =
   comeco: 'leitura',
   topico: null,
 });
-/** O formulário aberto com o que estava gravado. O tempo volta em minutos, sem seguir o relógio. */
+/** O formulário aberto com o que estava gravado. O tempo volta em minutos, sem seguir o relógio; o contado pelo cronômetro continua contado. */
 export const rascunhoGravado = ({ id, iniciadoEm }: DoBloco, v: ValoresGravados): Rascunho => ({
   id,
   iniciadoEm,
@@ -92,6 +97,7 @@ export const rascunhoGravado = ({ id, iniciadoEm }: DoBloco, v: ValoresGravados)
   chute: String(v.chute),
   consulta: String(v.consulta),
   tempo: String(v.tempo),
+  ...(v.ajustado === 0 ? { fixo: 'correcao' as const } : {}),
   comeco: v.comeco,
   topico: v.topico,
 });
@@ -138,10 +144,19 @@ const COMECOS: { valor: Comeco; rotulo: string }[] = [
   { valor: 'direto', rotulo: 'Direto nas questões' },
 ];
 
+/** O que o cronômetro diz ao campo de tempo. */
+export interface TempoContado {
+  minutos: number;
+  /** Parado pelo registro que foi corrigido, à espera de "Continuar". */
+  parado: boolean;
+}
+
 interface Props {
   bloco: BlocoProximo;
   topicos: TopicoBloco[];
   agora: Date;
+  /** Ausente em bloco sem cronômetro. Se o bloco saiu de andamento, o último valor. */
+  contado?: TempoContado;
   rascunho: Rascunho;
   enviando: boolean;
   aoMudar(r: Rascunho): void;
@@ -151,7 +166,7 @@ interface Props {
 }
 
 /** O resultado do bloco em andamento, no painel dele. */
-export function Registro({ bloco, topicos, agora, rascunho: r, enviando, aoMudar, aoSalvar, aoVoltar }: Props) {
+export function Registro({ bloco, topicos, agora, contado, rascunho: r, enviando, aoMudar, aoSalvar, aoVoltar }: Props) {
   /** Campos em que o motivo já aparece: os que o usuário deixou, ou todos depois de tentar salvar. */
   const [tocados, setTocados] = useState<ReadonlySet<Campo>>(new Set());
   /** Recusa que só o servidor sabia dar; some quando o campo muda. */
@@ -165,7 +180,10 @@ export function Registro({ bloco, topicos, agora, rascunho: r, enviando, aoMudar
   const mantemTopico = useRef(false);
   mantemTopico.current ||= topicoSaiu || doServidor.topico !== undefined;
 
-  const tempo = r.tempo ?? String(tempoPronto(r.iniciadoEm, bloco.duracao, agora));
+  /** O usuário não mexeu no campo: vale o tempo do cronômetro, mesmo que fixo. */
+  const semMexer = !!contado && (r.tempo === null || !!r.fixo);
+  const segue = r.tempo === null || (!!contado && r.fixo === 'correcao' && !contado.parado);
+  const tempo = segue ? String(contado ? contado.minutos : tempoPronto(r.iniciadoEm, bloco.duracao, agora)) : r.tempo!;
   const comeco = bloco.leitura ? r.comeco : 'direto';
   const refeitas = bloco.revisao ? { refeitas: r.refeitas, refeitasCertas: r.refeitasCertas } : {};
   const { feitas, certas, chute, consulta } = r;
@@ -195,10 +213,11 @@ export function Registro({ bloco, topicos, agora, rascunho: r, enviando, aoMudar
     if (enviando) return;
     if (Object.keys(erros).length) return recusar();
     // O tempo mostrado fica fixo a partir do envio, mesmo que ele falhe (D29).
-    aoMudar({ ...r, tempo });
+    aoMudar({ ...r, tempo, ...(contado ? { fixo: semMexer ? 'envio' : undefined } : {}) });
     const { id, iniciadoEm, topico } = r;
     const pedido: PedidoRegistro = { id, iniciadoEm, ...refeitas, feitas, certas, chute, consulta, tempo, topico };
     if (bloco.leitura) pedido.comeco = comeco;
+    if (contado) pedido.tempoContado = semMexer;
     const recusa = await aoSalvar(pedido, botao.current);
     if (!recusa) return;
     setDoServidor(recusa);
@@ -235,7 +254,7 @@ export function Registro({ bloco, topicos, agora, rascunho: r, enviando, aoMudar
       inputMode={nome === 'tempo' ? undefined : 'numeric'}
       autoComplete="off"
       value={valor}
-      onChange={(e) => mudar(nome, { [nome]: e.target.value })}
+      onChange={(e) => mudar(nome, { [nome]: e.target.value, ...(nome === 'tempo' ? { fixo: undefined } : {}) })}
       {...props}
     />
   );
@@ -250,7 +269,7 @@ export function Registro({ bloco, topicos, agora, rascunho: r, enviando, aoMudar
       {campo(
         'tempo',
         'Tempo de estudo',
-        'Em minutos, como 42, ou 1h10.',
+        semMexer ? 'Contado pelo cronômetro. Se mudar, o registro fica marcado como ajustado.' : 'Em minutos, como 42, ou 1h10.',
         texto('tempo', tempo),
         conta && <p className="small num">{conta}</p>,
       )}

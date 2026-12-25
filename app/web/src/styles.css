@@ -623,6 +623,28 @@ select[aria-invalid='true'] {
 .proximo dd {
   margin: 0 0 12px;
 }
+.proximo > fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0 0 16px;
+  min-width: 0;
+}
+.proximo > fieldset legend {
+  font-weight: 600;
+  padding: 0;
+  margin-bottom: 4px;
+}
+.cronometro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin: 0 0 16px;
+}
+.cronometro p {
+  margin: 0;
+  font-weight: 600;
+}
 .links {
   flex-wrap: wrap;
 }

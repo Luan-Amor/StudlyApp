@@ -8,16 +8,25 @@ export interface App {
   dbPath: string;
   /** Para e sobe o servidor no mesmo banco (como fechar e reabrir o app). */
   reiniciar(antes?: () => void): Promise<void>;
+  /**
+   * Leva os dois relógios para esta hora: primeiro o do servidor, porque os prazos da página fazem pedidos.
+   * `passo` dispara todos os prazos do caminho, como a passagem real do tempo; sem ele, a página salta.
+   * Só em teste com `horaInicial`.
+   */
+  irPara(p: Page, quando: Date, passo?: 'passo'): Promise<void>;
   ler(): Promise<any>;
   put(secao: string, corpo: unknown): Promise<void>;
   /** Preenche o cadastro inteiro pela API (para os testes que começam depois do onboarding). */
   semear(opts?: { concluir?: boolean }): Promise<void>;
 }
 
-export const test = base.extend<{ app: App }>({
-  app: async ({}, use) => {
+export const test = base.extend<{ app: App; horaInicial: Date | null }>({
+  /** Hora em que o servidor sobe, parada até `irPara`. Nula = a hora de verdade, com a entrada do `npm start`. */
+  horaInicial: [null, { option: true }],
+  app: async ({ horaInicial }, use) => {
     const banco = bancoNovo();
-    let srv: Servidor = await subir(banco.dbPath);
+    let hora = horaInicial ?? undefined;
+    let srv: Servidor = await subir(banco.dbPath, hora);
     const app: App = {
       get url() {
         return srv.url;
@@ -26,7 +35,15 @@ export const test = base.extend<{ app: App }>({
       async reiniciar(antes) {
         await srv.parar();
         antes?.();
-        srv = await subir(banco.dbPath);
+        srv = await subir(banco.dbPath, hora);
+      },
+      async irPara(p, quando, passo) {
+        hora = quando;
+        await srv.acertar(quando);
+        const falta = quando.getTime() - (await p.evaluate(() => Date.now()));
+        if (falta < 0) await p.clock.setSystemTime(quando);
+        else if (passo) await p.clock.runFor(falta);
+        else await p.clock.fastForward(falta);
       },
       ler: async () => (await fetch(`${srv.url}/api/cadastro`)).json(),
       async put(secao, corpo) {

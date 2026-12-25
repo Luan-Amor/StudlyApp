@@ -23,6 +23,7 @@
 - source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-registro-de-bloco/tickets/story-ser-lembrado-no-fim-do-bloco-plan.md`
   summary: Decidir o que o lembrete faz quando outra aba começa um bloco, ou exclui a matéria de um bloco que esta aba não viu começar.
   evidence: A aba B segue com o lembrete de um bloco que não existe mais, contra E04-REQ-35; e, se a aba que começou o bloco é fechada, a outra nunca lembra. A D35 não trata desses casos (app/web/src/lembrete.ts:170 e :182; R3 da retrospectiva do épico 4, 2026-12-23).
+  resolved: 2026-12-25, épico 7 (D85, história 7.1) — começar um bloco e salvar o edital avisam as outras abas, que releem o estado e atualizam só o lembrete e o título.
 - source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-registro-de-bloco/tickets/story-excluir-do-edital-sem-perder-registros-plan.md`
   summary: Decidir se a edição do edital relê o cadastro ao abrir, para uma aba antiga não desfazer em silêncio o que outra salvou.
   evidence: A aba antiga grava o edital inteiro com a cópia lida ao abrir a página: mudou só um peso, e a matéria criada em outra aba saiu do edital com o bloco feito dela; o registro ficou, sem o bloco (app/web/src/App.tsx:501; R4 da retrospectiva do épico 4, 2026-12-23).
@@ -41,6 +42,7 @@
 - source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-registro-de-bloco/tickets/story-ser-lembrado-no-fim-do-bloco-plan.md`
   summary: Separar duas sessões do mesmo bloco começadas no mesmo segundo.
   evidence: A sessão é achada por bloco e iniciado_em, com precisão de segundo: parcial de 5 e novo registro de 6 viram 11 no resumo, e corrigir apaga as duas. Improvável no uso real; já era assim antes da história 4.4 (app/server/registro.ts, `lerSessao`; app/e2e/registro.spec.ts:852; adiado do plano da 4.4 e R9 da retrospectiva do épico 4, 2026-12-23).
+  resolved: 2026-12-25, épico 7 (D85, história 7.1) — recomeçar o bloco no segundo de uma sessão registrada grava 1 segundo depois do maior início dela.
 - source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-painel-de-entregas/tickets/story-abrir-o-painel-de-entregas-plan.md`
   summary: Decidir se a falha ao trocar de semana mantém na tela as entregas já abertas.
   evidence: Se só esse pedido falha, blocos, tópicos e acerto somem junto com as horas; "Tentar de novo" recupera, na semana pedida, e E05-REQ-16 só fala do painel que não abre (app/web/src/consulta.ts:33 e app/web/src/Entregas.tsx, `aoTrocar`; R3 da retrospectiva do épico 5, 2026-12-24).

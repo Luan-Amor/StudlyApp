@@ -2,6 +2,7 @@
 // bloco e da hora. Tudo puro: quem chama informa "agora".
 import { agoraLocal, diaMes, diaPorExtenso, diasAte, hojeLocal } from './cadastro.ts';
 import type { BlocoCiclo } from './ciclo.ts';
+import type { Cronometro, ModoCronometro } from './cronometro.ts';
 import type { Resumo, ValoresGravados } from './registro.ts';
 
 export type BlocoProximo = Pick<BlocoCiclo, 'id' | 'materia' | 'assunto' | 'duracao' | 'questoes' | 'leitura'> & {
@@ -18,7 +19,8 @@ export type EstadoProximo =
   /**
    * `iniciadoEm` nulo = em andamento sem hora gravada. `topicos` são os do assunto, na ordem do edital;
    * nenhum se o assunto foi retirado. `semAssunto` = o bloco não tem assunto nem no banco, e por isso
-   * não pode ser registrado. `dia` = o planejado; nulo se não cabia até a prova.
+   * não pode ser registrado. `dia` = o planejado; nulo se não cabia até a prova. `cronometro` só existe
+   * se o bloco começou com ele.
    */
   | {
       t: 'andamento';
@@ -27,6 +29,7 @@ export type EstadoProximo =
       iniciadoEm: string | null;
       topicos: TopicoBloco[];
       semAssunto: boolean;
+      cronometro?: Cronometro;
     }
   | { t: 'faltamLimites' }
   | { t: 'provaPassada' }
@@ -35,14 +38,15 @@ export type EstadoProximo =
   | { t: 'nadaAteProva' }
   | { t: 'nenhum' };
 
-/** Por que Começar, Desfazer, Registrar ou Corrigir não gravou nada. */
+/** Por que Começar, Desfazer, Registrar, Corrigir, Pausar ou Continuar não gravou nada. */
 export type AvisoProximo =
   | 'proximoMudou'
   | 'outroEmAndamento'
   | 'andamentoMudou'
   | 'jaRegistrado'
   | 'registroMudou'
-  | 'cicloMudou';
+  | 'cicloMudou'
+  | 'cronometroMudou';
 
 /** Resposta das rotas /api/proximo*. */
 export interface Proximo {
@@ -54,12 +58,17 @@ export interface Proximo {
   corrigido?: ValoresGravados;
 }
 
-/** O que a tela mostrava ao acionar Começar. */
-export type PedidoComecar = Pick<BlocoProximo, 'materia' | 'assunto' | 'duracao' | 'leitura' | 'revisao'>;
+/** O que a tela mostrava ao acionar Começar. `cronometro` ausente = sem cronômetro. */
+export type PedidoComecar = Pick<BlocoProximo, 'materia' | 'assunto' | 'duracao' | 'leitura' | 'revisao'> & { cronometro?: ModoCronometro };
 /** O bloco em andamento que a tela mostrava ao acionar "Desfazer início". */
 export interface PedidoDesfazer {
   id: number;
   iniciadoEm: string | null;
+}
+/** O bloco com cronômetro que a tela mostrava ao acionar Pausar ou Continuar. */
+export interface PedidoCronometro {
+  id: number;
+  iniciadoEm: string;
 }
 /** O plano do bloco enquanto estava em andamento: um registro parcial o muda no banco. */
 export interface PlanoBloco {
@@ -122,7 +131,11 @@ export function textoHorario(iniciadoEm: string, duracao: number, agora: Date): 
   return `Começou ${quando}, às ${hora}.${passou ? '' : ` Fim previsto: ${horaFim}.`}`;
 }
 
+/** Matéria e assunto; só a matéria se o assunto saiu do edital. */
+export const nomeDoBloco = ({ materia, assunto }: Pick<BlocoProximo, 'materia' | 'assunto'>): string =>
+  assunto === null ? materia : `${materia}, ${assunto}`;
+
 /** Texto da notificação do fim previsto: "Raciocínio Lógico, Porcentagem. Registre o resultado." */
-export function textoNotificacao({ materia, assunto }: Pick<BlocoProximo, 'materia' | 'assunto'>): string {
-  return `${assunto === null ? materia : `${materia}, ${assunto}`}. Registre o resultado.`;
+export function textoNotificacao(b: Pick<BlocoProximo, 'materia' | 'assunto'>): string {
+  return `${nomeDoBloco(b)}. Registre o resultado.`;
 }

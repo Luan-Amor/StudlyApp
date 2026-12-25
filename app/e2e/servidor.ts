@@ -10,6 +10,8 @@ export interface Servidor {
   url: string;
   dbPath: string;
   parar(): Promise<void>;
+  /** Muda a hora do servidor. Só se ele subiu com uma. */
+  acertar(hora: Date): Promise<void>;
 }
 
 async function portaLivre(): Promise<number> {
@@ -23,13 +25,16 @@ async function portaLivre(): Promise<number> {
   });
 }
 
-/** Sobe `node server/index.ts` (o mesmo do `npm start`, telas já geradas) num banco dado. */
-export async function subir(dbPath: string): Promise<Servidor> {
+/**
+ * Sobe `node server/index.ts` (o mesmo do `npm start`, telas já geradas) num banco dado. Com `hora`, sobe o
+ * servidor de `servidor-relogio.ts`, que só muda de hora quando o teste manda.
+ */
+export async function subir(dbPath: string, hora?: Date): Promise<Servidor> {
   const porta = await portaLivre();
-  const filho: ChildProcess = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'server/index.ts'], {
+  const filho: ChildProcess = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', ...(hora ? ['e2e/servidor-relogio.ts', String(hora.getTime())] : ['server/index.ts'])], {
     cwd: APP,
     env: { ...process.env, PORT: String(porta), STUDLY_DB: dbPath },
-    stdio: ['ignore', 'pipe', 'pipe'],
+    stdio: ['ignore', 'pipe', 'pipe', ...(hora ? (['ipc'] as const) : [])],
   });
   let saida = '';
   await new Promise<void>((ok, falha) => {
@@ -51,6 +56,12 @@ export async function subir(dbPath: string): Promise<Servidor> {
   return {
     url: `http://127.0.0.1:${porta}`,
     dbPath,
+    acertar: (h) =>
+      new Promise<void>((ok, falha) => {
+        if (!hora) return falha(new Error('servidor sem relógio de teste'));
+        filho.once('message', () => ok());
+        filho.send({ agora: h.getTime() });
+      }),
     parar: () =>
       new Promise<void>((ok) => {
         if (filho.exitCode !== null) return ok();
