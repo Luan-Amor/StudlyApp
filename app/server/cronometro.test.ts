@@ -367,6 +367,16 @@ test('E07-REQ-20: excluir a matéria: some o do bloco em andamento; o da sessão
     assert.deepEqual(r.registro!.pausas, { manual: 120 });
   }, DUAS, 120));
 
+test('E07-REQ-20: excluir a matéria de um bloco feito: o cronômetro e as pausas dele ficam, sem bloco', () =>
+  com((db) => {
+    const e = continua(db, pausa(db, iniciar(db), em(14, 6)), em(14, 8));
+    reg(db, pedido(e, 5), em(14, 12));
+    assert.deepEqual(linhas(db, `SELECT estado, iniciado_em FROM bloco_planejado WHERE id = ${e.bloco.id}`), [{ estado: 'feito', iniciado_em: INICIO }]);
+    editar(db, (m) => m.filter((x) => x.nome !== e.bloco.materia), em(14, 30));
+    assert.deepEqual(cronometros(db).map((c) => [c.bloco_id, c.iniciado_em, c.parado_em]), [[null, INICIO, as('14:12:00')]]);
+    assert.deepEqual(pausas(db), [['manual', as('14:06:00'), as('14:08:00')]]);
+  }, DUAS, 120));
+
 test('E07-REQ-23: parcial e recomeço no mesmo segundo: inícios com 1 s de diferença; corrigir apaga só a segunda', () =>
   com((db) => {
     for (const cronometro of [true, false]) {

@@ -12,7 +12,7 @@ review: thorough
 review_source: pinned
 lenses_ran: [blind-hunter, edge-case-hunter, verification-gap, intent-alignment]
 review_loop_iteration: 0
-followup_review_recommended: true
+followup_review_recommended: false
 context:
   - .claude/skills/epico-auto/regras.md
   - _bmad-output/initiative-app-estudos-concursos/tickets/epic-cronometro/tickets/story-contar-o-bloco-com-o-cronometro.md
@@ -147,6 +147,7 @@ Caminhos a partir de `app/`. A tabela "Servidor: onde mexer" e as 11 armadilhas 
 - Aba que ainda não sabe de uma pausa feita há menos de 10 s em outra pode enviar mais tempo que o contado: o registro entra com `ajustado` 1, sem aviso (D83).
 
 - Correções da revisão: o aviso do fim que o servidor não confirmou é desfeito se o cronômetro ainda não tinha terminado; a falha ao salvar depois de corrigir mantém a marca da correção; `parado_em` nunca vem antes do início.
+- Revisão de acompanhamento: o rascunho corrigido guarda também a hora da parada (`paradoEm`). Se o cronômetro aparece parado em outra hora, outra aba contou mais, e o campo segue o tempo contado em vez de voltar ao gravado.
 
 ## Plan Change Log
 
@@ -195,6 +196,55 @@ Caminhos a partir de `app/`. A tabela "Servidor: onde mexer" e as 11 armadilhas 
   - `[false]` `[reject]` Bloco trocado: o painel passa ao bloco novo — o cronômetro não muda, e o aviso aparece; é a regra dos outros pedidos (D84, D87).
   - `[medium]` `[patch]` Ambiguidade D: corrigir, falhar ao salvar e "Continuar" deixava o campo preso — E07-REQ-19 é específico para a correção e vale aqui. A falha mantém a marca da correção; e2e novo.
 
+### 2026-12-25 — Review pass (acompanhamento)
+- verdicts: 45 findings — high 0, medium 5, low 22, false 18, maybe-false 0
+- findings (na ordem: blind-hunter 16, edge-case-hunter 3, verification-gap 4, intent-alignment 22):
+  - `[false]` `[reject]` carried: o texto da permissão promete aviso ao pausar — nota da história: passa a ocorrer na 7.2.
+  - `[false]` `[reject]` `sinal_em` só recebe o início — a história diz isso: "nasce com a hora do início e ainda não decide nada". A 7.2 precisa contar com isso ao ler um bloco já aberto.
+  - `[low]` `[reject]` carried: dois cronômetros sem bloco podem ter o mesmo início — exige duas matérias excluídas com blocos começados no mesmo segundo; SQL da D80.
+  - `[false]` `[reject]` `enviando` fora de `try/finally` — nada entre as duas chamadas lança: a Notification está em `try`, e o canal é anulado ao fechar. Nenhum caminho mostrado.
+  - `[low]` `[reject]` carried: pedido que nunca responde segura o aviso do fim — servidor local; pede um prazo que nenhum pedido do app tem.
+  - `[low]` `[reject]` carried: pausar e continuar não avisam as outras abas na hora — a história pede até 10 s pela busca.
+  - `[low]` `[reject]` carried: resposta de "Começar" perdida, e as outras abas não sabem — a tela mostra a falha, e tentar de novo avisa.
+  - `[false]` `[reject]` Pedir cronômetro em bloco já começado sem ele não avisa — E07-REQ-03 manda manter o primeiro modo; a D84 não prevê texto.
+  - `[low]` `[reject]` Foco e visibilidade geram buscas repetidas — leitura local de menos de 1 ms; a resposta velha é descartada pelo número de ordem.
+  - `[low]` `[reject]` Mudança de fuso ou de horário de verão no meio do bloco — o app inteiro grava hora local sem fuso; raro, e mudar isso é outro modelo de dados.
+  - `[low]` `[reject]` Relógio que volta depois do fim devolve "contando" — o estado sai dos fatos, como na D82; raro, e gravar o fim pediria coluna fora da D80.
+  - `[false]` `[reject]` carried: faltam `CHECK` para a ordem das horas — esquema igual ao SQL da D80.
+  - `[low]` `[reject]` No fim, a contagem pode ficar vazia até o painel se atualizar — os dois prazos vencem no mesmo instante; dura uma volta de eventos.
+  - `[low]` `[reject]` carried: o auxiliar do relógio dos testes pode esperar até o limite do teste.
+  - `[low]` `[reject]` carried: asserções negativas esperam 250 ms — convenção de `lembrete.spec.ts`.
+  - `[low]` `[reject]` `fixo` lido do `sessionStorage` sem conferência — só o app escreve ali; nenhum valor inválido alcançável.
+  - `[medium]` `[patch]` Corrigido na aba A, continuado, registrado e corrigido na B: o campo de A volta a 36, com 45 contados — confirmado por e2e (esperado 45, veio 36). Salvar gravaria menos tempo com `ajustado` 0. Corrigido: o rascunho guarda a parada a que o tempo pertence.
+  - `[low]` `[reject]` carried: conferência do fim sem resposta nem erro não notifica — mesma causa do pedido sem prazo.
+  - `[low]` `[reject]` Busca lida antes da pausa e respondida depois da conferência que falhou confirma o aviso falso — a pausa teria de cair entre dois pedidos do mesmo instante a um servidor local.
+  - `[medium]` `[patch]` Sem teste: excluir a matéria de bloco `feito` guarda o cronômetro — teste novo no servidor; falha se a condição `em_andamento` sair.
+  - `[medium]` `[patch]` Sem teste: a busca do fim previsto sem permissão de notificação — e2e novo; falha sem o `|| b.cronometro`.
+  - `[medium]` `[patch]` Sem teste: corrigir, continuar e falhar ao salvar mantém o tempo do primeiro envio — e2e novo; falha sem o `!segue`.
+  - `[medium]` `[patch]` O campo volta ao tempo velho depois de uma segunda correção em outra aba — mesmo defeito achado pela lente de casos-limite, mesma correção.
+  - `[false]` `[reject]` carried: notifica quando a conferência falha — D76 mantém a regra do épico 4.
+  - `[false]` `[reject]` Dois objetos de notificação para um início — só quando o primeiro era falso; ele é fechado, e fica um aviso visível.
+  - `[false]` `[reject]` "Gravar 1 se mudar" e "manter o primeiro envio" cedem ao campo que volta a seguir — E07-REQ-19 ("Campo") é a regra específica.
+  - `[false]` `[reject]` O `ajustado` 1 anterior é guardado pelo formulário, não pelo servidor — é a marca "campo não mexido" do E07-REQ-16; coberto por e2e.
+  - `[low]` `[reject]` Terminado é calculado, sem teste do relógio que volta depois do fim — mesmo caso da lente anterior.
+  - `[false]` `[reject]` Pedido de bloco trocado ainda põe o ciclo em dia — é o que toda leitura do estado faz; cronômetro e pausas não mudam.
+  - `[low]` `[reject]` carried: "servidor parado" é simulado abortando o pedido — para a página, é a mesma falha.
+  - `[false]` `[reject]` Os e2e usam a entrada com relógio, não a do `npm start` — a história pede relógio só dos testes; os outros arquivos usam a entrada normal.
+  - `[low]` `[reject]` Os dois relógios andam juntos nos testes — no uso real, página e servidor leem o mesmo relógio.
+  - `[false]` `[reject]` carried: a notificação única entre abas depende da tag — D77.
+  - `[low]` `[reject]` App fechado das 14:30 às 16:00: o servidor só reinicia às 16:00 — ele não tem timer; o banco é o mesmo nos dois casos.
+  - `[low]` `[reject]` carried: aba escondida não testada — relatada como não verificada.
+  - `[low]` `[reject]` carried: bloco sem assunto conferido em duas partes.
+  - `[low]` `[reject]` carried: a matéria sai pela API, e o aviso, de outro salvamento.
+  - `[low]` `[reject]` O e2e do bloco trocado aciona só "Continuar" — os dois botões usam a mesma função, e os dois pedidos estão cobertos no servidor.
+  - `[false]` `[reject]` carried: E07-REQ-03, 15, 20 e 23 testados no servidor — é o método que a história pede.
+  - `[low]` `[reject]` carried: leitor de tela conferido pela região de status.
+  - `[false]` `[reject]` carried: a comparação com a versão anterior não está no diff — foi feita à mão.
+  - `[false]` `[reject]` carried: o diff não mostra se os testes do épico 4 passam — passam; ver Auto Run Result.
+  - `[false]` `[reject]` A retirada do aviso falso não está na história — é o que mantém o critério "não notificar pausado, e notificar no fim verdadeiro".
+  - `[false]` `[reject]` As buscas esperam o pedido em envio — é como o plano cumpre "Clique próprio".
+  - `[false]` `[reject]` Horas limitadas pelo início e pela pausa anterior — aplica E07-REQ-07 também às pausas.
+
 ## Design Notes
 
 **Contas.** Tudo em segundos inteiros, a partir dos fatos.
@@ -221,7 +271,7 @@ Caminhos a partir de `app/`. A tabela "Servidor: onde mexer" e as 11 armadilhas 
 | --- | --- | --- | --- |
 | `tempo` nulo | ninguém mexeu | os minutos contados | sim |
 | fixo pelo envio | falhou a gravação | o do primeiro envio, mesmo depois de pausar e continuar | sim |
-| fixo pela correção | `ajustado` era 0, mesmo que o novo envio falhe | o gravado enquanto `paradoEm` existir; depois segue o cronômetro | sim |
+| fixo pela correção | `ajustado` era 0, mesmo que o novo envio falhe | o gravado enquanto `paradoEm` for o da correção; depois segue o cronômetro | sim |
 | sem marca | digitado, ou `ajustado` era 1 | o digitado | não |
 
 Derivar "segue de novo" de `paradoEm`, e não do clique, vale também se outra aba continuar ou se a página for recarregada. Sem cronômetro, `tempoContado` nem vai no pedido. Quando o bloco sai (D87), o campo fica no último valor.
@@ -257,14 +307,15 @@ Status: built
 
 **Revisão:** 39 achados. Oito linhas corrigidas, em sete entradas: cinco médias (aviso falso do fim, campo preso depois de corrigir e três testes que faltavam) e duas baixas (`parado_em` antes do início e um comentário). Nenhum adiado. Os 31 recusados estão no Review Triage Log, cada um com o motivo.
 
-**Nova revisão recomendada:** sim, por haver duas ou mais correções médias. Risco sem conferência independente: a regra nova que desfaz e repete o aviso do fim em `web/src/lembrete.ts` foi escrita depois das lentes; só um e2e e a leitura do diff a cobrem, sem as combinações com permissão pedida no fim e várias falhas seguidas.
+**Revisão de acompanhamento:** 45 achados, vários repetidos da primeira. Cinco linhas corrigidas, em quatro entradas médias: um defeito (o campo de tempo voltava a um valor velho depois de uma segunda correção em outra aba) e três testes que faltavam. Nenhum adiado; os 40 recusados estão no Review Triage Log. A regra que desfaz e repete o aviso do fim não mudou: ganhou três e2e (confirmação tardia, dois avisos falsos seguidos, e aviso falso seguido de registro e correção em outra aba), e os três passaram sem mexer no código.
+
+**Nova revisão recomendada:** não. Nenhuma correção alta nesta passagem.
 
 **Verificação, sobre o código final:**
 - `npm run typecheck` -- sem erros
-- `npm test` -- 360 passam, 0 falham, 0 pulados
-- `test:e2e`, rodado como `npx vite build` e `playwright test` em partes (`--shard`) -- 212 passam, 0 falham
-- Testes novos contra o código de antes das correções: falham os três das correções de código; os outros três passam, porque só cobrem o que já estava certo
-- Banco 7 copiado, cinco blocos sem cronômetro nesta versão e na `baseline_revision`, pelas funções do servidor: registros, blocos, ciclos e respostas iguais; nenhum cronômetro
-- Capturas em 375 e 1200 px: opções, contando, pausado, formulário e terminado, sem rolagem lateral
+- `npm test` -- 361 passam, 0 falham, 0 pulados
+- `test:e2e`, rodado como `npx vite build` e `playwright test` em 3 partes ao mesmo tempo (`--shard`) -- 218 passam, 0 falham
+- O e2e do defeito falhou antes da correção (esperado 45, veio 36); os três testes de lacuna falham com a condição que protegem retirada do código
+- Da primeira passagem, sem repetir: banco 7 copiado, cinco blocos sem cronômetro nesta versão e na `baseline_revision`, com resultados iguais; capturas em 375 e 1200 px
 
 **Riscos e o que não foi verificado:** leitor de tela real; notificação do cronômetro no sistema (os e2e usam uma simulada; a real é testada só no lembrete sem cronômetro); aba escondida, congelada ou descartada pelo Chrome; o banco do usuário, que não foi aberto. O app anterior recusa um banco já no esquema 8.

@@ -243,7 +243,7 @@ export function Inicio({
   const estadoCrono = vivo && situacao(vivo, crono, agora);
   /** O último tempo contado que esta tela mostrou: fica no campo se o bloco sair. */
   const ultimoContado = useRef<{ p: DoBloco; contado: TempoContado } | null>(null);
-  const contadoDe = (c: Cronometro, b: BlocoContado): TempoContado => ({ minutos: minutosContados(c, b, agora), parado: c.paradoEm !== null });
+  const contadoDe = (c: Cronometro, b: BlocoContado): TempoContado => ({ minutos: minutosContados(c, b, agora), paradoEm: c.paradoEm });
   if (vivo) ultimoContado.current = { p: { id: crono.id, iniciadoEm: crono.iniciadoEm }, contado: contadoDe(vivo, crono) };
   useEffect(() => {
     lembrete.naTela.current = crono !== null;
@@ -337,7 +337,8 @@ export function Inicio({
       async () => {
         const p = await api.corrigir({ id, iniciadoEm, plano: plano ?? null });
         // Prevalece sobre o resumo: outra aba pode ter corrigido e salvado no meio.
-        if (p.corrigido) mudarRascunho(rascunhoGravado({ id, iniciadoEm }, p.corrigido));
+        const paradoEm = p.estado.t === 'andamento' ? p.estado.cronometro?.paradoEm : undefined;
+        if (p.corrigido) mudarRascunho(rascunhoGravado({ id, iniciadoEm }, p.corrigido, paradoEm));
         return p;
       },
       FALHA_CORRIGIR,

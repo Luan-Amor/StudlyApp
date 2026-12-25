@@ -31,6 +31,8 @@ export interface Rascunho extends DoBloco, Record<CampoTexto, string> {
    * `envio`: o do primeiro envio, que falhou. `correcao`: o gravado, até o cronômetro voltar a contar.
    */
   fixo?: 'envio' | 'correcao';
+  /** Com `correcao`: a parada a que o tempo gravado pertence. Outra parada é de outra aba, que contou mais. */
+  paradoEm?: string | null;
   comeco: Comeco;
   topico: number | null;
 }
@@ -86,7 +88,7 @@ export const rascunhoVazio = (id: number, iniciadoEm: string | null): Rascunho =
   topico: null,
 });
 /** O formulário aberto com o que estava gravado. O tempo volta em minutos, sem seguir o relógio; o contado pelo cronômetro continua contado. */
-export const rascunhoGravado = ({ id, iniciadoEm }: DoBloco, v: ValoresGravados): Rascunho => ({
+export const rascunhoGravado = ({ id, iniciadoEm }: DoBloco, v: ValoresGravados, paradoEm?: string | null): Rascunho => ({
   id,
   iniciadoEm,
   aberto: true,
@@ -97,7 +99,7 @@ export const rascunhoGravado = ({ id, iniciadoEm }: DoBloco, v: ValoresGravados)
   chute: String(v.chute),
   consulta: String(v.consulta),
   tempo: String(v.tempo),
-  ...(v.ajustado === 0 ? { fixo: 'correcao' as const } : {}),
+  ...(v.ajustado === 0 ? { fixo: 'correcao' as const, paradoEm } : {}),
   comeco: v.comeco,
   topico: v.topico,
 });
@@ -147,8 +149,8 @@ const COMECOS: { valor: Comeco; rotulo: string }[] = [
 /** O que o cronômetro diz ao campo de tempo. */
 export interface TempoContado {
   minutos: number;
-  /** Parado pelo registro que foi corrigido, à espera de "Continuar". */
-  parado: boolean;
+  /** Quando parou, pelo registro que foi corrigido, à espera de "Continuar"; nulo se já não espera. */
+  paradoEm: string | null;
 }
 
 interface Props {
@@ -182,7 +184,9 @@ export function Registro({ bloco, topicos, agora, contado, rascunho: r, enviando
 
   /** O usuário não mexeu no campo: vale o tempo do cronômetro, mesmo que fixo. */
   const semMexer = !!contado && (r.tempo === null || !!r.fixo);
-  const segue = r.tempo === null || (!!contado && r.fixo === 'correcao' && !contado.parado);
+  /** Voltou a contar depois da correção, mesmo que outra aba já o tenha parado de novo. */
+  const contouMais = !!contado && (contado.paradoEm === null || (!!r.paradoEm && contado.paradoEm !== r.paradoEm));
+  const segue = r.tempo === null || (r.fixo === 'correcao' && contouMais);
   const tempo = segue ? String(contado ? contado.minutos : tempoPronto(r.iniciadoEm, bloco.duracao, agora)) : r.tempo!;
   const comeco = bloco.leitura ? r.comeco : 'direto';
   const refeitas = bloco.revisao ? { refeitas: r.refeitas, refeitasCertas: r.refeitasCertas } : {};
