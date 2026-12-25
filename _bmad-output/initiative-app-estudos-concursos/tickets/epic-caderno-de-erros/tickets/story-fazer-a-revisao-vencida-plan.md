@@ -3,7 +3,7 @@ title: 'Fazer a revisão vencida e subir de degrau'
 type: feature
 ticket: 2
 created: '2026-12-24'
-status: built
+status: done
 baseline_revision: '1bae316edf61e81375fbde6160b913a9aab50cb9'
 route: full
 route_source: auto

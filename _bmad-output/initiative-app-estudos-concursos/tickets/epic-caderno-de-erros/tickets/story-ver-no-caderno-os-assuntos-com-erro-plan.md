@@ -3,7 +3,7 @@ title: 'Ver no caderno os assuntos com erro'
 type: feature
 ticket: 1
 created: '2026-12-24'
-status: built
+status: done
 baseline_revision: '87a88e5974eedf59e914f776c7d6b5a867aacb91'
 route: full
 route_source: auto

@@ -3,7 +3,7 @@ title: 'Dosar as revisões no dia de estudo'
 type: feature
 ticket: 3
 created: '2026-12-24'
-status: built
+status: done
 baseline_revision: 'e7d8afb44f2ae24439710ef7de131e8dad593172'
 route: full
 route_source: auto

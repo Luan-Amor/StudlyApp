@@ -3,7 +3,7 @@ title: 'Revisão que sempre fica curta trava as outras vencidas'
 type: bugfix
 ticket: 4
 created: '2026-12-24'
-status: built
+status: done
 baseline_revision: '395d98e8cec746d48ddaf4f5be01af421363e026'
 route: full
 route_source: auto
