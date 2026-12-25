@@ -289,3 +289,77 @@ As decisões D59 a D65 respondem às dúvidas da pesquisa da história 6.3. "Pro
 - Descartadas: não oferecer revisões até haver peso — contraria o INV-8; esconder os blocos do ciclo que não cabem — respeita T, mas cria uma regra de leitura só para um estado que o app já não produz; dividir pelos pesos que existem — inventa uma proporção.
 - Fontes: app/server/ciclo.ts (`pronto`, `atualizarCiclo`); D45 e D46 em tickets/epic-painel-de-entregas/decisoes-autonomas.md; INV-8; pesquisa da história, "Não encontrado". O exemplo foi conferido no protótipo.
 - Para trocar: enquanto faltar peso, mostrar e oferecer os blocos de hoje, em ordem, só até T menos as revisões.
+
+As decisões D66 a D68 respondem aos achados da [retrospectiva](epic-caderno-de-erros-retrospective.md). "Protótipo" é uma cópia descartável de `app/server` e `app/shared`, fora do repositório, feita em 2026-12-24 sobre o commit fb535ff. As telas não foram testadas.
+
+## D66 — Revisão sempre curta trava as outras vencidas (R1)
+- Data: 2026-12-24 · Marcação: **parada** · Ticket: correção de R1
+- Pergunta: Uma revisão que sempre tem menos de 10 novas mantém a data e volta sempre como primeira. Que regra destrava a fila sem contrariar nem reinterpretar os textos aprovados?
+- Decisão: Nenhuma cabe nos textos de hoje; o usuário precisa escolher. Até lá, nada muda: a D51, a ordem em todas as telas e o teste "a revisão curta deixa a mesma na frente de outra vencida depois" ficam como estão.
+- Motivo: O E06-REQ-20 mantém a curta vencida, e o E06-REQ-22 põe primeiro "a revisão vencida há mais tempo", sem exceção. Se a mais antiga nunca passa de 10 novas, ela é a primeira todos os dias. Num dia em que só cabe uma revisão, as outras só entram se alguma passar na frente dela, e isso contraria o E06-REQ-22.
+- **O que o usuário precisa escolher:**
+
+  | Opção | O que muda no texto aprovado | Resolve? |
+  | --- | --- | --- |
+  | **1. Curta vai para o fim da fila** (recomendada) | E06-REQ-22: "O app deve pôr primeiro a revisão que espera há mais tempo, contando do vencimento ou, se depois dele houve revisão curta, da última curta; no empate, a da matéria de maior peso." | Sim, com qualquer tempo de estudo |
+  | 2. Ir para o fim só no mesmo dia | E06-REQ-22 ganha uma exceção para o resto do dia da curta | Só se, depois da curta, ainda couber outra revisão no dia; com 20 ou 60 min, a fila continua travada |
+  | 3. Aceitar menos de 10 novas quando o assunto não tem mais questões | INV-5 e E06-REQ-20 ganham uma exceção, e o registro, uma pergunta nova | Sim, e é a única em que o assunto pode sair do caderno; é a maior mudança |
+  | 4. Deixar como está | Nada | Não |
+
+  Na opção 1, o assunto curto continua a voltar, na vez dele, e ainda gasta a parte das revisões quando é o único vencido. A opção 3 pode vir depois da 1.
+- **Protótipo:** `a1`, `b1` e `a2`, vencidas nessa ordem; `a1` sempre com 8 novas em 20 min, as outras com 10 de 10. Assuntos oferecidos em cada dia:
+
+  | T | Hoje (7 dias) | Opção 1 (dias 1 / 2 / 3 / 4) | Opção 2 |
+  | --- | --- | --- | --- |
+  | 20 | só `a1` | `a1` / `b1` / `a2` / `a1` | só `a1`, nos 7 dias |
+  | 60 | só `a1` | `a1` / `b1` / `a2` / `a1` | só `a1`, nos 7 dias |
+  | 120 | só `a1` | `a1`, `b1` / `a2`, `a1` / `a1` / `a1` | `a1`, `b1` / `a1`, `a2` / `a1` / `a1` |
+
+  Nas opções 1 e 2, dos 51 testes de `caderno.test.ts` e `dosar.test.ts`, só falha o que fixa a regra atual.
+- **Se o usuário escolher a opção 1** (vale só depois da escolha):
+  - **Chave da ordem:** o maior valor entre a data da revisão e o dia em que começou a última curta. No empate de dia, quem não teve curta vem antes; entre curtas, a mais antiga; depois, peso e ordem do edital.
+  - **Onde vale:** a mesma ordem em "A fazer", na tela inicial, em "Meu ciclo", nas que passam de dia e nas adiantadas.
+  - **O que não muda:** data, degrau, texto "Atrasada há 3 dias", minutos gastos (D51) e formato do banco. A curta continua em "A fazer".
+  - **Corrigir a curta:** o registro sai, e com ele a ida para o fim. A revisão volta a em andamento; com 10 ou mais novas, vale o resultado; curta de novo, vai para o fim; desfeito o início, volta ao lugar de antes.
+  - **Muda na D51:** "por ser a mais antiga, volta como a primeira ainda hoje" passa a "volta ainda hoje depois das outras vencidas, se couber". Nos exemplos com uma vencida, nada muda. Com T = 120, 2 vencidas e curta de 20, a de 40 passa a ser da outra.
+  - **Muda no teste:** com `b1` vencida em 22/12, `a1` em 23/12 e `b1` curta em 23/12, "A fazer" passa a `a1`, `b1`, com as mesmas datas, e a tela oferece `a1`. A troca do teste cita a escolha do usuário. Entra também o caso da tabela com T de 20, 60 e 120 por 7 dias.
+- Descartadas, por contrariarem ou reinterpretarem o texto:
+  - mudar a data da curta para o dia em que foi feita — ela seguiria "vencida" só no nome: perde o atraso (E06-REQ-12) e contraria "com menos de 10, nada muda";
+  - ler "primeiro" como "primeiro em cada dia" (opção 2 sem perguntar) — põe exceção onde o texto não tem, e não resolve o dia de uma revisão só;
+  - renovar a garantia de uma revisão até concluir uma — passa da metade do dia (E06-REQ-21, D51), e a primeira continuaria a mesma.
+- Fontes: epic-caderno-de-erros.md (E06-REQ-12, 20, 21 e 22); INV-3 e INV-5; decisao-tecnologia-e-dados.md:207; app/shared/caderno.ts (`situacoes`); app/server/caderno.ts (`lerCaderno`); app/server/proximo.ts (`lerOferta`); app/server/caderno.test.ts:448. O épico não tem nota própria sobre a aprovação dos E06-REQ-20 e 22; quem pediu a decisão os informou como aprovados.
+- Para trocar: escolher uma linha da primeira tabela. O que não depende disso está na D68.
+
+## D67 — O que mais entra na correção (R3 a R8)
+- Data: 2026-12-24 · Marcação: segura · Ticket: correção de R1
+- Pergunta: Quais dos achados R3 a R8 são defeito real, pequeno e sem decisão do usuário pendente?
+- Decisão: Só a segunda parte do R7, o texto de "Próximas" vazia (D68). Os outros ficam fora:
+
+  | Achado | Por que fica fora | Destino |
+  | --- | --- | --- |
+  | R3 | O caso não está decidido, e a retrospectiva o deixa como pergunta ao usuário | Usuário |
+  | R4 | É a letra do E06-REQ-03; mudar é escolha do usuário | Usuário |
+  | R5 | É defeito, mas não é pequeno: para saber que o bloco reaberto era do histórico, o banco teria de guardar isso, com mudança de esquema. Só ocorre com aba aberta durante a atualização para o esquema 7 | `deferred-work.md` |
+  | R6 | Decorre das 10 novas no mínimo e do primeiro terço, aprovados pelo usuário | Nenhum conserto |
+  | R7, resumo do bloco normal | Nenhum requisito pede a frase; seria texto novo na tela | `deferred-work.md` |
+  | R8, setas | As abas funcionam com Tab e Enter. "Seu cadastro" usa o mesmo padrão; as duas telas mudam juntas | `deferred-work.md` |
+  | R8, foco | Vem de `consulta.ts`, comum a outras telas, e já está adiado desde o épico 5 | Já em `deferred-work.md` |
+  | R8, "Meu ciclo" | Só com duas abas, e não foi reproduzido. A tela também tem campos de limite e de data, que uma busca automática não pode atrapalhar | `deferred-work.md` |
+- Motivo: O ticket fica pequeno e não toca no que espera o usuário.
+- Descartadas: incluir todos os de gravidade baixa — mistura telas comuns e esquema do banco numa correção de fila; não incluir nenhum — deixa um texto errado que se corrige em uma linha.
+- Fontes: epic-caderno-de-erros-retrospective.md (R3 a R8); E06-REQ-02, 03 e 23; app/server/registro.ts (`corrigir`); app/server/db/schema.sql (`caderno`); app/web/src/SeuCadastro.tsx:38; app/web/src/consulta.ts; app/web/src/App.tsx:116-118; deferred-work.md
+- Para trocar: abrir ticket próprio para o achado.
+
+## D68 — O que pode ser feito já: teste do chute (R9) e texto de "Próximas"
+- Data: 2026-12-24 · Marcação: segura · Ticket: correção de R1
+- Pergunta: Que teste cobre o chute nos 70% da revisão, e o que "Próximas" vazia deve dizer?
+- Decisão: As duas partes não dependem da D66.
+  - **Teste (R9):** assunto no degrau 7, com revisão em 09/12 de 10 novas:
+    - 8 certas, 2 no chute → degrau 1, em 10/12;
+    - 8 certas, 2 com consulta → degrau 1, em 10/12;
+    - 9 certas, 1 no chute e 1 com consulta (70% exatos) → degrau 30, em 08/01.
+  - **Texto:** "Nenhuma revisão marcada. Um assunto entra aqui quando um bloco tem erro ou chute, ou quando um bloco com 10 ou mais questões novas fica abaixo de 70% de acerto limpo." Muda também na tabela de textos da história 6.1, e o e2e confere a frase inteira.
+- Motivo: O teste protege INV-1 e INV-3 na decisão que faz o assunto avançar. O texto de hoje omite a entrada por consulta do E06-REQ-02.
+- Descartadas: testar só o chute — deixa a revisão sem o caso da consulta; "ou menos de 70% de acerto limpo", sem as 10 novas — falso para bloco curto só com consulta.
+- Fontes: INV-1 a INV-5; E06-REQ-01, 02, 17 e 19; app/shared/caderno.ts (`situacoes`); app/web/src/Caderno.tsx:12; app/e2e/caderno.spec.ts:59. No protótipo, o teste passa com o código atual e falha ao tirar `- r.chutes` ou `- r.consultadas` da conta.
+- Para trocar: o texto é uma linha em `Caderno.tsx`.
