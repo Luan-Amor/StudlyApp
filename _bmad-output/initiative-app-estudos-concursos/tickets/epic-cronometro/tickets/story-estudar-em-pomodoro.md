@@ -118,4 +118,6 @@ Verify: em um bloco de 56 min com Pomodoro, o app avisa a pausa depois de 25 min
 - Decision: 2026-12-25 (agente, D88) — ao continuar depois de corrigir, a pausa do Pomodoro cortada pelo registro vale como feita, e vem o foco seguinte.
 - Decision: 2026-12-25 (agente, D91) — pausa que começou em outro dia mostra o dia ("ontem" ou "em 23 de dezembro"); a de hoje mostra só a hora; a notificação usa a data, nunca "ontem".
 - Decision: 2026-12-25 (agente, D92) — com cronômetro, bloco começado antes de hoje e com fim previsto depois de hoje mostra a hora com "de amanhã"; os outros casos ficam como estão.
+- Decision: 2026-12-25 (agente, D94) — terminado o cronômetro, somem o texto da volta e "Eu estava estudando": o contado já é a duração. Pedido atrasado é aceito, sem mudar o tempo. Altera a D71 só nesse ponto.
+- Decision: 2026-12-25 (agente, D96) — além de a cada 30 s, o servidor lê 4 min 59 s e 5 min depois do último sinal, do início ou do fim da última pausa, e 29 min 59 s depois do começo da pausa por inatividade. Completa a D69.
 - Decision: 2026-12-25 (agente) — espera a história 2: quem não volta da pausa é tratado pela inatividade, e a devolução de tempo pode começar uma pausa.

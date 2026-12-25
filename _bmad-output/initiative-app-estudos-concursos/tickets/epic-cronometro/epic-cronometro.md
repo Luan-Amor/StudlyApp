@@ -148,8 +148,11 @@ Pomodoro:
 - Decision: 2026-12-25 (agente, D87) — quando outra aba tira o bloco de andamento, some só o cronômetro; o resto do painel e o digitado ficam.
 - Decision: 2026-12-25 (agente, D88) — ao continuar depois de corrigir, a pausa do Pomodoro cortada pelo registro vale como feita, e vem o foco seguinte.
 - Decision: 2026-12-25 (agente, D89) — corrigir mantém `parado_em` e não cria pausa; "Continuar" grava a pausa sua desde essa hora. Altera a gravação da D80 e da D83.
-- Decision: 2026-12-25 (agente, D90) — cronômetro aberto entre a história 1 e a 2 não tem regra própria nem teste.
 - Decision: 2026-12-25 (agente, D91) — pausa que começou em outro dia mostra o dia ("ontem" ou "em 23 de dezembro"); a de hoje mostra só a hora; a notificação usa a data, nunca "ontem".
 - Decision: 2026-12-25 (agente, D92) — com cronômetro, bloco começado antes de hoje e com fim previsto depois de hoje mostra a hora com "de amanhã"; os outros casos ficam como estão.
+- Decision: 2026-12-25 (agente, D93) — cronômetro começado na versão da história 1 não perde tempo: `sinal_em` igual ao início é reservado para ele, e a primeira leitura só o troca pela hora dela. Os novos nascem com início − 1 s. Substitui a D90 e, na história 2, o valor inicial da D86. O usuário deve conferir.
+- Decision: 2026-12-25 (agente, D94) — terminado o cronômetro, somem o texto da volta e "Eu estava estudando": o contado já é a duração. Pedido atrasado é aceito, sem mudar o tempo. Altera a D71 só nesse ponto.
+- Decision: 2026-12-25 (agente, D95) — a página fecha a notificação de inatividade quando o que ela diz deixa de valer; clique em uma aba não gera "Cronômetro de volta" nas outras.
+- Decision: 2026-12-25 (agente, D96) — além de a cada 30 s, o servidor lê 4 min 59 s e 5 min depois do último sinal, do início ou do fim da última pausa, e 29 min 59 s depois do começo da pausa por inatividade. Completa a D69.
 - Decision: 2026-12-25 (agente) — sem PRD nem UX próprios do épico: projeto pessoal, com as decisões delegadas; os textos e estados das telas ficam nas histórias.
 - Decision: 2026-12-25 (agente) — os épicos 3 e 4 saem do `after` deste arquivo: as histórias deles que este usa já estão feitas, e esperar o aceite dos épicos travaria a execução. A dependência passa para a história 1 (3.1 e 4.4).
