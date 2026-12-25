@@ -43,7 +43,7 @@ Conferido em 2026-12-25 com um script que simula as regras, sem banco nem telas.
     | Aba ou navegador fechado, com o app rodando | não muda nada: quem lê é o servidor |
     | Computador suspenso ou desligado, app fechado | sem sinal nesse período: vale a mesma regra de 5 min |
 
-  - Plano B: três leituras seguidas com falha (outro sistema, `gdbus` ausente) = sem detecção. O app usa a hora de cada leitura como sinal, então suspensão e app fechado continuam a ser descontados. O painel mostra: "Este computador não informa quando você para. Pause o cronômetro ao parar." Uma leitura que dê certo tira o texto. Contar para sempre continua impossível, pelo fim (D76).
+  - Plano B: três leituras seguidas com falha (outro sistema, `gdbus` ausente) = sem detecção. O app usa a hora de cada leitura como sinal, então suspensão e app fechado continuam a ser descontados. O painel mostra: "Este computador não informa quando você para. Pause o cronômetro ao parar." Uma leitura que dê certo tira o texto. Contar para sempre continua impossível, pelo fim (D76). **Alterado pela D101:** leitura que falha não termina pausa por inatividade, e a ausência de 5 min ou mais já pausa na primeira falha.
   - Nos testes, `start()` recebe o relógio e a leitura de ociosidade; os e2e sobem o servidor por um arquivo de `app/e2e` que os controla. Nenhuma variável de teste entra no app do usuário.
 - Motivo: É a única forma que não pausa quem está no QConcursos, não pede outra permissão, vale em qualquer navegador e não depende de a aba estar aberta. O app é de um usuário, neste computador.
 - Descartadas: eventos na página — pausaria todo bloco de questões; Idle Detection API — boa, mas experimental, só em Chrome e Edge, com permissão própria, e exige uma página viva para detectar; a documentação não garante o funcionamento em aba escondida, e não testei; perguntar "Ainda está estudando?" a cada X min — interrompe quem estuda, e a leitura do sistema já responde; usar as duas leituras — dois caminhos para testar sem ganho neste computador.
@@ -68,7 +68,7 @@ Conferido em 2026-12-25 com um script que simula as regras, sem banco nem telas.
   - O botão vale para a última pausa por inatividade ainda não devolvida, de qualquer tamanho, aberta ou fechada, até o bloco sair de andamento. Some quando começa outra pausa ou quando é usado. **Alterado pela D94:** some também quando o cronômetro termina.
   - Acionar marca a pausa como devolvida: o contado sobe, sem passar da duração, e o fim previsto recua. Pausa aberta também é fechada, e o cronômetro volta a contar. A pausa fica no banco e sai da soma das pausas.
   - Depois: "7 min devolvidos." na região de status.
-  - Se o contado devolvido já passou do fim do foco, a pausa do Pomodoro começa na hora do clique. Se chegou à duração, o cronômetro termina.
+  - Se o contado devolvido já passou do fim do foco, a pausa do Pomodoro começa na hora do clique. Se chegou à duração, o cronômetro termina. **Alterado pela D97:** a pausa só começa se ainda faltarem 10 min ou mais por contar.
   - Devolver não torna o registro ajustado: é a resposta à pergunta de presença, e a pausa devolvida fica gravada.
   - Falha: "Não consegui devolver o tempo. Confira se o app ainda está rodando e tente de novo."
 - Motivo: É o corte "de volta ao último sinal" do brainstorm, sem inflar horas, e dá saída a quem lê ou escreve no papel.
@@ -135,7 +135,7 @@ Conferido em 2026-12-25 com um script que simula as regras, sem banco nem telas.
   - Pomodoro com um foco só usa os textos da linha "Contando".
   - "Pausar", "Continuar" e "Voltar ao foco" são secundários; "Registrar bloco" continua o único primário; "Eu estava estudando" é discreto.
   - A nota "Quando terminar, registre o resultado. Leva uns 10 segundos." continua antes do fim e sai no terminado (D38 do épico 4).
-  - Leitor de tela: a contagem fica em `role="timer"`, que não é lida sozinha. Uma região `role="status"`, sempre no painel, anuncia uma vez cada mudança: "Cronômetro pausado.", "Cronômetro contando.", "Pausa de 5 min.", "Foco 2 de 2." e o texto de terminado. Nela não entra texto que mude a cada segundo.
+  - Leitor de tela: a contagem fica em `role="timer"`, que não é lida sozinha. Uma região `role="status"`, sempre no painel, anuncia uma vez cada mudança: "Cronômetro pausado.", "Cronômetro contando.", "Pausa de 5 min.", "Foco 2 de 2." e o texto de terminado. Nela não entra texto que mude a cada segundo. **Completado pela D100:** com dois ou mais focos, "Foco 1 de 2." no lugar de "Cronômetro contando.", e o texto de cada estado.
   - Outras telas do app: só o título da aba e as notificações. Nenhum painel novo.
   - Formulário aberto: o cronômetro segue como estava, contando ou pausado. A contagem e os botões do cronômetro continuam visíveis acima do formulário; "Desfazer início", a nota e o pedido de permissão somem, como hoje.
 - Motivo: O que falta diz quando parar sem fazer conta. O título deixa o tempo à vista na aba do QConcursos.
@@ -295,8 +295,8 @@ Conferido em 2026-12-25 com um script que simula as regras, sem banco nem telas.
 - Pergunta: O que vem no campo, quem decide o `ajustado`, e o que ocorre com leitura inicial e correção?
 - Decisão: "Tempo de estudo" vem com os minutos inteiros do contado, para baixo, no mínimo 1: 41 min 59 s → 41. Segue o cronômetro com o formulário aberto até o usuário mexer no campo ou salvar.
   - A ajuda do campo fica: "Contado pelo cronômetro. Se mudar, o registro fica marcado como ajustado." Depois de mexer, volta a de hoje: "Em minutos, como 42, ou 1h10."
-  - A tela envia `tempoContado: true` se o usuário não mexeu no campo. O servidor decide: grava `ajustado` = 0 só se houver cronômetro nessa sessão, `tempoContado` for verdadeiro e o tempo não passar dos minutos contados por ele (mínimo 1). Senão, 1, sem recusar. Mexer e voltar ao mesmo número grava 1.
-  - Nova tentativa depois de falha leva o tempo do primeiro envio (D29 do épico 4) e continua com 0.
+  - A tela envia `tempoContado: true` se o usuário não mexeu no campo. O servidor decide: grava `ajustado` = 0 só se houver cronômetro nessa sessão, `tempoContado` for verdadeiro e o tempo não passar dos minutos contados por ele (mínimo 1). Senão, 1, sem recusar. Mexer e voltar ao mesmo número grava 1. **Alterado pela D102:** com `tempoContado` verdadeiro e tempo maior que o contado, grava o contado, com 0.
+  - Nova tentativa depois de falha leva o tempo do primeiro envio (D29 do épico 4) e continua com 0. **Alterado pela D102:** só até devolver tempo, o contado ficar menor que o campo ou "Voltar".
   - Os dois registros da sessão recebem o mesmo `ajustado`.
   - Sem cronômetro, tudo como hoje, com `ajustado` = 1.
   - Leitura inicial: mantém a divisão proporcional e "Como você começou?". O cronômetro não separa as partes. 56 min com 19 de leitura → 19 e 37.
@@ -340,7 +340,7 @@ Conferido em 2026-12-25 com um script que simula as regras, sem banco nem telas.
 - Data: 2026-12-25 · Marcação: segura · Ticket: epic-cronometro
 - Pergunta: A divisão em três histórias serve? O esquema nasce inteiro na primeira?
 - Decisão: Sim, três em série, com o esquema 8 inteiro na primeira.
-  1. **Contar o bloco com o cronômetro:** D73 a D77 no modo simples, D80, D81 (pausas suas), D82 a D85. Opções "Sem cronômetro" e "Com cronômetro". Inclui Pausar e Continuar, fim, avisos e tempo no registro. `sinal_em` nasce com a hora do início e ainda não decide nada: app fechado conta até o fim do bloco.
+  1. **Contar o bloco com o cronômetro:** D73 a D77 no modo simples, D80, D81 (pausas suas), D82 a D85. Opções "Sem cronômetro" e "Com cronômetro". Inclui Pausar e Continuar, fim, avisos e tempo no registro. `sinal_em` nasce com a hora do início e ainda não decide nada: app fechado conta até o fim do bloco. **Alterado pela D93:** a partir da 7.2, nasce com o início − 1 s.
   2. **Pausar sozinho por inatividade:** D69 a D72, os avisos e textos dela e as linhas de 5 min da D82.
   3. **Modo Pomodoro:** D78 e D79, a terceira opção e os avisos dela.
   - Cada API recusa o que ainda não existe: 'pomodoro' só vale a partir da terceira.
@@ -366,7 +366,7 @@ Conferido em 2026-12-25 com um script que simula as regras, sem banco nem telas.
 ## D88 — Continuar depois de corrigir, com a pausa do Pomodoro cortada
 - Data: 2026-12-25 · Marcação: segura · Ticket: epic-cronometro
 - Pergunta: O registro cortou uma pausa do Pomodoro. Ao "Continuar", vem o foco seguinte ou o resto da pausa?
-- Decisão: O foco seguinte. A pausa cortada vale como feita e não nasce de novo: a pausa de número n só começa se houver menos de n pausas do Pomodoro gravadas nesse cronômetro.
+- Decisão: O foco seguinte. A pausa cortada vale como feita e não nasce de novo: a pausa de número n só começa se houver menos de n pausas do Pomodoro gravadas nesse cronômetro. **Condição substituída pela D98:** falta a troca cujo contado é maior que o contado no começo da última pausa do Pomodoro. O resultado não muda.
   - Exemplo: 56 min, pausa de 14:30 a 14:35, salvo às 14:32, corrigido às 14:33, "Continuar" às 14:40. Fica pausa do Pomodoro de 14:30 a 14:32, pausa sua de 14:32 a 14:40 e "Foco 2 de 2. Faltam 31:00 para terminar." Termina às 15:11.
   - Antes de "Continuar": "Cronômetro pausado por você às 14:32. Faltam 31:00."
 - Motivo: "Continuar" quer dizer voltar a estudar, e quem corrigiu já descansou.
@@ -494,7 +494,7 @@ Conferido em 2026-12-25 com um script que simula as regras, sem banco nem telas.
   - 29 min 59 s depois do começo de uma pausa por inatividade aberta.
   - A leitura seguinte é sempre a que vier primeiro, e os 30 s recomeçam a cada leitura. Nunca duas ao mesmo tempo.
   - Continua sem leitura sem cronômetro, com pausa sua, parado por "Corrigir registro" ou terminado.
-  - Nas falhas, contam como as outras. Erro aceito: até 1 s nos limites, mais o atraso da própria leitura.
+  - Nas falhas, contam como as outras. **Completado pela D101:** a leitura que falha é repetida uma vez na hora. Erro aceito: até 1 s nos limites, mais o atraso da própria leitura.
   - O prazo do aviso escrito na história continua valendo como máximo.
 - Motivo: O GNOME só informa o último uso. Quem volta às 14:24:45 e segue mexendo seria visto às 14:25:10 com "uso agora", e perderia 5 min que o E07-REQ-25 manda contar. Simulado em 2026-12-25, com ausências de 4:00 a 4:59 em 30 fases da leitura: só com os 30 s, 465 de 1800 viraram pausa falsa, todas de 4:30 ou mais; com os limites, 1, de 4:59. No limite de 30 min, o mesmo resultado: 465 esperariam "Continuar" sem precisar, contra 1. Nenhuma ausência de 5 min ou mais deixou de pausar.
 - Descartadas: só a cada 30 s — descumpre o E07-REQ-25; ler a cada 1 ou 5 s — centenas de leituras por bloco, sem ganho; ler só aos 5 min em ponto — o uso visto ali já fecha 5 min.
@@ -573,3 +573,88 @@ Conferido em 2026-12-25 com um script que simula as regras, sem banco nem telas.
 - Descartadas: só "Pausa de 5 min." — esconde o resultado do clique; "Cronômetro contando. Foco 1 de 2." — repete.
 - Fontes: D71, D75 e D94; app/web/src/Inicio.tsx (`devolveu`, `role="status"`); https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Reference/Roles/status_role (a região é lida inteira a cada mudança; consultada na pesquisa da 7.3)
 - Para trocar: só textos, em um lugar da tela.
+
+## D101 — Leitura do uso que falha com uma ausência por avaliar
+- Data: 2026-12-25 · Marcação: revisar · Ticket: 7.2 (a 7.3 herda; R1 da retrospectiva)
+- Pergunta: O app é reaberto às 16:00, depois de uso até 14:20, e a leitura do uso falha. O que ele mostra, avisa e grava até saber? E se a detecção nunca voltar, cair no meio de uma pausa, ou falhar só a leitura de 4 min 59 s?
+- Decisão: Leitura que falha quer dizer "nenhum uso novo conhecido". Ela pode começar uma pausa por inatividade, mas nunca terminar uma. Altera a D69 e completa a D96.
+  1. **Repetir:** a leitura que falha é repetida uma vez, na hora. As duas tentativas são uma leitura só, e só conta como falha se as duas falharem. Depois de três falhas seguidas, cada leitura volta a ter uma tentativa, até uma dar certo.
+  2. **Pausar já na primeira falha:** se, na hora da leitura que falhou, já há 5 min ou mais desde o último uso conhecido, o início ou o fim da última pausa (o que for mais tarde), o app pausa por inatividade desde ali, pelas regras de sempre. Com menos de 5 min, as duas primeiras falhas não mudam nada.
+  3. **Não terminar:** pausa por inatividade aberta só termina com uma leitura que mostre uso, ou por ação do usuário, como hoje. A terceira falha não a termina.
+  4. **Três falhas:** aparece o texto de falta de detecção e, sem pausa aberta, a hora de cada leitura vale como uso, a da primeira falha inclusive, como na D69. O cronômetro conta até o fim.
+  - Nenhum texto, estado ou botão novo. Enquanto a leitura não responde, no máximo 4 s (duas tentativas de 2 s), a resposta do servidor espera, como hoje com 2 s: a tela que está abrindo mostra "Abrindo seu próximo bloco…", e o botão acionado fica desabilitado.
+  - Bloco de 56 min começado às 14:05, em uso até 14:20:
+
+    | Caso | O que ocorre |
+    | --- | --- |
+    | Reaberto às 16:00, leitura falha | "Cronômetro pausado: sem uso do computador desde 14:20. Faltam 41:00.", "Continuar", "Eu estava estudando" e título "Pausado · Studly". Com permissão e a página já aberta, sai "Cronômetro pausado", e não "Cronômetro terminado" |
+    | Registrar nesse instante | 15 min, `ajustado` 0, pausa de 14:20 a 16:00 |
+    | A detecção volta às 16:00:30 | nada muda: pausa de 30 min ou mais espera "Continuar". Continuado às 16:01, termina às 16:42 com 56, e o fim avisa |
+    | A detecção nunca volta | às 16:01 aparece também "Este computador não informa quando você para. Pause o cronômetro ao parar."; "Continuar" às 16:01 conta até 16:42 |
+    | Reaberto às 14:40, uma leitura falha, a de 14:40:30 mostra uso | pausa de 14:20 a 14:40:30, e volta sozinho |
+    | Reaberto às 14:40 sem detecção nenhuma | segue pausado até "Continuar". Antes, voltava sozinho na terceira falha |
+    | Sem uso desde 14:10, pausado, e a detecção cai às 14:19 | segue pausado desde 14:10. Se ela volta e mostra uso às 14:27, a pausa termina às 14:27; se não, espera "Continuar" |
+    | Sem uso de 14:20 a 14:24:45, e falha só a tentativa das 14:24:59 | a repetição dá certo: nenhuma pausa |
+
+  - Testes que mudam: em `app/server/uso.test.ts`, "sem detecção do começo ao fim… app fechado por 20 min" passa a esperar a pausa aberta até "Continuar", e depois o fim com 56. Os outros casos de falha não mudam.
+- Motivo: Na dúvida, pausar aparece na tela e se devolve com um clique; contar grava em silêncio tempo que não houve. É o mesmo estado que uma leitura certa daria, então registro, avisos e fim ficam certos sem regra própria. E07-REQ-30 continua valendo: nada trava, "Continuar" está sempre ali.
+- Custos aceitos:
+  - Sem detecção nenhuma, app fechado ou computador suspenso por 5 min ou mais pede um clique para voltar.
+  - Se as duas tentativas das 14:24:59 falharem, quem voltou às 14:24:45 vê uma pausa de 5 min e pode devolvê-la. O mesmo no limite de 30 min: o app pede "Continuar".
+  - Entre a primeira falha e a volta da detecção, a hora da volta é a do uso que a leitura mostrar: até uns 30 s a mais de pausa.
+  - Se a detecção cai com menos de 5 min sem uso, esse trecho conta, como na D69.
+- Descartadas: esperar a detecção com um estado "conferindo" e o registro bloqueado — texto e estado novos, e trava quem não tem detecção; só repetir a leitura — com o `gdbus` quebrado, o tempo falso continua sendo gravado; fazer as três tentativas na hora — uma falha de 1 s viraria "sem detecção" e contaria como uso; terminar a pausa na terceira falha, como na D69 — conta tempo sem ninguém e contraria o E07-REQ-26.
+- Fontes: app/server/uso.ts:77 a 99; app/server/index.ts:176 a 201; app/shared/cronometro.ts (`aplicarLeitura`); E07-REQ-25, 26, 29 e 30; D69 a D72 e D96; retrospectiva, R1. Protótipo em cópia descartável, 2026-12-25: todos os casos da tabela, com os testes existentes do servidor passando, menos o citado
+- Para trocar: a regra fica em `fazerLeitura`; nada no formato gravado muda.
+
+## D102 — Até quando vale o tempo do primeiro envio que falhou
+- Data: 2026-12-25 · Marcação: revisar · Ticket: 7.1 e 7.2 (R2 da retrospectiva)
+- Pergunta: Depois de um "Salvar registro" que falha, o campo fica no tempo desse envio. Até quando, e com que `ajustado`?
+- Decisão: Com cronômetro e sem o usuário mexer no campo, o tempo do primeiro envio vale enquanto o formulário seguir aberto. O campo volta a seguir o cronômetro, de vez, no primeiro destes:
+  - uma pausa é devolvida depois do envio;
+  - o contado fica menor que o campo;
+  - o usuário aciona "Voltar".
+  - Recarregar, pausar, continuar ou só esperar não soltam o campo: falha às 14:41 com 36, salvo às 14:45, grava 36, como hoje. A ajuda continua "Contado pelo cronômetro. Se mudar, o registro fica marcado como ajustado."
+  - Um novo envio fixa de novo, com a mesma regra. Campo digitado continua digitado, com `ajustado` 1. O campo fixo por "Corrigir registro" segue as regras dele (D83 e D89), também com "Voltar".
+  - **No servidor:** com `tempoContado` verdadeiro, grava o menor entre o tempo enviado e o contado por ele (mínimo 1), com `ajustado` 0. Antes, gravava o maior, com 1. Cobre quem salva antes de a tela saber da pausa, em até 10 s. Sem `tempoContado`, nada muda.
+  - **Pedido repetido:** se a sessão gravada tem `ajustado` 0 e o pedido traz `tempoContado`, o tempo não entra na comparação da D29: sai o resumo, sem "Vale o primeiro registro". Os outros campos continuam a ser comparados.
+  - Bloco de 56 min começado às 14:05:
+
+    | Caso | Campo | Gravado | `ajustado` |
+    | --- | --- | --- | --- |
+    | Sem uso de 14:20 a 14:40; falha às 14:50 com 25; "Eu estava estudando"; salvar | 45 | 45 | 0 |
+    | Servidor fora de 14:20 a 14:50, sem uso; falha às 14:50 com 45; salvar depois de a tela se atualizar | 15 | 15 | 0 |
+    | O mesmo, salvando assim que o servidor volta, antes de a tela se atualizar | 45 | 15 | 0 |
+    | Falha às 14:25 com 20; "Voltar"; estudar até 15:01; salvar | 56 | 56 | 0 |
+    | Gravado às 14:25 com 20, mas a resposta se perde; "Voltar"; salvar de novo | — | 20, um registro só, sem aviso | 0 |
+
+  - Teste que muda: em `app/server/cronometro.test.ts`, "registro pedido direto maior que o contado" passa de 37 com `ajustado` 1 para 36 com 0.
+- Motivo: O tempo fixo serve para quem já terminou e repete o envio. Devolver, descobrir uma pausa ou voltar ao estudo mostram que ele deixou de ser o certo. Quem impede o registro duplicado é o servidor, que acha a sessão pelo bloco e pelo início; o tempo fixo só evitava um aviso falso, e agora a comparação cuida disso.
+- Custos aceitos:
+  - Quem deixa o formulário aberto depois da falha e segue estudando sem "Voltar" salva o tempo do primeiro envio, que está à vista no campo.
+  - No terceiro caso, a tela mostrava 45 e grava 15: o resumo diz "Pausas: 30 min por inatividade.", e "Corrigir registro" continua disponível.
+- Descartadas: nunca fixar — quem salvou às 14:41 e só conseguiu às 14:45 levaria 4 min a mais; prazo em minutos — mais um número para escolher; mostrar o menor entre o envio e o contado, sem soltar — o campo pararia de novo no valor antigo; recusar no servidor o tempo maior — mais uma mensagem para o usuário resolver.
+- Fontes: app/web/src/Registro.tsx:190 a 230; app/web/src/Inicio.tsx (`aoVoltar`); app/server/registro.ts:129 a 148 e 223 a 228; E07-REQ-07, 15, 16 e 28; D83; D29 e D30 do épico 4; retrospectiva, R2. Protótipo em cópia descartável, 2026-12-25: os cinco casos, pela tela
+- Para trocar: cada condição de soltar é independente; o servidor muda em uma linha. Nada no formato gravado muda.
+
+## D103 — Clique que falha e "Cronômetro de volta"
+- Data: 2026-12-25 · Marcação: segura · Ticket: 7.2 (R3 da retrospectiva)
+- Pergunta: "Continuar" falha às 14:26 e o uso volta às 14:27, mas "Cronômetro de volta" não sai. Precisa de decisão?
+- Decisão: Não: é correção. E07-REQ-10 e D95 já dizem o certo, porque só cala o aviso o clique que terminou a pausa. O critério para corrigir:
+  - Se o pedido falhou, a pausa que terminar depois da falha avisa a volta uma vez, em todas as abas com permissão: pausa de 14:20 a 14:27 avisa.
+  - Se o servidor atendeu e só a resposta se perdeu, a pausa terminou antes da falha, no clique, e nenhuma aba avisa.
+  - Durante o envio e quando ele dá certo, nada muda. Vale para "Continuar" e "Eu estava estudando".
+- Motivo: Comparar o fim da pausa com a hora da falha separa os dois casos sem pergunta nova ao servidor.
+- Descartadas: esquecer o clique em toda falha — com a resposta perdida, avisaria uma volta que foi clique; deixar como está — descumpre o E07-REQ-10.
+- Fontes: app/web/src/Inicio.tsx:405 a 408; app/web/src/lembrete.ts:178, 199 e 331; E07-REQ-10; D77 e D95; retrospectiva, R3. Lido no código, sem protótipo
+- Para trocar: a condição fica em `foiClique`.
+
+## D104 — "Eu estava estudando" depois da pausa automática do Pomodoro
+- Data: 2026-12-25 · Marcação: revisar · Ticket: 7.3 (R6 da retrospectiva)
+- Pergunta: Em Pomodoro, a pausa automática tira "Eu estava estudando", sem o usuário ter feito nada. Muda agora?
+- Decisão: Não. Segue a D71: o botão some quando começa outra pausa, de qualquer tipo. Sem uso de 14:18 a 14:40, dá para devolver até 14:51:59; às 14:52:00, quando começa a pausa do Pomodoro, já não. Nenhum código, texto ou requisito muda.
+- Motivo: A pessoa teve 12 min de foco com o botão à vista, e o tempo pode ser corrigido no registro. Devolver uma pausa que não é a última muda a conta das trocas já passadas (D97 e D98), o que é outra história.
+- Custo aceito: quem só percebe durante a pausa corrige o tempo à mão, e o registro fica com `ajustado` 1.
+- Descartadas: manter o botão durante a pausa do Pomodoro — exige decidir o que ocorre com a pausa em curso; manter até o fim do bloco — o mesmo, com mais casos.
+- Fontes: D71, D84, D97 e D98; E07-REQ-28; app/shared/cronometro.ts:321 (`pausaADevolver`); app/server/cronometro.ts:125 (`devolverPausa`); retrospectiva, R6
+- Para trocar: nova história, com a regra de quais pausas se podem devolver e o efeito nas trocas. O banco já serve.
