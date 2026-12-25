@@ -500,3 +500,76 @@ Conferido em 2026-12-25 com um script que simula as regras, sem banco nem telas.
 - Descartadas: só a cada 30 s — descumpre o E07-REQ-25; ler a cada 1 ou 5 s — centenas de leituras por bloco, sem ganho; ler só aos 5 min em ponto — o uso visto ali já fecha 5 min.
 - Fontes: pesquisa da 7.2, "Leitura do GNOME" (medido); D69, D70 e D72; E07-REQ-25 e 26
 - Para trocar: os três momentos saem das constantes de 5 e de 30 min, na função que calcula a próxima leitura.
+
+## D97 — Devolver tempo quando falta pouco, e a troca sem pausa
+- Data: 2026-12-25 · Marcação: revisar · Ticket: 7.3
+- Pergunta: "Eu estava estudando" passa do fim do foco e deixa menos de 10 min por contar. Começa uma pausa, como diz a D71, ou não, como diz o E07-REQ-32? E como o banco sabe que essa troca já passou?
+- Decisão: Vale o E07-REQ-32. A pausa só começa no clique se, já com o tempo devolvido, faltarem 10 min ou mais para terminar. Senão, o foco segue. Altera a D71 só nesse ponto.
+  - Exemplos, bloco de 56 min começado às 14:05, sem uso desde 14:20:
+
+    | Devolve às | Contado | O que ocorre | Fim |
+    | --- | --- | --- | --- |
+    | 14:51 | 46, faltam 10 | pausa de 14:51 a 14:56 | 15:06 |
+    | 14:56 | 51, faltam 5 | sem pausa: "Foco 2 de 2. Faltam 05:00 para terminar." | 15:01 |
+    | 15:03 | 56 | terminado | — |
+
+  - Nos dois casos sem pausa, a mesma transação que devolve grava em `pausa` uma linha `pomodoro` com `inicio_em` = `fim_em` = hora do clique e `devolvida` = 0. Quer dizer "a troca passou sem pausa". Com o relógio atrasado, a hora nunca é menor que o início do bloco nem que o fim da última pausa.
+  - Só grava se a devolução passou de um fim de foco que ainda não tinha pausa `pomodoro`; nunca com um foco só. Uma linha basta, mesmo que passe de duas trocas (D98).
+  - A linha não aparece em nada: nem painel, nem notificação, nem resumo (0 min já sai, D81), nem adia o fim.
+  - Com `parado_em` preenchido (D89), devolver não grava nada de Pomodoro, e a conta não supõe troca nenhuma. Se terminou, fica terminado. Senão, "Continuar" grava, na hora do clique, a pausa ou a linha de 0 s, pela mesma regra dos 10 min.
+  - Texto para `decisao-tecnologia-e-dados.md`: "**Troca sem pausa (D97):** pausa `pomodoro` com início igual ao fim quer dizer que um foco acabou sem descanso, porque o tempo devolvido deixou menos de 10 min por contar ou terminou o cronômetro. Também é o que fica se "Voltar ao foco" for acionado no segundo em que a pausa começou. Não soma tempo nem aparece na tela."
+- Motivo: Descansar 5 min para estudar os 5 que restam é o que a D79 quis evitar. A linha é aceitável: cabe no esquema 8 (`fim_em >= inicio_em`), soma zero em toda conta, e pausa de 0 s já pode existir. Sem ela, a conta criaria uma pausa às 14:30, no passado, e um cronômetro terminado podia voltar a contar.
+- Descartadas: pausa sempre, como na D71 — contraria o requisito; deduzir a troca das pausas devolvidas — quem voltou às 14:27 e devolveu às 14:36 passou do fim do foco fora da ausência, e a hora do clique não está gravada em outro lugar; coluna nova — muda o esquema 8, que a história manda não mudar.
+- Fontes: E07-REQ-32; D71, D79, D80, D81 e D89; app/server/db/schema.sql:205 a 215; app/server/cronometro.ts (`fecharPausa`, `devolverPausa`); pesquisa da 7.3, Armadilha 2 e P1
+- Para trocar: tirar a condição dos 10 min na devolução; as linhas de 0 s já gravadas continuam válidas.
+
+## D98 — Devolver passando de duas trocas
+- Data: 2026-12-25 · Marcação: segura · Ticket: 7.3
+- Pergunta: Bloco de 60 min, sem uso desde 14:20, devolvido às 14:55: o contado vai a 50 e passa das trocas de 25 e de 50. Uma pausa ou duas seguidas?
+- Decisão: Uma só, na hora do clique. Ela vale por todas as trocas já passadas.
+  - No exemplo: pausa de 14:55 a 15:00, depois "Foco 3 de 3. Faltam 10:00 para terminar.", e termina às 15:10 com 60. O resumo diz "Pausas: 5 min do Pomodoro.".
+  - Devolvido às 14:56, faltam 9 min: sem pausa, com uma linha de 0 s (D97), "Foco 3 de 3. Faltam 09:00 para terminar." e fim às 15:05.
+  - Devolvido às 14:40, passa só da primeira: pausa de 14:40 a 14:45, "Foco 2 de 3. Faltam 15:00 para a pausa.", pausa de 15:00 a 15:05 e fim às 15:15.
+  - Regra: ainda falta a troca cujo contado é maior que o contado no começo da última pausa `pomodoro`; sem nenhuma, faltam todas. Substitui a condição da D88 ("menos de n pausas gravadas"), que aqui criaria a segunda pausa. O resultado da D88 não muda.
+  - O número do foco sai do contado, não do número de pausas.
+- Motivo: A pausa serve para descansar agora. Duas seguidas seriam 10 min parados, que a D78 não prevê.
+- Custo aceito: só em bloco de 60 min, devolver com 46 a 49 min contados dá uma pausa, um foco de 1 a 4 min e outra pausa. É raro, e "Voltar ao foco" resolve.
+- Descartadas: duas seguidas — pausa de 10 min; nenhuma — a D71 promete a pausa, e aqui ainda faltam 10 min.
+- Fontes: D71, D78, D79 e D88; E07-REQ-31 e 32; pesquisa da 7.3, "Qual troca falta" e P2
+- Para trocar: a regra fica em uma função de `app/shared`; nada gravado muda.
+
+## D99 — Minutos do foco em "Fim da pausa"
+- Data: 2026-12-25 · Marcação: segura · Ticket: 7.3
+- Pergunta: Depois de devolver às 14:36, a notificação diz o tamanho planejado do foco (31) ou o que falta dele (25)?
+- Decisão: O que falta do foco na hora em que a pausa acaba, até a próxima pausa ou o fim. O formato não muda: "Foco 2 de 2, de 25 min.".
+  - Sem devolução, dá o texto da história: "Foco 2 de 2, de 31 min.". Em 60 min devolvido às 14:40: "Foco 2 de 3, de 15 min.".
+  - Minutos arredondados para cima, como no título da aba: 24 min 40 s → 25.
+  - A conta usa a hora do fim da pausa, não a do aviso: aviso atrasado em 60 s traz o mesmo número.
+  - A linha sob a opção, antes de "Começar", continua com o planejado.
+- Motivo: O número diz por quanto tempo estudar agora. Com 31, a notificação e o painel ("Faltam 25:00 para terminar.") se contradiriam.
+- Descartadas: planejado — errado depois de devolver; "Foco 2 de 2. Faltam 25 min." — muda um texto sem necessidade.
+- Fontes: D75 (minutos para cima) e D77; pesquisa da 7.3, P3
+- Para trocar: só o número, na função do texto.
+
+## D100 — Região de status no Pomodoro
+- Data: 2026-12-25 · Marcação: segura · Ticket: 7.3
+- Pergunta: Quando a devolução abre a pausa, a região traz as duas mensagens? E o que ela anuncia ao continuar depois de uma pausa?
+- Decisão: Sim, as duas; e, com mais de um foco, anuncia o foco. Completa a D75.
+  - Conteúdo da região, por estado:
+
+    | Estado | Texto | Visível |
+    | --- | --- | --- |
+    | Foco, com dois ou mais focos | "Foco 1 de 2." | só leitor de tela |
+    | Contando, com um foco só ou "Com cronômetro" | "Cronômetro contando." | só leitor de tela |
+    | Pausa do Pomodoro | "Pausa de 5 min." | só leitor de tela |
+    | Pausado por você ou por inatividade | "Cronômetro pausado." | só leitor de tela |
+    | Terminado | "O cronômetro terminou com 56 min. Registre o bloco." | sim |
+
+  - "Foco 1 de 2." vale sempre que o foco conta: ao começar, ao continuar, na volta sozinha e em "Voltar ao foco".
+  - Depois de devolver, "15 min devolvidos." aparece visível, antes do texto do estado e na mesma atualização: "15 min devolvidos." e "Pausa de 5 min.". Na devolução sem pausa (D97): "36 min devolvidos." e "Foco 2 de 2.". Se terminou, como na D94.
+  - "15 min devolvidos." sai na mudança seguinte de estado ou no próximo clique do cronômetro, como hoje. Só aparece na aba do clique.
+  - "Pausa de 5 min." usa a duração gravada, não o que falta, e não muda durante a pausa.
+- Motivo: Sem a primeira mensagem, quem devolveu não saberia se deu certo, porque a pausa abre no mesmo instante. "Foco 1 de 2." diz que voltou a contar e onde se está, igual ao painel.
+- Descartadas: só "Pausa de 5 min." — esconde o resultado do clique; "Cronômetro contando. Foco 1 de 2." — repete.
+- Fontes: D71, D75 e D94; app/web/src/Inicio.tsx (`devolveu`, `role="status"`); https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Reference/Roles/status_role (a região é lida inteira a cada mudança; consultada na pesquisa da 7.3)
+- Para trocar: só textos, em um lugar da tela.
