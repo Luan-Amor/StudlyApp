@@ -1,0 +1,31 @@
+# Histórias do épico 8, em ordem de construção. Divisão pelo agente em 2026-12-25 (D213).
+
+[[entry]]
+id = 1
+type = "story"
+title = "Colar o texto e montar o edital"
+description = "O usuário cola o conteúdo programático, confere e corrige a lista montada pelo app e a usa como edital, no primeiro acesso e na edição. Entrega à história 2 a leitura do texto e a conferência."
+verify = "Com a rede desligada, colar o trecho da Caesb mostra 3 matérias, 15 assuntos e 33 tópicos; nada é gravado até \"Usar este edital\", e o ciclo sai igual ao do edital digitado."
+covers = ["E08-REQ-01", "E08-REQ-02", "E08-REQ-03", "E08-REQ-04", "E08-REQ-05", "E08-REQ-06", "E08-REQ-07", "E08-REQ-08", "E08-REQ-09", "E08-REQ-10", "E08-REQ-11", "E08-REQ-12", "E08-REQ-13", "E08-REQ-14", "E08-REQ-15", "E08-REQ-16", "E08-REQ-17", "E08-REQ-18", "E08-REQ-19", "E08-REQ-20", "E08-REQ-21", "E08-REQ-22", "E08-REQ-23", "E08-REQ-24", "E08-REQ-25", "E08-REQ-26", "E08-REQ-27"]
+invariants = ["INV-11", "INV-12"]
+context = ["_bmad-output/initiative-app-estudos-concursos/glossary.md", "_bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md", "_bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/decisoes-autonomas.md", "_bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/exemplos-de-edital.md", "_bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/DESIGN.md", "_bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/EXPERIENCE.md"]
+references = ["architecture — _bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md, section Edital", "design — _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/DESIGN.md", "design — _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/EXPERIENCE.md, sections Component Patterns, State Patterns, Voice and Tone", "contract — _bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/exemplos-de-edital.md"]
+after = ["1.2", "2.2", "4.4"]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "Acrescentar ou trocar um edital já cadastrado"
+description = "Com um edital já cadastrado, o usuário escolhe acrescentar ou trocar e vê antes o que entra e o que sai. O que já existe mantém peso, Base e registros, com a leitura e a conferência da história 1."
+verify = "Trocar o edital por um texto com uma matéria de mesmo nome mantém o peso e os registros dela, e a conferência lista as que saem; nenhum registro some do banco."
+covers = ["E08-REQ-01", "E08-REQ-06", "E08-REQ-10", "E08-REQ-23", "E08-REQ-28", "E08-REQ-29", "E08-REQ-30", "E08-REQ-31", "E08-REQ-32", "E08-REQ-33", "E08-REQ-34", "E08-REQ-35", "E08-REQ-36"]
+invariants = ["INV-11", "INV-12"]
+context = ["_bmad-output/initiative-app-estudos-concursos/glossary.md", "_bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md", "_bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/decisoes-autonomas.md", "_bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/exemplos-de-edital.md", "_bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/DESIGN.md", "_bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/EXPERIENCE.md"]
+references = ["architecture — _bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md, section Edital", "design — _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/DESIGN.md", "design — _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/EXPERIENCE.md, sections Component Patterns, State Patterns, Voice and Tone", "contract — _bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/exemplos-de-edital.md"]
+after = [1, "4.1"]
+hitl = false
+risk = "high"
+refine = true

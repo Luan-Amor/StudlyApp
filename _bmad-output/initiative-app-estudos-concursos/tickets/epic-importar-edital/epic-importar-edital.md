@@ -4,13 +4,19 @@ title: "Importar o edital colando o texto"
 parent: "initiative-app-estudos-concursos"
 covers: [CAP-8]
 okrs: []
-invariants: [INV-12]
+invariants: [INV-11, INV-12]
 sources:
   - _bmad-output/initiative-app-estudos-concursos/initiative-app-estudos-concursos.md
-companions: []
-after: [epic-onboarding]
-refined: false
-risk: medium
+companions:
+  - _bmad-output/initiative-app-estudos-concursos/glossary.md
+  - _bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md
+  - _bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/decisoes-autonomas.md
+  - _bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/exemplos-de-edital.md
+  - _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/DESIGN.md
+  - _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/EXPERIENCE.md
+after: []
+refined: true
+risk: high
 ---
 
 # Importar o edital colando o texto
@@ -29,7 +35,68 @@ Nenhum: este épico não move a meta da iniciativa.
 
 ## Invariants
 
+- **INV-11 — Barra sempre visível:** O app deve mostrar a barra "% do edital fechado" em todas as telas.
 - **INV-12 — Sem raspagem:** O app deve obter resultados do QConcursos só por registro manual ou exportação oficial da plataforma.
+
+## Requirements
+
+Colar e ler o texto:
+
+- **E08-REQ-01 — Entrada:** Na tela do edital, o app deve oferecer "Colar o texto do edital", no primeiro acesso e na edição.
+- **E08-REQ-02 — Montar a lista:** QUANDO o usuário acionar "Montar a lista", o app deve transformar o texto em matérias, assuntos e tópicos.
+- **E08-REQ-03 — Leitura certa:** O app deve montar, para cada texto de `exemplos-de-edital.md`, a árvore escrita ali.
+- **E08-REQ-04 — Sem rede:** O app deve ler o texto no próprio computador, sem pedido de rede e sem IA.
+- **E08-REQ-05 — Texto recusado:** SE o texto estiver vazio, passar de 300.000 caracteres ou não tiver matéria, ENTÃO o app deve dizer o motivo e manter o texto.
+- **E08-REQ-06 — Matéria sem subitem:** SE uma matéria ficar sem nenhum tópico, ENTÃO o app deve criar, em cada assunto lido, um tópico de mesmo nome.
+- **E08-REQ-07 — Faixa base:** O app deve marcar Base nas matérias novas de Língua Portuguesa e de Raciocínio Lógico.
+- **E08-REQ-08 — Nome da matéria:** O app deve trocar o nome de matéria todo em maiúsculas por iniciais maiúsculas.
+- **E08-REQ-09 — Repetidos no texto:** QUANDO o texto repetir uma matéria, um assunto ou um tópico, o app deve juntar os iguais em um só.
+
+Conferir antes de usar:
+
+- **E08-REQ-10 — Conferência:** O app deve mostrar a lista montada com os mesmos campos editáveis da tela do edital e um resumo das quantidades.
+- **E08-REQ-11 — Nada gravado:** ENQUANTO a importação estiver aberta, o app não deve gravar nada dela.
+- **E08-REQ-12 — Partes de fora:** O app deve mostrar na conferência as partes do texto que não usou.
+- **E08-REQ-13 — Pesos vazios:** O app deve deixar vazio o peso de cada matéria nova e dizer quantos faltam.
+- **E08-REQ-14 — Próximo peso:** QUANDO o usuário teclar Enter em um peso, o app deve ir ao próximo peso vazio ou inválido abaixo.
+- **E08-REQ-15 — Cancelar:** QUANDO o usuário cancelar a importação, o app deve voltar ao edital como estava.
+- **E08-REQ-16 — Correções em risco:** SE cancelar ou voltar ao texto descartar correções, ENTÃO o app deve pedir confirmação antes.
+- **E08-REQ-17 — Lembrete:** SE houver texto ou lista na importação, ENTÃO o clique na notificação do lembrete não deve tirar o usuário dela.
+
+Usar o edital importado:
+
+- **E08-REQ-18 — Usar no primeiro acesso:** QUANDO o usuário acionar "Usar este edital" no primeiro acesso, o app deve pôr a lista no passo 1 e gravá-la.
+- **E08-REQ-19 — Usar na edição:** QUANDO o usuário acionar "Usar este edital" na edição, o app deve pôr a lista na aba como "(não salvo)", sem gravar.
+- **E08-REQ-20 — Lista vazia:** SE a lista estiver vazia ao usar, ENTÃO o app deve avisar e não mudar o cadastro.
+- **E08-REQ-21 — Falha ao gravar:** SE a gravação falhar, ENTÃO o app deve manter a lista na tela, avisar e permitir tentar de novo.
+- **E08-REQ-22 — Cadastro já concluído:** SE o cadastro tiver sido concluído em outra aba, ENTÃO o app deve recusar a gravação e mostrar o aviso que já existe.
+- **E08-REQ-23 — Desfazer:** QUANDO a lista for usada, o app deve oferecer "Desfazer", que devolve o edital inteiro de antes.
+- **E08-REQ-24 — Ciclo igual:** O app deve gerar do edital importado os mesmos blocos que geraria do mesmo edital digitado.
+
+Tela do edital:
+
+- **E08-REQ-25 — Clique que vale:** QUANDO o usuário clicar em um botão logo depois de digitar um peso inválido, o app deve fazer a ação no primeiro clique.
+- **E08-REQ-26 — Janela estreita:** Em 375 px, o app não deve rolar a página para o lado na importação, no edital e em "Meu ciclo".
+- **E08-REQ-27 — Foco e anúncio:** QUANDO a etapa da importação mudar ou recusar algo, o app deve mover o foco e anunciar o resultado.
+
+Importar com um edital já cadastrado:
+
+- **E08-REQ-28 — Escolha:** ONDE já houver matéria no edital, o app deve perguntar se acrescenta ou troca, com "Acrescentar" marcado.
+- **E08-REQ-29 — Acrescentar:** QUANDO o usuário acrescentar, o app deve incluir só o que falta e manter tudo o que já estava no edital.
+- **E08-REQ-30 — Trocar:** QUANDO o usuário trocar, o app deve deixar o edital com o conteúdo e a ordem do texto.
+- **E08-REQ-31 — Mesmo nome:** O app deve tratar como o mesmo item os nomes iguais dentro do mesmo pai, sem contar maiúsculas, acentos, pontuação e espaços.
+- **E08-REQ-32 — O que fica:** QUANDO um item for o mesmo, o app deve manter o nome, os registros, o peso e a Base que ele já tem.
+- **E08-REQ-33 — Tópicos que ficam:** SE o texto trocado trouxer sem subitem um assunto que já tem tópicos, ENTÃO o app deve manter esses tópicos.
+- **E08-REQ-34 — O que muda:** A conferência deve mostrar o edital como vai ficar e contar o que entra e o que sai.
+- **E08-REQ-35 — Aviso de saída:** SE algo for sair do edital, ENTÃO a conferência deve dizer quais matérias saem e o que acontece com registros e blocos.
+- **E08-REQ-36 — Registros guardados:** O app deve manter no banco todos os registros de estudo dos itens que saírem na importação.
+
+## Story Coverage Matrix
+
+| Story | Chunky Vertical Slice | Requirements Covered | Binding Invariants | OKRs Moved |
+| --- | --- | --- | --- | --- |
+| **1** | Colar, conferir e usar o edital com a lista de matérias vazia, no primeiro acesso e na edição | E08-REQ-01 a E08-REQ-27 | INV-11, INV-12 | — |
+| **2** | Acrescentar ou trocar com um edital já cadastrado, sem perder registros | E08-REQ-01, 06, 10, 23, 28 a 36 | INV-11, INV-12 | — |
 
 ## Done when
 
@@ -37,19 +104,44 @@ Nenhum: este épico não move a meta da iniciativa.
 - Nada é gravado antes de o usuário confirmar.
 - A importação funciona com a rede desligada.
 - O edital importado gera o ciclo igual a um digitado.
+- Com um edital já cadastrado, o usuário acrescenta ou troca, vê antes o que entra e o que sai, e nenhum registro de estudo se perde.
 
 ## Boundaries
 
 - Non-goal: ler PDF, usar IA ou buscar o edital na internet.
 - Non-goal: catálogo de editais prontos.
+- Non-goal: ler pesos do texto, adivinhar matérias por semelhança ou guardar uma importação pela metade.
+- Non-goal: trazer de volta, pelo nome, item que já saiu do edital.
 - Touch point: tela do edital, onde a árvore é revisada; owner: epic-onboarding.
+- Touch point: exclusão do edital e ciclo refeito ao salvar — usados como estão; owners: epic-registro-de-bloco e epic-ciclo-de-estudos.
+- Touch point: "Meu ciclo" — passa a quebrar palavras longas; owner: epic-ciclo-de-estudos.
 
 ## References
 
 - parent — _bmad-output/initiative-app-estudos-concursos/initiative-app-estudos-concursos.md, section Capabilities (CAP-8)
 - companion — _bmad-output/initiative-app-estudos-concursos/glossary.md
+- architecture — _bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md, section Edital
+- design — _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/DESIGN.md
+- design — _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/EXPERIENCE.md, sections Component Patterns, State Patterns, Voice and Tone
+- decisions — _bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/decisoes-autonomas.md
+- contract — _bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/exemplos-de-edital.md
 
 ## Notes
 
-- Open question: o que acontece com o edital já cadastrado ao importar outro texto: substitui ou acrescenta? Owner: usuário, ao refinar o épico.
 - Decision: 2026-12-24 — épico criado a partir da comparação com o iEstudos (usuário aprovou).
+- Decision: 2026-12-25 (agente, D201) — com edital cadastrado, o usuário escolhe entre "Acrescentar", já marcado, e "Trocar"; a conferência mostra o que entra e o que sai. Responde à pergunta reservada ao usuário. O usuário deve conferir.
+- Decision: 2026-12-25 (agente, D202) — nomes iguais dentro do mesmo pai são o mesmo item, que mantém id, registros, peso, Base e nome; sem semelhança nem sinônimo. O usuário deve conferir.
+- Decision: 2026-12-25 (agente, D203) — a entrada é o botão "Colar o texto do edital", na tela do edital, no primeiro acesso e na edição.
+- Decision: 2026-12-25 (agente, D204) — tela própria em duas etapas, texto e conferência, sobre uma cópia em memória; no primeiro acesso, usar grava; na edição, só "Salvar edital" grava.
+- Decision: 2026-12-25 (agente, D205) — regras fixas de leitura; um número só é item se continua a sequência. Se a regra e `exemplos-de-edital.md` divergirem, valem os exemplos.
+- Decision: 2026-12-25 (agente, D206) — o tópico de mesmo nome só é criado quando a matéria ficaria sem nenhum tópico. O usuário deve conferir.
+- Decision: 2026-12-25 (agente, D207) — o peso entra vazio e pode faltar ao usar o edital; Enter vai ao próximo peso vazio.
+- Decision: 2026-12-25 (agente, D208) — Base já vem marcada em matéria nova de Língua Portuguesa ou Raciocínio Lógico. O usuário deve conferir.
+- Decision: 2026-12-25 (agente, D209) — textos de falha, limite de 300.000 caracteres, partes de fora à vista e confirmação só quando há correção a perder; recarregar perde a importação.
+- Decision: 2026-12-25 (agente, D210) — "Desfazer" devolve o edital inteiro de antes e some na primeira mudança depois da importação.
+- Decision: 2026-12-25 (agente, D211) — entram dois itens adiados: o clique perdido depois de peso inválido (épico 2) e a palavra longa em "Meu ciclo" (F11 do épico 3); a aba antiga (R4 do épico 4) e os avisos longe do campo (R9 do épico 5) continuam adiados.
+- Decision: 2026-12-25 (agente, D212) — foco, anúncio e janela estreita da importação.
+- Decision: 2026-12-25 (agente, D213) — duas histórias em série: primeiro com o edital vazio, depois com edital cadastrado.
+- Decision: 2026-12-25 (agente, D214) — "LÍNGUA PORTUGUESA" vira "Língua Portuguesa"; assunto e tópico mantêm a grafia do edital. O usuário deve conferir.
+- Decision: 2026-12-25 (agente) — a história 1 espera a 1.2, que fez a tela do edital, a 2.2, que refaz o ciclo ao salvar, e a 4.4, do lembrete; a 2 espera a 1 e a 4.1, que guarda os registros do que sai. O épico inteiro não espera ninguém.
+- Decision: 2026-12-25 (agente) — nada depende do épico 7, em construção ao mesmo tempo, e o esquema do banco e a API não mudam.

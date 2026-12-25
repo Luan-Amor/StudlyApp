@@ -69,7 +69,11 @@ slug = "epic-importar-edital"
 title = "Importar o edital colando o texto"
 description = "O usuário cola o conteúdo do edital, o app monta a árvore e ele a revisa antes de salvar, sem rede e sem IA."
 covers = ["CAP-8"]
-after = [{ epic = 1, needs = "edital em árvore e a tela que o edita" }]
+after = [
+  { epic = 1, needs = "edital em árvore e a tela que o edita" },
+  { epic = 2, needs = "ciclo refeito ao salvar o edital" },
+  { epic = 4, needs = "registros guardados do que sai do edital, e o lembrete" },
+]
 
 [[epic]]
 id = 9
