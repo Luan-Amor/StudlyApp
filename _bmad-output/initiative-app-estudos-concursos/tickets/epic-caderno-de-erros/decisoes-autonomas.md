@@ -293,42 +293,50 @@ As decisões D59 a D65 respondem às dúvidas da pesquisa da história 6.3. "Pro
 As decisões D66 a D68 respondem aos achados da [retrospectiva](epic-caderno-de-erros-retrospective.md). "Protótipo" é uma cópia descartável de `app/server` e `app/shared`, fora do repositório, feita em 2026-12-24 sobre o commit fb535ff. As telas não foram testadas.
 
 ## D66 — Revisão sempre curta trava as outras vencidas (R1)
-- Data: 2026-12-24 · Marcação: **parada** · Ticket: correção de R1
-- Pergunta: Uma revisão que sempre tem menos de 10 novas mantém a data e volta sempre como primeira. Que regra destrava a fila sem contrariar nem reinterpretar os textos aprovados?
-- Decisão: Nenhuma cabe nos textos de hoje; o usuário precisa escolher. Até lá, nada muda: a D51, a ordem em todas as telas e o teste "a revisão curta deixa a mesma na frente de outra vencida depois" ficam como estão.
-- Motivo: O E06-REQ-20 mantém a curta vencida, e o E06-REQ-22 põe primeiro "a revisão vencida há mais tempo", sem exceção. Se a mais antiga nunca passa de 10 novas, ela é a primeira todos os dias. Num dia em que só cabe uma revisão, as outras só entram se alguma passar na frente dela, e isso contraria o E06-REQ-22.
-- **O que o usuário precisa escolher:**
-
-  | Opção | O que muda no texto aprovado | Resolve? |
-  | --- | --- | --- |
-  | **1. Curta vai para o fim da fila** (recomendada) | E06-REQ-22: "O app deve pôr primeiro a revisão que espera há mais tempo, contando do vencimento ou, se depois dele houve revisão curta, da última curta; no empate, a da matéria de maior peso." | Sim, com qualquer tempo de estudo |
-  | 2. Ir para o fim só no mesmo dia | E06-REQ-22 ganha uma exceção para o resto do dia da curta | Só se, depois da curta, ainda couber outra revisão no dia; com 20 ou 60 min, a fila continua travada |
-  | 3. Aceitar menos de 10 novas quando o assunto não tem mais questões | INV-5 e E06-REQ-20 ganham uma exceção, e o registro, uma pergunta nova | Sim, e é a única em que o assunto pode sair do caderno; é a maior mudança |
-  | 4. Deixar como está | Nada | Não |
-
-  Na opção 1, o assunto curto continua a voltar, na vez dele, e ainda gasta a parte das revisões quando é o único vencido. A opção 3 pode vir depois da 1.
-- **Protótipo:** `a1`, `b1` e `a2`, vencidas nessa ordem; `a1` sempre com 8 novas em 20 min, as outras com 10 de 10. Assuntos oferecidos em cada dia:
-
-  | T | Hoje (7 dias) | Opção 1 (dias 1 / 2 / 3 / 4) | Opção 2 |
-  | --- | --- | --- | --- |
-  | 20 | só `a1` | `a1` / `b1` / `a2` / `a1` | só `a1`, nos 7 dias |
-  | 60 | só `a1` | `a1` / `b1` / `a2` / `a1` | só `a1`, nos 7 dias |
-  | 120 | só `a1` | `a1`, `b1` / `a2`, `a1` / `a1` / `a1` | `a1`, `b1` / `a1`, `a2` / `a1` / `a1` |
-
-  Nas opções 1 e 2, dos 51 testes de `caderno.test.ts` e `dosar.test.ts`, só falha o que fixa a regra atual.
-- **Se o usuário escolher a opção 1** (vale só depois da escolha):
+- Data: 2026-12-24 · Marcação: **revisar** · Ticket: correção de R1 · **Muda o E06-REQ-22 por decisão do agente, não do usuário. Corrige a D51 e a D56**
+- **Correção da premissa:** a primeira versão desta decisão (commit 92e3d86) era `parada`, porque tratava os E06-REQ-20 e 22 como aprovados pelo usuário. Não há registro disso: eles entraram como proposta no commit 87a88e5, e as notas do épico com aprovação do usuário citam outros pontos.
+- Pergunta: Uma revisão que sempre tem menos de 10 novas mantém a data e volta sempre como primeira. Que regra destrava a fila?
+- Decisão: A revisão curta vai para o fim da fila das vencidas. O E06-REQ-22 passa a: "O app deve pôr primeiro a revisão que espera há mais tempo, contando do vencimento ou, se depois dele houve revisão curta, da última curta; no empate, a da matéria de maior peso."
   - **Chave da ordem:** o maior valor entre a data da revisão e o dia em que começou a última curta. No empate de dia, quem não teve curta vem antes; entre curtas, a mais antiga; depois, peso e ordem do edital.
   - **Onde vale:** a mesma ordem em "A fazer", na tela inicial, em "Meu ciclo", nas que passam de dia e nas adiantadas.
-  - **O que não muda:** data, degrau, texto "Atrasada há 3 dias", minutos gastos (D51) e formato do banco. A curta continua em "A fazer".
+  - **O que não muda:** data, degrau, texto "Atrasada há 3 dias", minutos gastos (D51) e formato do banco. A curta continua vencida, em "A fazer" (E06-REQ-20). Sozinha na fila, ela continua a ser a primeira.
   - **Corrigir a curta:** o registro sai, e com ele a ida para o fim. A revisão volta a em andamento; com 10 ou mais novas, vale o resultado; curta de novo, vai para o fim; desfeito o início, volta ao lugar de antes.
   - **Muda na D51:** "por ser a mais antiga, volta como a primeira ainda hoje" passa a "volta ainda hoje depois das outras vencidas, se couber". Nos exemplos com uma vencida, nada muda. Com T = 120, 2 vencidas e curta de 20, a de 40 passa a ser da outra.
-  - **Muda no teste:** com `b1` vencida em 22/12, `a1` em 23/12 e `b1` curta em 23/12, "A fazer" passa a `a1`, `b1`, com as mesmas datas, e a tela oferece `a1`. A troca do teste cita a escolha do usuário. Entra também o caso da tabela com T de 20, 60 e 120 por 7 dias.
-- Descartadas, por contrariarem ou reinterpretarem o texto:
-  - mudar a data da curta para o dia em que foi feita — ela seguiria "vencida" só no nome: perde o atraso (E06-REQ-12) e contraria "com menos de 10, nada muda";
-  - ler "primeiro" como "primeiro em cada dia" (opção 2 sem perguntar) — põe exceção onde o texto não tem, e não resolve o dia de uma revisão só;
-  - renovar a garantia de uma revisão até concluir uma — passa da metade do dia (E06-REQ-21, D51), e a primeira continuaria a mesma.
-- Fontes: epic-caderno-de-erros.md (E06-REQ-12, 20, 21 e 22); INV-3 e INV-5; decisao-tecnologia-e-dados.md:207; app/shared/caderno.ts (`situacoes`); app/server/caderno.ts (`lerCaderno`); app/server/proximo.ts (`lerOferta`); app/server/caderno.test.ts:448. O épico não tem nota própria sobre a aprovação dos E06-REQ-20 e 22; quem pediu a decisão os informou como aprovados.
-- Para trocar: escolher uma linha da primeira tabela. O que não depende disso está na D68.
+  - **Muda na D56:** só a ordem de "A fazer". A lista pode ter uma atrasada há mais dias abaixo de outra.
+  - **Efeito aceito:** o assunto com menos de 10 questões novas continua a voltar, na vez dele, e não sai do caderno. Quando é o único vencido, ainda gasta a parte das revisões.
+- **Limites conferidos:**
+
+  | Limite registrado | A regra nova |
+  | --- | --- |
+  | Decisão do usuário (`ideas.md`): "revisões que não cabem passam para o dia seguinte com prioridade" | Cumpre. A regra atual não cumpre: a que não coube perde a vez para a curta |
+  | INV-3 e INV-5 | A curta não avança, não conta como concluída e não recebe os 70% |
+  | INV-8 | As vencidas continuam antes da matéria nova |
+  | Metade do dia, com pelo menos uma (usuário) | A dose não muda |
+  | decisao-tecnologia-e-dados.md:207, "com menos de 10, nada muda" | Cumpre: a frase trata da situação do assunto, e data e degrau não mudam |
+  | decisao-tecnologia-e-dados.md:209, "A revisão vencida há mais tempo é o próximo bloco" | A frase muda. O agente a escreveu no commit 937d78d, em 24/12, para descrever a história 6.2; o usuário aprovou o documento em 23/12, antes dela |
+
+- **Exemplo:** `a1`, `b1` e `a2`, vencidas nessa ordem; `a1` sempre com 8 novas em 20 min, as outras com 10 de 10. Assuntos oferecidos em cada dia, conferidos no protótipo:
+
+  | T | Antes (7 dias) | Com a regra nova (dias 1 / 2 / 3 / 4) |
+  | --- | --- | --- |
+  | 20 | só `a1` | `a1` / `b1` / `a2` / `a1` |
+  | 60 | só `a1` | `a1` / `b1` / `a2` / `a1` |
+  | 120 | só `a1` | `a1`, `b1` / `a2`, `a1` / `a1` / `a1` |
+
+- **Testes:**
+  - app/server/caderno.test.ts:448, "a revisão curta deixa a mesma na frente de outra vencida depois", fixa a regra antiga e muda com ela, citando esta decisão. Com `b1` vencida em 22/12, `a1` em 23/12 e `b1` curta em 23/12, "A fazer" passa a `a1`, `b1`, com as mesmas datas, e a tela oferece `a1`.
+  - Entram o exemplo acima, por 7 dias com T de 20, 60 e 120, e os quatro caminhos de corrigir a curta.
+  - No protótipo, com a ordem em `lerCaderno`, os caminhos de corrigir passaram, e dos testes de servidor e `shared` só falharam esse e o "sem rede", que precisa da pasta `web`, fora da cópia.
+- **Textos a mudar no ticket:** E06-REQ-22, com nota `Decision: 2026-12-24 (agente, D66)`; a ordem do E06-REQ-10 na história 6.1; a linha do E06-REQ-20 na verificação da 6.2; a linha dos E06-REQ-22 e 24 na da 6.3; decisao-tecnologia-e-dados.md:209.
+- Motivo: Destrava a fila com qualquer tempo de estudo, faz valer a prioridade que o usuário pediu para as que não cabem, não grava nada novo e se desfaz trocando a ordenação.
+- Descartadas:
+  - ir para o fim só no mesmo dia — com 20 ou 60 min, a tela continuou a oferecer só `a1` por 7 dias;
+  - mudar a data da curta para o dia em que foi feita — perde o atraso (E06-REQ-12) e contraria "com menos de 10, nada muda";
+  - renovar a garantia de uma revisão até concluir uma — passa da metade do dia, e a primeira continuaria a mesma;
+  - aceitar menos de 10 novas quando o assunto não tem mais questões — contraria o INV-5; só o usuário pode abrir essa exceção;
+  - deixar como está — as outras vencidas nunca são feitas.
+- Fontes: brainstorm-app-estudos-concursos/ideas.md ("Bloco de revisão limitado ao tempo disponível do dia…"); epic-caderno-de-erros.md (E06-REQ-10, 12, 20, 21, 22 e 24; Notes); INV-3, INV-5 e INV-8; decisao-tecnologia-e-dados.md:207 e 209; app/server/caderno.ts (`lerCaderno`); app/shared/caderno.ts (`situacoes`); app/server/proximo.ts (`lerOferta`)
+- Para trocar: voltar a ordenar só por data e peso em `lerCaderno`, e o texto do E06-REQ-22; nenhum dado gravado muda. Para o assunto sem 10 questões novas poder sair do caderno, o usuário precisa aprovar uma exceção ao INV-5.
 
 ## D67 — O que mais entra na correção (R3 a R8)
 - Data: 2026-12-24 · Marcação: segura · Ticket: correção de R1
