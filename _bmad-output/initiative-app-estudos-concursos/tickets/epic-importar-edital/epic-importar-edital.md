@@ -144,5 +144,11 @@ Importar com um edital já cadastrado:
 - Decision: 2026-12-25 (agente, D213) — duas histórias em série: primeiro com o edital vazio, depois com edital cadastrado.
 - Decision: 2026-12-25 (agente, D214) — "LÍNGUA PORTUGUESA" vira "Língua Portuguesa"; assunto e tópico mantêm a grafia do edital. O usuário deve conferir.
 - Decision: 2026-12-25 (agente, D215) — "nenhum pedido" quer dizer nenhum pedido causado pela importação; a busca da barra continua, e o teste só aceita ela.
+- Decision: 2026-12-25 (agente, D216) — cada linha do texto da qual nada foi para a lista aparece em "Fora", inteira, como está no texto e na ordem dele; exemplo sem "Fora" quer dizer nenhuma.
+- Decision: 2026-12-25 (agente, D217) — os avisos de Base e de tópicos de mesmo nome são fixos desde a montagem.
+- Decision: 2026-12-25 (agente, D218) — só espaços é campo vazio; item sem nome não conta, e lista sem matéria com nome é vazia.
+- Decision: 2026-12-25 (agente, D219) — a importação esconde também o título e o link da edição; a barra de uma exclusão anterior volta ao cancelar e sai ao usar; desfazer a importação leva a "Adicionar matéria".
+- Decision: 2026-12-25 (agente, D220) — o resumo compara a lista com o edital de antes; se só mudam ordem, nome, peso ou Base, diz que nada entra nem sai.
+- Decision: 2026-12-25 (agente, D221) — a frase sobre mudança de nome só aparece se sai matéria; os avisos de registros e de blocos, só se o que sai já foi salvo.
 - Decision: 2026-12-25 (agente) — a história 1 espera a 1.2, que fez a tela do edital, a 2.2, que refaz o ciclo ao salvar, e a 4.4, do lembrete; a 2 espera a 1 e a 4.1, que guarda os registros do que sai. O épico inteiro não espera ninguém.
 - Decision: 2026-12-25 (agente) — nada depende do épico 7, em construção ao mesmo tempo, e o esquema do banco e a API não mudam.

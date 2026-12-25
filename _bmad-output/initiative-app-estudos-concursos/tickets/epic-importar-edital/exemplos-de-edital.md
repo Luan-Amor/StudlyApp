@@ -1,8 +1,8 @@
 # Exemplos de edital para os testes da leitura
 
-Contrato dos testes da importação (decisões [D205](decisoes-autonomas.md) e D206). Consulta aos atos: 2026-12-25. São atos oficiais; os trechos foram copiados dos PDFs com `pdftotext`, com as quebras de linha do arquivo, e só cortados onde está dito. As árvores são a saída de um script descartável com as regras da D205 (rodado em 2026-12-25), conferidas item por item contra o texto. "Assuntos e tópicos" dos títulos já contam os tópicos de mesmo nome.
+Contrato dos testes da importação (decisões [D205](decisoes-autonomas.md) e D206). Consulta aos atos: 2026-12-25. São atos oficiais; os trechos foram copiados dos PDFs com `pdftotext`, com as quebras de linha do arquivo, e só cortados onde está dito. As árvores são a saída de um script descartável com as regras da D205 (rodado em 2026-12-25), conferidas item por item contra o texto. O "Fora" do trecho 3 e os casos 31 a 34 seguem a D216, e não o script. "Assuntos e tópicos" dos títulos já contam os tópicos de mesmo nome.
 
-Como ler: a árvore mostra matéria → assunto → tópico. "(Base)" = a revisão já vem com Base marcada (D208). "(=)" = nenhum assunto da matéria tem subitem, então cada um ganha um tópico de mesmo nome (D206). "Fora" = o que aparece em "Partes do texto que ficaram de fora"; número de página e cabeçalho repetido não aparecem.
+Como ler: a árvore mostra matéria → assunto → tópico. "(Base)" = a revisão já vem com Base marcada (D208). "(=)" = nenhum assunto da matéria tem subitem, então cada um ganha um tópico de mesmo nome (D206). "Fora" = o que aparece em "Partes do texto que ficaram de fora" (D216): cada linha do texto da qual nada foi para a lista, inteira, como está no texto e na ordem dele. Número de página e cabeçalho ou rodapé de página não aparecem. Exemplo sem "Fora" escrito = nenhuma linha de fora. Em texto recusado, "Fora" é o que a função devolve; a tela não o mostra.
 
 ## 1. Cebraspe — Caesb, 2024 (nível superior)
 
@@ -296,9 +296,9 @@ Fora:
 
 ```text
 ANEXO III
+CONTEÚDO PROGRAMÁTICO
 Observação: Considerar-se-á a legislação vigente, incluindo legislações complementares, súmulas, jurisprudências
 e/ou orientações jurisprudenciais (OJ), até a data da publicação do Edital.
-CONTEÚDO PROGRAMÁTICO
 CONHECIMENTOS GERAIS – PARA TODOS OS CARGOS
 CONHECIMENTOS GERAIS – APENAS para o cargo Técnico Judiciário – Área Apoio Especializado – Especialidade
 ENFERMAGEM DO TRABALHO - P
@@ -500,3 +500,7 @@ compreensão e a construção dos sentidos dos textos.
 | 28 | `DIREITO: 1 Atos. 1.1 Forma. 1. 2 Prazo. 2 Penas. 2.2 Multa. 2.3 Pena.` | **Direito**: Atos [Forma · Prazo] / Penas [Multa · Pena] |
 | 29 | `DIREITO: 1 Atos. 1.1 Forma. 1.1.1 Prazos. 3 Penas.` | **Direito**: Atos [Forma · Prazos] / Penas |
 | 30 | `NOÇÕES DE TI E LEI ORGÂNICA: Redes.` | **Noções de TI e Lei Orgânica**: Redes *(=)* |
+| 31 | `CONHECIMENTOS BÁSICOS E⏎COMPLEMENTARES:⏎2. INFORMÁTICA⏎REDAÇÃO: Coesão.` | **Redação**: Coesão *(=)*<br>Fora: CONHECIMENTOS BÁSICOS E / COMPLEMENTARES: / 2. INFORMÁTICA |
+| 32 | `INFORMÁTICA: .⏎REDAÇÃO: Coesão.` | **Redação**: Coesão *(=)*<br>Fora: INFORMÁTICA: . |
+| 33 | `DIREITO PENAL⏎(Para os cargos de⏎Analista)⏎Crime.` | **Direito Penal**: Crime *(=)*<br>Fora: (Para os cargos de / Analista) |
+| 34 | `NOÇÕES DE DIREITO⏎Observação: vale a lei⏎atual.⏎DIREITO PENAL (NÍVEL SUPERIOR)⏎Crime. Crime.` | **Direito Penal**: Crime *(=)*<br>Fora: NOÇÕES DE DIREITO / Observação: vale a lei / atual. |

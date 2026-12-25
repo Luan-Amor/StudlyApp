@@ -1,9 +1,7 @@
 ---
 title: "Colar o texto e montar o edital"
 ticket: 1
-status: blocked
-blocked_at: "2026-12-25"
-blocked_reason: "intent gap"
+status: draft
 ---
 
 ## Auto Run Result
