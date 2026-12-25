@@ -45,9 +45,9 @@ Correções:
 1. `Map` por chave normalizada, para assuntos da matéria e tópicos do assunto; a chave é calculada uma vez por item. Fazer igual para as matérias.
 2. Testar só uma janela antes do número (40 caracteres) e antes do ponto (12, para "art.", "inc."). "Começo do bloco" vira comparação de posição.
 3. Trocar `as.push(...frases)` por laço: com 300 mil ";" o protótipo corrigido só até aqui lançou `RangeError: Maximum call stack size exceeded`.
-4. Junção de título partido (`a.l += …` e reler o título todo): quadrática se cada linha termina em "E". Guardar o estado (parênteses abertos, maiúsculas) em vez de reler. **Não limitar a 300 caracteres:** o edital da PCDF tem título maior que isso e a árvore mudou. Com 2.000, a saída foi igual, mas o pior caso ainda levou 1,7 s.
+4. Junção de título partido (`a.l += …` e reler o título todo): quadrática se cada linha termina em "E". Guardar o estado (parênteses abertos, maiúsculas) em vez de reler. **Não limitar a 300 caracteres:** o edital da PCDF tem título maior que isso e a árvore mudou. Com 2.000, a saída foi igual, mas o pior caso ainda levou de 1,7 a 5,6 s, conforme a carga da máquina.
 
-Com 1 a 3 e o limite de 2.000, 15 dos 16 textos ruins de 300 mil caracteres ficaram em até cerca de 0,3 s (o 16º é o do item 4). Por isso não precisa de Web Worker. Sugestão de guarda no teste: 300 mil caracteres numa matéria com milhares de assuntos, com limite folgado (por exemplo, 3 s), para não falhar em máquina ocupada.
+Com 1 a 3, 15 dos 16 textos ruins de 300 mil caracteres (o 16º é o do item 4) levaram até 0,3 s numa rodada e até 1,3 s em outra, com a máquina carregada. Editais reais ficam abaixo disso, então não precisa de Web Worker. Sugestão de guarda no teste: 300 mil caracteres numa matéria com milhares de assuntos, com limite folgado (por exemplo, 5 s), para não falhar em máquina ocupada.
 
 **O que aproveitar:** as regras. Cumprem os 5 trechos (árvore, contagens e "Fora") e os 30 casos, inclusive o "Fora" dos casos, que o conferidor antigo ignorava. Mas as árvores saíram desse mesmo script (foram conferidas depois), então passar no contrato não é prova independente. **O que não aproveitar:** o formato (linhas longas, nomes curtos) e a função `mostrar`.
 
