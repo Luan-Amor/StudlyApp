@@ -9,7 +9,7 @@ const ABAS: { lista: 'aFazer' | 'proximas' | 'encerradas'; nome: string; vazia: 
   {
     lista: 'proximas',
     nome: 'Próximas',
-    vazia: 'Nenhuma revisão marcada. Um assunto entra aqui quando um bloco tem erro ou chute.',
+    vazia: 'Nenhuma revisão marcada. Um assunto entra aqui quando um bloco tem erro ou chute, ou quando um bloco com 10 ou mais questões novas fica abaixo de 70% de acerto limpo.',
   },
   {
     lista: 'encerradas',

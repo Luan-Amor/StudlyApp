@@ -103,6 +103,14 @@ test('INV-3, INV-5, INV-6: a revisão avança 1, 7, 30 e sai; abaixo de 70% volt
   assert.deepEqual(depois(...saiu, ['2027-02-01', 10, 9]), dentro(1, '2027-02-02'));
 });
 
+test('BUG-13 / INV-1, INV-3, INV-4 (D68): chute e consulta não contam nos 70% da revisão', () => {
+  const sete = [ENTRA, revisao('2026-12-02', 10, 8)];
+  assert.deepEqual(depois(...sete), dentro(7, '2026-12-09'));
+  assert.deepEqual(depois(...sete, ['2026-12-09', 10, 8, 2, 0, true]), dentro(1, '2026-12-10'));
+  assert.deepEqual(depois(...sete, ['2026-12-09', 10, 8, 0, 2, true]), dentro(1, '2026-12-10'));
+  assert.deepEqual(depois(...sete, ['2026-12-09', 10, 9, 1, 1, true]), dentro(30, '2027-01-08'));
+});
+
 test('E06-REQ-05 / INV-7: entra no caderno com o tópico fechado; abaixo de 70% reabre', () =>
   com((db) => {
     reg(db, 'b1', '2026-12-22', 14, 12);
@@ -445,15 +453,43 @@ test('E06-REQ-21/24: prova hoje e dia sem estudo: a revisão não é oferecida e
     assert.deepEqual([revisoes, revisoesPassam, haOutroDia], [[], 1, false]);
   }));
 
-test('E06-REQ-20: a revisão curta deixa a mesma na frente de outra vencida depois', () =>
+test('BUG-01/08 / E06-REQ-20/22 (D66): a revisão curta vai para depois da outra vencida, com a mesma data e o mesmo degrau', () =>
   com((db) => {
     reg(db, 'b1', '2026-12-21', 10, 8);
     reg(db, 'a1', '2026-12-22', 10, 8);
     revisar(db, HOJE, 9, 5);
-    assert.deepEqual(nomes(db).aFazer, ['b1 1 2026-12-22', 'a1 1 2026-12-23']);
+    assert.deepEqual(nomes(db).aFazer, ['a1 1 2026-12-23', 'b1 1 2026-12-22']);
     const { estado } = proximoEmDia(db, as(HOJE, 16));
-    assert.ok(estado.t === 'bloco' && estado.bloco.revisao && estado.bloco.assunto === 'b1');
+    assert.ok(estado.t === 'bloco' && estado.bloco.revisao && estado.bloco.assunto === 'a1');
   }, EDITAL, 120));
+
+test('BUG-01 / E06-REQ-22 (D66): a curta de antes do vencimento atual não conta', () =>
+  com((db) => {
+    reg(db, 'a1', '2026-12-08', 10, 8);
+    reg(db, 'a1', '2026-12-10', 5, 5, { atividade: 'revisao' });
+    reg(db, 'a1', '2026-12-11', 10, 8, { atividade: 'revisao' });
+    reg(db, 'b1', '2026-12-16', 10, 8);
+    const ordem = ['b1 1 2026-12-17', 'a1 7 2026-12-18'];
+    assert.deepEqual(nomes(db).aFazer, ordem);
+    assert.deepEqual(nomes(db, '2026-12-16').proximas, ordem);
+  }));
+
+test('BUG-01 / E06-REQ-22 (D66): bloco normal curto e leitura não mandam a revisão para o fim', () =>
+  com((db) => {
+    reg(db, 'a1', '2026-12-20', 10, 8);
+    reg(db, 'b1', '2026-12-21', 10, 8);
+    reg(db, 'a1', HOJE, 5, 5);
+    reg(db, 'a1', HOJE, 0, 0, { atividade: 'leitura' });
+    assert.deepEqual(nomes(db).aFazer, ['a1 1 2026-12-21', 'b1 1 2026-12-22']);
+  }));
+
+test('BUG-01 / E06-REQ-22 (D66): a curta de ontem vem antes da que vence hoje', () =>
+  com((db) => {
+    reg(db, 'a1', '2026-12-20', 10, 8);
+    reg(db, 'a1', '2026-12-22', 5, 5, { atividade: 'revisao' });
+    reg(db, 'b1', '2026-12-22', 10, 8);
+    assert.deepEqual(nomes(db).aFazer, ['a1 1 2026-12-21', 'b1 1 2026-12-23']);
+  }));
 
 test('E06-REQ-17: revisão começada antes da meia-noite conta do dia em que começou, também ao corrigir', () =>
   com((db) => {

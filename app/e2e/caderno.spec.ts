@@ -49,14 +49,16 @@ test('E06-REQ-10 a 12: cada assunto na sua aba, com degrau e data', async ({ pag
   }
 });
 
-test('E06-REQ-13: abas vazias explicam; um erro novo aparece ao voltar à janela, na mesma aba', async ({ page, app }) => {
+test('BUG-14 / E06-REQ-13: abas vazias explicam; um erro novo aparece ao voltar à janela, na mesma aba', async ({ page, app }) => {
   await edital(app);
   await abrir(page, app);
   await expect(page.getByRole('tabpanel')).toHaveText('Nenhuma revisão para hoje.');
   await aba(page, 'Encerradas (0)').click();
   await expect(page.getByRole('tabpanel')).toHaveText(/^Nenhum assunto saiu do caderno ainda\./);
   await aba(page, 'Próximas (0)').click();
-  await expect(page.getByRole('tabpanel')).toHaveText(/^Nenhuma revisão marcada\./);
+  await expect(page.getByRole('tabpanel')).toHaveText(
+    'Nenhuma revisão marcada. Um assunto entra aqui quando um bloco tem erro ou chute, ou quando um bloco com 10 ou mais questões novas fica abaixo de 70% de acerto limpo.',
+  );
   const db = new DatabaseSync(app.dbPath);
   db.exec(registro('Atos', 8, 0));
   db.close();
@@ -281,4 +283,29 @@ test('E06-REQ-24/26: sem dia de estudo até a prova, "Meu ciclo" diz que as revi
   await noBanco(app, registro('Poderes', 8, 4));
   await abrirCiclo(page, app);
   await expect(page.locator('.note')).toHaveText('2 revisões não cabem até a data da prova.');
+});
+
+test('BUG-07/08 (D66): a revisão curta vai para depois da outra vencida na tela inicial, em "Meu ciclo" e em "A fazer"', async ({ page, app }) => {
+  await comBase(app);
+  await limites(app, 240);
+  await noBanco(app, registro('Atos', 8, 5) + registro('Poderes', 8, 4));
+  await page.goto(app.url);
+  const painel = page.locator('.proximo');
+  await expect(painel).toContainText('Atos, só as que você errou.');
+  await botao(page, 'Começar').click();
+  await botao(page, 'Registrar bloco').click();
+  for (const [nome, valor] of [['Questões refeitas', '0'], ['Questões feitas', '5'], ['Certas', '5'], ['Certas no chute', '0'], ['Tempo de estudo', '20']]) {
+    await page.getByLabel(nome, { exact: true }).fill(valor);
+  }
+  await botao(page, 'Salvar registro').click();
+  await expect(page.locator('.resumo')).toContainText('A revisão continua vencida.');
+  await expect(painel).toContainText('Poderes, só as que você errou.');
+
+  await botao(page, 'Meu ciclo').click();
+  const revisoes = painelHoje(page).getByRole('listitem').filter({ hasText: /^Revisão/ });
+  await expect(revisoes).toHaveText([/^RevisãoDireitoPoderes/, /^RevisãoDireitoAtos/]);
+  await botao(page, 'Voltar à tela inicial').click();
+
+  await botao(page, 'Caderno de erros').click();
+  await expect(itens(page)).toHaveText(['PoderesDireitoRevisão de 1 diaAtrasada há 3 dias', 'AtosDireitoRevisão de 1 diaAtrasada há 4 dias']);
 });

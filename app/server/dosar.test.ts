@@ -183,6 +183,114 @@ test('E06-REQ-23 / INV-5: a revisão curta gasta os minutos gravados e só volta
   }
 });
 
+// A revisão curta espera a vez (ticket 6.4) ----------------------------------
+
+const aFazer = (db: DatabaseSync, d = 0) => lerCaderno(db, dia(d)).aFazer.map((i) => i.assunto);
+
+/** Faz tudo o que a tela oferece para o dia, por 7 dias, com `a1` sempre curta; devolve as revisões de cada dia. */
+function seteDias(db: DatabaseSync, novas: number): string[][] {
+  vencidas(db, 'a1', 'b1', 'a2');
+  return [0, 1, 2, 3, 4, 5, 6].map((d) => {
+    const feitas: string[] = [];
+    for (let h = 8; ; h++) {
+      const e = proximoEmDia(db, em(d, h)).estado;
+      if (e.t !== 'bloco' || e.dia !== dia(d)) return feitas;
+      assert.ok(h < 23, `dia ${d}`);
+      if (e.bloco.revisao) feitas.push(e.bloco.assunto!);
+      if (e.bloco.revisao && e.bloco.assunto === 'a1') fazer(db, em(d, h), novas, novas, 20);
+      else fazer(db, em(d, h));
+    }
+  });
+}
+for (const [ids, novas] of [['BUG-01/06', 8], ['BUG-05/06', 0]] as const) {
+  for (const t of [20, 60, 120]) {
+    test(`${ids}/08 (D66): com a1 sempre com ${novas} novas e ${t} min por dia, as outras vencidas são oferecidas`, () =>
+      com((db) => {
+        const dias = seteDias(db, novas);
+        if (t === 120) assert.deepEqual(dias.map((l) => [...new Set(l)]), [['a1', 'b1'], ['a2', 'a1'], ['a1'], ['a1'], ['a1'], ['a1'], ['a1']]);
+        else assert.deepEqual(dias, [['a1'], ['b1'], ['a2'], ['a1'], ['a1'], ['a1'], ['a1']]);
+        // BUG-08: as curtas não mudam a data nem o degrau.
+        assert.deepEqual(lerCaderno(db, dia(6)).aFazer.map((i) => [i.assunto, i.degrau, i.data]), [['a1', 1, dia(-19)]]);
+      }, semana(t)));
+  }
+}
+
+/** `p1`, de peso maior, vencida em 19/12 e curta às 9 h; `a1` vence hoje. */
+function curtaDeHoje(db: DatabaseSync) {
+  reg(db, 'p1', -5);
+  reg(db, 'a1', -1);
+  assert.deepEqual(aFazer(db), ['p1', 'a1']);
+  fazer(db, em(0, 9), 8, 8, 20);
+}
+test('BUG-02 (D66): no mesmo dia de espera, a que não teve curta vem antes, mesmo com peso menor', () =>
+  com((db) => {
+    curtaDeHoje(db);
+    assert.deepEqual(aFazer(db), ['a1', 'p1']);
+  }));
+
+test('BUG-03 (D66): entre duas curtas do mesmo dia, vem antes a que começou primeiro', () =>
+  com((db) => {
+    curtaDeHoje(db);
+    const e = iniciar(db, em(0, 15));
+    assert.equal(e.bloco.assunto, 'a1');
+    gravar(db, e, em(0, 15), 8, 8, 20);
+    assert.deepEqual(aFazer(db), ['p1', 'a1']);
+    // Curta de novo, mais tarde: vale a última, e a ordem se inverte.
+    fazer(db, em(0, 16), 8, 8, 20);
+    assert.deepEqual(aFazer(db), ['a1', 'p1']);
+  }));
+
+/** `a1` curta às 9 h, com `b1` também vencida, e corrigida às 10 h: volta a em andamento. */
+function reabrir(db: DatabaseSync): Andamento {
+  vencidas(db, 'a1', 'b1');
+  const e = iniciar(db, em(0, 9));
+  gravar(db, e, em(0, 9), 8, 8, 20);
+  assert.deepEqual(aFazer(db), ['b1', 'a1']);
+  assert.deepEqual(curto(oferta(db, em(0, 10))), [true, 'b1', 40, HOJE]);
+  voltar(db, e, em(0, 10));
+  assert.equal(e.bloco.assunto, 'a1');
+  assert.deepEqual(aFazer(db), ['a1', 'b1']);
+  return e;
+}
+test('BUG-09 / E06-REQ-07 (D66): corrigir a curta a reabre e desfaz a ida para o fim', () => com((db) => void reabrir(db)));
+
+test('BUG-10 / E06-REQ-07 (D66): corrigida para 10 novas, vale o resultado', () =>
+  com((db) => {
+    gravar(db, reabrir(db), em(0, 10));
+    const { aFazer: fila, proximas } = lerCaderno(db, HOJE);
+    assert.deepEqual([fila.map((i) => i.assunto), proximas.map((i) => [i.assunto, i.degrau, i.data])], [['b1'], [['a1', 7, dia(7)]]]);
+    assert.deepEqual(curto(oferta(db, em(0, 11))).slice(0, 2), [true, 'b1']);
+  }));
+
+test('BUG-11 / E06-REQ-07 (D66): corrigida e curta de novo, vai para depois das outras', () =>
+  com((db) => {
+    gravar(db, reabrir(db), em(0, 10), 8, 8, 20);
+    assert.deepEqual(aFazer(db), ['b1', 'a1']);
+    assert.deepEqual(curto(oferta(db, em(0, 11))).slice(0, 2), [true, 'b1']);
+  }));
+
+test('BUG-12 / E06-REQ-07 (D66): corrigida e com o início desfeito, volta ao lugar de antes', () =>
+  com((db) => {
+    largar(db, reabrir(db), em(0, 10));
+    assert.deepEqual(aFazer(db), ['a1', 'b1']);
+    assert.deepEqual(curto(oferta(db, em(0, 11))).slice(0, 2), [true, 'a1']);
+  }));
+
+test('BUG-07 / E06-REQ-24 (D66): a que não teve curta é a adiantada e a primeira de amanhã', () =>
+  com((db) => {
+    vencidas(db, 'a1', 'b1', 'c1');
+    fazer(db, em(0, 8), 8, 8, 30);
+    assert.equal(oferta(db, em(0, 9)).bloco.assunto, 'b1');
+    fazer(db, em(0, 9), 10, 10, 30);
+    for (let h = 10; oferta(db, em(0, h)).dia === HOJE; h++) {
+      assert.equal(oferta(db, em(0, h)).bloco.revisao, undefined);
+      fazer(db, em(0, h));
+    }
+    assert.equal(meuCiclo(db).revisoesPassam, 2);
+    assert.deepEqual(curto(oferta(db, em(0, 20))), [true, 'c1', 30, dia(1)]);
+    assert.deepEqual(meuCiclo(db, dia(1)).revisoes.map((r) => r.assunto), ['c1', 'a1']);
+  }));
+
 test('E06-REQ-21: o ciclo já feito hoje limita as revisões ao que sobra do dia', () => {
   for (const [feito, revisoes] of [[60, [30, 30]], [80, [40]], [100, [20]], [106, []]] as const) {
     com((db) => {
