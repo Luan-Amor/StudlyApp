@@ -31,7 +31,7 @@ Conferido em 2026-12-25 com um script que simula as regras, sem banco nem telas.
 - Pergunta: O que conta como inatividade, como o app percebe, e o que ocorre com quem estuda em outra aba ou janela?
 - Decisão: Inatividade é ficar sem usar teclado, mouse ou touchpad no computador inteiro. Usar outra aba, outra janela ou outro programa conta como atividade.
   - O servidor local lê o tempo ocioso do GNOME: `gdbus call --session --dest org.gnome.Mutter.IdleMonitor --object-path /org/gnome/Mutter/IdleMonitor/Core --method org.gnome.Mutter.IdleMonitor.GetIdletime`, em milissegundos. Sem shell, com prazo de 2 s.
-  - Lê a cada 30 s, só com um bloco com cronômetro em andamento e não terminado. Sem cronômetro, nunca chama. Sinal = agora − tempo ocioso, em segundos; só vale como novo se avançar mais de 1 s.
+  - Lê a cada 30 s, só com um bloco com cronômetro em andamento e não terminado. Sem cronômetro, nunca chama. Sinal = agora − tempo ocioso, em segundos; só vale como novo se avançar mais de 1 s. **Alterado pela D96:** lê também nos limites de 5 e de 30 min.
   - Começar, Pausar, Continuar, "Eu estava estudando" e "Voltar ao foco" também valem como sinal.
   - O que cada caso faz:
 
@@ -65,7 +65,7 @@ Conferido em 2026-12-25 com um script que simula as regras, sem banco nem telas.
 - Decisão: Desconta tudo desde o último sinal, sem tolerância. Ausência de menos de 5 min conta inteira.
   - A pausa por inatividade nunca começa antes do início do bloco nem do fim da pausa anterior.
   - Depois dela, o painel mostra: "Você ficou 7 min sem usar o computador, das 14:20 às 14:27. Esse tempo não conta." e o botão discreto "Eu estava estudando".
-  - O botão vale para a última pausa por inatividade ainda não devolvida, de qualquer tamanho, aberta ou fechada, até o bloco sair de andamento. Some quando começa outra pausa ou quando é usado.
+  - O botão vale para a última pausa por inatividade ainda não devolvida, de qualquer tamanho, aberta ou fechada, até o bloco sair de andamento. Some quando começa outra pausa ou quando é usado. **Alterado pela D94:** some também quando o cronômetro termina.
   - Acionar marca a pausa como devolvida: o contado sobe, sem passar da duração, e o fim previsto recua. Pausa aberta também é fechada, e o cronômetro volta a contar. A pausa fica no banco e sai da soma das pausas.
   - Depois: "7 min devolvidos." na região de status.
   - Se o contado devolvido já passou do fim do foco, a pausa do Pomodoro começa na hora do clique. Se chegou à duração, o cronômetro termina.
@@ -390,7 +390,7 @@ Conferido em 2026-12-25 com um script que simula as regras, sem banco nem telas.
 ## D90 — Cronômetro criado antes da detecção de inatividade
 - Data: 2026-12-25 · Marcação: segura · Ticket: epic-cronometro
 - Pergunta: Um cronômetro da história 1, em andamento quando o app passa à história 2, precisa de regra própria?
-- Decisão: Não. O caso é aceito: `sinal_em` é o início, e a primeira leitura pode gravar uma pausa por inatividade desde lá. "Eu estava estudando" devolve tudo. Nenhum teste nem requisito para isso.
+- Decisão: Não. O caso é aceito: `sinal_em` é o início, e a primeira leitura pode gravar uma pausa por inatividade desde lá. "Eu estava estudando" devolve tudo. Nenhum teste nem requisito para isso. **Substituída pela D93:** parte do tempo podia ficar sem devolução.
 - Motivo: Só ocorre com um bloco aberto entre duas histórias do mesmo épico, e nada se perde.
 - Descartadas: tratar na abertura — código permanente para um caso de um dia; coluna ou versão nova do esquema — idem.
 - Fontes: D71 e D86
@@ -439,3 +439,64 @@ Conferido em 2026-12-25 com um script que simula as regras, sem banco nem telas.
 - Descartadas: "do dia seguinte" também aqui — ambíguo; trocar "do dia seguinte" por "de amanhã" em tudo — muda um texto do épico 3 já testado; deixar só a hora — 00:20 parece já ter passado.
 - Fontes: app/shared/proximo.ts:108 a 123 (`textoHorario`); app/shared/proximo.test.ts:49 a 60; D76; E07-REQ-09; pesquisa da 7.1, P2
 - Para trocar: só o texto, na mesma função.
+
+## D93 — Bloco aberto na 7.1 e atualizado para a 7.2
+- Data: 2026-12-25 · Marcação: revisar · Ticket: 7.2
+- Pergunta: Um cronômetro começado na versão da história 1 perde tempo quando a 7.2 entra. O app pode reconhecê-lo por `sinal_em` igual ao início, gravando início − 1 s nos novos?
+- Decisão: Sim. Substitui a D90 e, na 7.2, o valor inicial de `sinal_em` da D86.
+  - Começar com cronômetro grava `sinal_em` = início − 1 s.
+  - `sinal_em` igual a `iniciado_em` quer dizer "começado na 7.1, uso nunca lido". A primeira leitura aplicada só troca `sinal_em` pela hora dela: não cria pausa, e o tempo até ali conta, também o do app fechado para atualizar. Dali em diante, vale a regra comum.
+  - A 7.2 nunca grava `sinal_em` igual ao início. Um sinal só é novo se avançar mais de 1 s; se outra correção, como a de relógio atrasado, desse o próprio início, grava início − 1 s.
+  - O 1 s não entra em conta nenhuma: a inatividade é medida do maior entre `sinal_em`, o início e o fim da última pausa.
+  - A comparação fica em uma função só, com nome e comentário que digam o significado. O esquema 8 e o `schema.sql` não mudam.
+  - Texto para `decisao-tecnologia-e-dados.md`, na linha de `sinal_em`: "último uso conhecido do computador; nasce com o início − 1 s. Igual ao início = começado na versão 7.1, uso nunca lido (D93)".
+  - E na lista abaixo da tabela: "**Cronômetro da versão 7.1 (D93):** ela gravava `sinal_em` igual ao início e não lia o uso. Por isso esse valor é reservado: a primeira leitura só o troca pela hora dela, sem criar pausa. A partir da 7.2, `sinal_em` nasce 1 s antes do início e nunca é gravado igual a ele. O 1 s não muda o tempo contado."
+  - Testes, bloco de 56 min começado às 14:05 com `sinal_em` igual ao início: primeira leitura às 14:50 segue contando com 45, sem pausa; às 15:20 segue terminado com 56, sem pausa; primeira às 14:30 e sem uso de 14:35 a 14:42 dá uma pausa só, de 14:35 a 14:42. Um cronômetro novo sem uso desde o clique em "Começar" pausa desde o início.
+- Motivo: A D90 dizia que nada se perdia, e a pesquisa mediu que se perde: até um bloco já terminado voltava a 0 min, e uma segunda ausência deixava a primeira sem devolução. O significado oculto é aceitável porque o valor reservado é o que a 7.1 já gravou, fica escrito onde se procura o campo e custa uma condição.
+- Descartadas: manter a D90 — perde tempo de estudo; coluna de versão ou esquema 9 — outra mudança de banco para um caso de um dia; pôr em dia ao abrir o app — não distingue a 7.1 de um app fechado na 7.2, que deve pausar (E07-REQ-29).
+- Fontes: pesquisa da 7.2, "Bloco aberto na atualização da 7.1" (medido); app/server/cronometro.ts (`iniciarCronometro`); decisao-tecnologia-e-dados.md:217; D69, D80, D86 e D90
+- Para trocar: tirar a condição e voltar a gravar o início; os bancos continuam válidos. Depois que não houver bloco aberto da 7.1, a condição pode sair sem efeito.
+
+## D94 — "Eu estava estudando" depois de terminado
+- Data: 2026-12-25 · Marcação: segura · Ticket: 7.2 (a 7.3 herda)
+- Pergunta: A D75 não mostra botão no terminado; a D71 e o E07-REQ-28 mantêm "Eu estava estudando". Qual vale, e alguém perde tempo?
+- Decisão: Vale a D75. Terminado, o painel não mostra o texto "Você ficou 7 min sem usar o computador…" nem "Eu estava estudando", com o formulário aberto ou fechado. Altera a D71 só nesse ponto.
+  - Se o cronômetro termina com o foco no botão, o foco vai ao título, como já ocorre com "Pausar".
+  - Enquanto não terminou, o botão fica, inclusive com `parado_em` preenchido depois de "Corrigir registro".
+  - Pedido enviado antes do fim e atendido depois é aceito: marca a pausa como devolvida, sem mudar o contado, o campo nem o `ajustado`.
+  - Se a devolução termina o cronômetro, a região de status mostra "50 min devolvidos." e "O cronômetro terminou com 56 min. Registre o bloco.".
+- Motivo: Ninguém perde tempo. Terminado quer dizer que o contado já é a duração, que é o teto. Conferido com o código: bloco de 56 min com pausa de 7, às 15:08 e às 15:40, dá 56 com ou sem devolução. No bloco parcial é igual, porque o tempo do registro sai do mesmo contado e as pausas não entram no que volta ao ciclo. Quem estudou além da duração muda o campo (D76).
+- Custo aceito: a pausa não devolvida antes do fim aparece no resumo, "Pausas: 7 min por inatividade.", mesmo se a pessoa estudava.
+- Descartadas: manter o botão — oferece devolver um tempo que não muda nada; manter só o texto — diz que o tempo não conta quando o bloco já está completo.
+- Fontes: app/shared/cronometro.ts (`contado`, `minutosContados`); app/server/registro.ts (`registrar`); app/web/src/Inicio.tsx (`refSome`); D71, D75, D76, D84 e D89; pesquisa da 7.2, P2
+- Para trocar: mostrar o botão também no terminado; o servidor já aceita.
+
+## D95 — Quando a notificação de pausa sai da tela
+- Data: 2026-12-25 · Marcação: segura · Ticket: 7.2
+- Pergunta: A notificação de pausa fica na tela, e um clique que termina a pausa não gera outra. Quem a fecha?
+- Decisão: A página fecha a notificação de inatividade quando o que ela diz deixa de valer.
+  - "Cronômetro pausado" fecha quando essa pausa termina, por qualquer caminho: volta sozinho, "Continuar", "Eu estava estudando", "Pausar", registrar, desfazer ou bloco apagado. Sem permissão para a seguinte, fecha do mesmo jeito.
+  - "Cronômetro de volta" fecha quando o tempo é devolvido, quando começa outra pausa ou quando o cronômetro termina.
+  - Pausa de 30 min ou mais com o uso de volta continua aberta: a notificação fica até "Continuar" ou "Eu estava estudando".
+  - Prazo: na hora, na aba do clique; nas outras, ao saber da mudança, em até 10 s, ou 60 s se escondida. Servidor sem resposta: nada fecha.
+  - Fechar não gera outra notificação. "Continuar" ou "Eu estava estudando" em uma aba também não gera "Cronômetro de volta" nas outras: a aba do clique avisa as outras pelo canal que já existe.
+  - Nenhum texto novo.
+- Motivo: "Cronômetro pausado" parado na tela com o cronômetro contando é aviso falso. A documentação dá como uso válido de `close()` retirar a notificação que deixou de ser relevante.
+- Descartadas: deixar até a pessoa fechar — aviso falso; fechar depois de um tempo — quem está longe não a veria, e a documentação desaconselha.
+- Fontes: https://developer.mozilla.org/en-US/docs/Web/API/Notification/close; app/web/src/lembrete.ts (`fechar`, `acertar`, canal); D77; pesquisa da 7.2, P3 e "Falta 1"
+- Para trocar: a condição de fechar fica em um lugar só, em `lembrete.ts`.
+
+## D96 — Leituras nos limites de 5 e de 30 minutos
+- Data: 2026-12-25 · Marcação: segura · Ticket: 7.2 (a 7.3 herda)
+- Pergunta: Só de 30 em 30 s, ausência de 4:30 a 4:59 pode virar pausa. O servidor pode ler também nos limites?
+- Decisão: Sim. Além de a cada 30 s, o servidor lê em três momentos:
+  - 4 min 59 s e 5 min depois do último sinal, do início ou do fim da última pausa, o que for mais tarde;
+  - 29 min 59 s depois do começo de uma pausa por inatividade aberta.
+  - A leitura seguinte é sempre a que vier primeiro, e os 30 s recomeçam a cada leitura. Nunca duas ao mesmo tempo.
+  - Continua sem leitura sem cronômetro, com pausa sua, parado por "Corrigir registro" ou terminado.
+  - Nas falhas, contam como as outras. Erro aceito: até 1 s nos limites, mais o atraso da própria leitura.
+  - O prazo do aviso escrito na história continua valendo como máximo.
+- Motivo: O GNOME só informa o último uso. Quem volta às 14:24:45 e segue mexendo seria visto às 14:25:10 com "uso agora", e perderia 5 min que o E07-REQ-25 manda contar. Simulado em 2026-12-25, com ausências de 4:00 a 4:59 em 30 fases da leitura: só com os 30 s, 465 de 1800 viraram pausa falsa, todas de 4:30 ou mais; com os limites, 1, de 4:59. No limite de 30 min, o mesmo resultado: 465 esperariam "Continuar" sem precisar, contra 1. Nenhuma ausência de 5 min ou mais deixou de pausar.
+- Descartadas: só a cada 30 s — descumpre o E07-REQ-25; ler a cada 1 ou 5 s — centenas de leituras por bloco, sem ganho; ler só aos 5 min em ponto — o uso visto ali já fecha 5 min.
+- Fontes: pesquisa da 7.2, "Leitura do GNOME" (medido); D69, D70 e D72; E07-REQ-25 e 26
+- Para trocar: os três momentos saem das constantes de 5 e de 30 min, na função que calcula a próxima leitura.
