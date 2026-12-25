@@ -1,0 +1,266 @@
+# Decisões autônomas — epic-importar-edital
+
+Decisões do agente, por delegação do usuário. A numeração começa em D201 porque o épico 7 cria decisões ao mesmo tempo. Caminhos sem prefixo partem de `_bmad-output/initiative-app-estudos-concursos/`; `app/` parte da raiz do projeto. O contrato dos testes da leitura é [exemplos-de-edital.md](exemplos-de-edital.md).
+
+Para o usuário rever: D201 (acrescentar ou trocar), D202 (itens de mesmo nome), D206 (assunto sem subitem), D208 (Base já marcada) e D214 (nome da matéria em maiúsculas).
+
+Nenhuma decisão muda o esquema do banco nem a API: a leitura roda no navegador, e a gravação usa `salvarEdital` como está.
+
+## D201 — Importar com um edital já cadastrado
+- Data: 2026-12-25 · Marcação: revisar · Ticket: história 2
+- Pergunta: Importar outro texto substitui o edital cadastrado ou acrescenta a ele? O que o app avisa sobre o que vai sair?
+- Decisão: O usuário escolhe na etapa do texto, com **Acrescentar** já marcado. A escolha só aparece se o edital tem alguma matéria.
+  - Pergunta do grupo: "O que fazer com o edital que já está no cadastro?"
+    - "Acrescentar": "Entra só o que falta. Nada do que já está no edital sai."
+    - "Trocar": "O edital passa a ser o do texto. O que não estiver no texto sai."
+  - A escolha volta a "Acrescentar" cada vez que a importação é aberta. "Voltar ao texto" a mantém.
+  - A revisão mostra o edital inteiro **como vai ficar**, e não só o texto lido. O resumo do topo conta a diferença entre essa lista e o edital de antes, e se atualiza a cada correção. Partes com zero não são escritas:
+    - Acrescentar: "Entram 3 matérias, 40 assuntos e 12 tópicos. O que já estava no edital continua."
+    - Trocar: "Entram 3 matérias, 40 assuntos e 12 tópicos. Saem 2 matérias, 14 assuntos e 20 tópicos."
+    - Sem diferença: "Nada muda: tudo o que está no texto já está no edital."
+    - A conta soma o que está dentro da matéria que entra ou sai. Com uma parte só, o verbo concorda: "Entra 1 matéria.", "Sai 1 tópico."
+    - Se o usuário excluir algo na revisão de "Acrescentar", a segunda frase passa a ser a de "Saem".
+  - Se algo sai, um aviso (`note`) abaixo do resumo traz, nesta ordem e só o que se aplica:
+    - "Matérias que saem: Português e Estatística."
+    - "Se alguma só mudou de nome, volte ao texto e escreva o nome que está no cadastro: assim ela continua a mesma."
+    - Só na edição: "Os registros de estudo do que sair ficam guardados e continuam nos dias estudados, mas deixam de contar no acerto das matérias e no edital fechado. Depois de salvar, o app não traz isso de volta."
+    - Só na edição, se sai matéria: "Os blocos das matérias que saem também saem do ciclo, inclusive os já feitos."
+  - O app não diz quantos registros o item tem, porque a tela não recebe esse número.
+- Motivo: Os dois usos existem. Colar por partes (básicos, depois específicos) pede acrescentar; "trocar quando sair o novo" pede trocar. O padrão é o que nunca tira nada: quem erra a escolha vê itens a mais e corrige, em vez de perder os blocos feitos de uma matéria.
+- Descartadas: sempre acrescentar — trocar o edital exigiria excluir item por item; sempre substituir — a segunda parte colada apagaria a primeira; escolher na revisão — mudaria a lista já corrigida; perguntar num diálogo ao confirmar — a revisão não mostraria o resultado.
+- Fontes: brainstorm-app-estudos-concursos/ideas.md:91-92; epic-importar-edital.md (Notes); decisao-tecnologia-e-dados.md, "Excluir do edital"; D18 e D25 do épico 4; app/server/cadastro.ts (`tirarAusentes`).
+- Para trocar: mudar a opção marcada. Para tirar a escolha, remover o grupo e fixar um dos modos.
+
+## D202 — Itens de mesmo nome
+- Data: 2026-12-25 · Marcação: revisar · Ticket: história 2 (repetição dentro do texto: história 1)
+- Pergunta: Quando um item do texto é o mesmo que já está no edital? O que ele mantém? E os nomes repetidos no texto?
+- Decisão:
+  - **Comparação:** iguais depois de tirar acentos, passar a minúsculas, trocar tudo o que não é letra ou número por espaço e juntar espaços. "LÍNGUA PORTUGUESA" = "Língua portuguesa."; "Português" ≠ "Língua Portuguesa"; "Lei 8.112/90" ≠ "Lei nº 8.112/1990". Sem semelhança nem sinônimo.
+  - **Onde procura:** matéria com matéria; assunto só dentro da matéria casada; tópico só dentro do assunto casado. Só no edital que está na tela: item retirado nunca volta por nome (D18, D25). Com nomes repetidos no edital, casa com o primeiro.
+  - **Quem casa** mantém id, registros, peso, Base e **o nome como já está no cadastro**.
+  - **Acrescentar:** a matéria casada recebe no fim só os assuntos que faltam, e o assunto casado, só os tópicos que faltam. Matéria nova entra no fim. A ordem do que já existia não muda.
+  - **Trocar:** a ordem é a do texto. Sai o que não casou. Exceção: se o texto traz o assunto casado sem subitem, os tópicos que ele já tinha ficam.
+  - **Assunto que mudou de matéria:** é item novo na outra matéria. O antigo fica (acrescentar) ou sai e entra na conta (trocar).
+  - **Repetidos no texto** (nos dois casos, edital vazio ou não): matéria repetida vira uma só, na primeira posição, com os assuntos das duas; assunto repetido na mesma matéria junta os tópicos; tópico repetido no mesmo assunto entra uma vez. Vale a grafia da primeira.
+- Motivo: Casar por nome igual dentro do mesmo pai é previsível, e a revisão mostra o resultado antes de gravar. Mover assunto entre matérias pelo nome poderia juntar históricos de coisas diferentes: "Disposições gerais" existe em várias matérias. Vários editais repetem a mesma matéria para cada cargo (TJRR, 2024).
+- Descartadas: semelhança aproximada — junta itens diferentes sem o usuário notar; usar a grafia do texto — troca nomes que o usuário já arrumou; seguir o assunto pela matéria nova — acima; não casar nada — "Trocar" perderia todos os registros, e "Acrescentar" duplicaria tudo.
+- Fontes: D18, D25; app/server/cadastro.ts (`salvarEdital`: item com `id` é atualizado); exemplos-de-edital.md.
+- Para trocar: a comparação fica numa função só em `app/shared/`. Aceitar "Português" como "Língua Portuguesa" seria uma lista curta de sinônimos ali.
+
+## D206 — Assunto sem subitem
+- Data: 2026-12-25 · Marcação: revisar · Ticket: história 1
+- Pergunta: A importação cria sozinha o tópico de mesmo nome?
+- Decisão: Só quando a matéria ficaria **sem nenhum tópico**. Nesse caso, cada assunto dela que veio do texto ganha um tópico com o mesmo nome. Se qualquer assunto da matéria tem subitem, os outros ficam sem tópico, como o edital os traz.
+  - A conta é feita depois de juntar com o que já existe: matéria do cadastro que já tem tópico não ganha tópicos de mesmo nome.
+  - A revisão avisa, se aconteceu: "Onde o edital não subdivide a matéria, cada assunto entrou também como tópico."
+  - É o mesmo resultado da ação "O edital não subdivide: usar o assunto como tópico", que continua para os outros casos.
+- Motivo: Nos editais FCC e Vunesp conferidos, matérias inteiras não têm subitem, e "Salvar edital" recusaria cada uma ("falta pelo menos um tópico"). Na barra não muda nada: assunto sem tópico já conta como um. No registro também não: o campo "Tópico" só aparece com dois ou mais.
+- Descartadas: sempre — duplica dezenas de linhas nos editais numerados sem ganho; nunca — o usuário teria de clicar assunto por assunto; só no primeiro assunto — passa na conferência, mas fica incoerente; aceitar matéria sem tópico — contraria a regra de cadastro completo.
+- Efeito aceito: se o usuário depois detalhar um desses assuntos, os registros feitos nele ficam no tópico de mesmo nome e não passam aos novos (D44).
+- Fontes: app/shared/cadastro.ts (`faltas`); app/shared/entregas.ts; decisao-tecnologia-e-dados.md, "Tópico fechado"; D1 e D44; exemplos-de-edital.md, 3 e 4.
+- Para trocar: uma condição na função que monta a árvore. O que já foi gravado se corrige excluindo o tópico.
+
+## D208 — Faixa base
+- Data: 2026-12-25 · Marcação: revisar · Ticket: história 1
+- Pergunta: A importação marca Base sozinha em Português e Raciocínio Lógico?
+- Decisão: Sim, só em matéria **nova**, e à vista na revisão. Marca se o nome, comparado como na D202, contém "língua portuguesa", "português" ou "raciocínio lógico" como palavras inteiras. "Matemática e Raciocínio Lógico" marca; "Matemática" e "Língua Inglesa", não. Matéria que já está no edital mantém a Base que tem.
+  - Se marcou alguma: "Já marquei Base em Língua Portuguesa e Raciocínio Lógico. Mude se quiser."
+- Motivo: O glossário define a base com essas duas matérias. Sem marcar, o ciclo sairia sem doses diárias se o usuário esquecesse. A caixa fica na mesma linha do peso, então é fácil desmarcar.
+- Descartadas: deixar desmarcado — mais um passo fácil de esquecer; perguntar — decisão a mais.
+- Fontes: glossary.md, "Faixa base / específicas"; iniciativa, CAP-2; app/web/src/Edital.tsx (texto sobre Base).
+- Para trocar: tirar a marcação automática e a frase; nada gravado depende dela.
+
+## D214 — Matéria em maiúsculas
+- Data: 2026-12-25 · Marcação: revisar · Ticket: história 1
+- Pergunta: "LÍNGUA PORTUGUESA" fica assim ou vira "Língua Portuguesa"?
+- Decisão: Nome de **matéria** todo em maiúsculas vira "Língua Portuguesa":
+  - a primeira letra de cada palavra fica maiúscula, e o resto, minúsculo; artigos, preposições, "e" e "ou" ficam minúsculos, salvo no começo;
+  - ficam como estão: palavras de até 3 letras que não sejam essas ("TI", "SUS"), menos "LEI" e "USO"; números romanos; e o que está entre parênteses;
+  - sai do nome o parêntese que fala de cargo, nível ou especialidade: "LÍNGUA PORTUGUESA (NÍVEL SUPERIOR)" vira "Língua Portuguesa".
+  - Assunto e tópico mantêm a grafia do edital, com a primeira letra maiúscula. Nos três níveis saem o ponto, a vírgula, o ponto e vírgula e os dois-pontos do fim.
+- Motivo: O nome da matéria aparece grande na tela inicial, no ciclo e no caderno. Corrigir uma sigla é menos trabalho que redigitar doze nomes.
+- Descartadas: manter as maiúsculas — cansa a leitura em todas as telas; converter também os assuntos — estraga siglas ("BPM", "SGBD") em muito mais lugares.
+- Limite aceito: sigla com mais de 3 letras vira "Caesb". O usuário corrige na revisão.
+- Fontes: exemplos-de-edital.md; app/web/src/Edital.tsx (exemplos de nome); protótipo do primeiro acesso.
+- Para trocar: uma função em `app/shared/`. A comparação da D202 ignora maiúsculas, então nada mais muda.
+
+## D203 — Onde se entra na importação
+- Data: 2026-12-25 · Marcação: segura · Ticket: história 1
+- Pergunta: Onde fica a entrada, com que nome e com que textos?
+- Decisão: Na tela do edital, no passo 1 do primeiro acesso e na aba Edital de "Seu cadastro", logo abaixo do parágrafo de abertura:
+  - Botão comum (não é a ação principal da tela): **"Colar o texto do edital"**.
+  - Texto ao lado: "O app lê o conteúdo programático e monta as matérias, os assuntos e os tópicos para você conferir."
+  - Edital vazio: nada muda no resto da tela. "Adicionar matéria" continua, para quem quer digitar.
+  - Etapa 1, título (`h1`): "Cole o texto do edital". Ajuda: "Abra o edital, copie o conteúdo programático do seu cargo e cole aqui. Pode colar uma parte de cada vez. Nada é salvo ainda."
+  - Rótulo do campo: "Conteúdo programático". Abaixo dele: "Cada matéria precisa começar em uma linha nova, em letras maiúsculas ou seguida de dois-pontos."
+  - Botões: "Montar a lista" (principal) e "Cancelar".
+  - Na história 1, a ajuda sai sem "Pode colar uma parte de cada vez.", que só vale com a história 2.
+- Motivo: A importação produz o mesmo edital que se digita ali. O nome diz o que fazer e segue o título do épico.
+- Descartadas: passo novo no primeiro acesso — vira decisão obrigatória; botão na tela inicial — longe do edital; "Importar" — não diz o quê nem de onde, e sugere arquivo.
+- Fontes: app/web/src/Edital.tsx; epic-onboarding/ux-epic-onboarding/EXPERIENCE.md (Voice and Tone) e DESIGN.md (`button-primary`: um por tela).
+- Para trocar: só textos.
+
+## D204 — Colar, conferir, usar
+- Data: 2026-12-25 · Marcação: segura · Ticket: história 1
+- Pergunta: Quantas telas, onde se corrige a árvore e o que o botão final faz em cada modo?
+- Decisão: Tela própria em duas etapas, texto e conferência. Ela ocupa o lugar do passo ou das abas: enquanto está aberta, os passos, as abas e o rodapé deles não aparecem. A barra "% do edital fechado" continua (INV-11).
+  - **Conferência:** título "Confira o edital". A lista usa os mesmos campos da tela do edital (renomear, excluir com "Desfazer", adicionar, peso, Base), sobre uma cópia só em memória. Nenhum pedido ao servidor sai dessa tela.
+  - Resumo com o edital vazio: "Encontrei 12 matérias, 140 assuntos e 90 tópicos. Confira e corrija o que for preciso." Com edital cadastrado, vale o da D201.
+  - Botões: **"Usar este edital"** (principal), "Voltar ao texto" e "Cancelar".
+  - **Primeiro acesso:** ao lado do botão, "Ao usar, o edital fica salvo." O botão põe a lista no passo 1 e grava na hora, pela fila que já existe.
+  - **Edição:** ao lado do botão, "Para gravar, use depois “Salvar edital”." O botão põe a lista na aba Edital como "(não salvo)". Só "Salvar edital" grava, com as recusas de hoje, e o ciclo é refeito nesse momento.
+  - Nos dois casos aparece a barra da D210, e o foco segue a D212.
+- Motivo: No primeiro acesso a tela do edital grava sozinha, então conferir nela gravaria antes da confirmação. Na edição, a regra da casa é salvar a aba inteira num só lugar; manter "Salvar edital" preserva "Descartar alterações" e as recusas. Os mesmos campos evitam aprender outra tela.
+- Descartadas: prévia só de leitura e correção depois — no primeiro acesso gravaria uma lista ainda não corrigida; gravar direto na edição — dois botões gravariam a mesma aba, e um deles sem as recusas; pôr direto na aba, sem conferência — só serviria à edição e faria dois fluxos.
+- Fontes: epic-importar-edital.md (Done when); EXPERIENCE.md (Foundation, Seu cadastro); app/web/src/ctx.ts (`Ctx`) e App.tsx (`gravar`, `salvarAba`).
+- Para trocar: gravar direto na edição é chamar `salvarAba` no botão final.
+
+## D205 — Como o texto é lido
+- Data: 2026-12-25 · Marcação: segura · Ticket: história 1
+- Pergunta: Quais regras transformam o texto colado em matéria → assunto → tópico?
+- Decisão: As regras abaixo, em ordem, numa função pura em `app/shared/`, sem rede. As cinco árvores e os casos de `exemplos-de-edital.md` são o critério de aceite: se este texto e os exemplos divergirem, valem os exemplos.
+
+  **1. Limpeza, por linha**
+  - Unicode NFC; quebra de página vira quebra de linha; saem hífen invisível e espaço de largura zero; espaços repetidos viram um; caractere de uso privado (marcador do Word) vira "•".
+  - Sai a linha sem letra nem número e a de número de página: "12", "- 12 -", "12/40", "Página 3 de 10".
+  - Sai o cabeçalho ou rodapé: linha vizinha de um número de página (sem contar as vazias) que (a) se repete e está sempre ao lado de um, ou (b) contém "concurso público" ou "edital" e não termina em ponto, ponto e vírgula, dois-pontos ou vírgula.
+  - Título em maiúsculas partido em duas linhas é juntado se a primeira termina em preposição, "e", vírgula, traço ou parêntese aberto, ou se a segunda começa por "E", "OU", "DE", "DA", "DO", "DAS", "DOS", "EM", "COM" ou "PARA".
+
+  **2. Matéria**
+  - "Maiúsculas" = todas as palavras em maiúsculas, menos artigos, preposições, "e" e "ou"; pelo menos 5 letras; sem número de 3 algarismos ou mais ("NBR ISO/IEC 27005" não é matéria). O que está entre parênteses não conta. Um número no começo da linha é ignorado ("1. LÍNGUA PORTUGUESA").
+  - É matéria a linha que: (a) está toda em maiúsculas, sozinha; (b) começa com maiúsculas e dois-pontos, com o conteúdo na mesma linha; ou (c) começa com maiúsculas e segue com "1", "1." ou "1)".
+  - Também é matéria, mas só se a primeira matéria do texto **não** veio em maiúsculas: (d) "Nome:" no começo da linha, depois de título, de linha curta ou de frase terminada, com inicial maiúscula, até 80 caracteres e sem número, ponto ou vírgula no nome; se a primeira veio com "Nome: 1", as outras também precisam do "1", salvo logo depois de um título de seção; (e) linha sozinha de até 60 caracteres, sem pontuação no fim, seguida de uma linha que começa em 1.
+  - Linha que continua a anterior nunca é matéria: a anterior terminou em preposição, vírgula, traço ou parêntese aberto.
+  - **Título seguido de outro título some; vale o último antes do conteúdo.** "NOÇÕES DE DIREITO" / "DIREITO PENAL" → Direito Penal.
+  - O parêntese numa linha própria logo depois do título ("(Para os cargos de…)") é ignorado.
+
+  **3. Títulos que não são matéria**
+  - Os que começam por uma das palavras abaixo, em maiúsculas; Conhecimento(s), Anexo, Módulo, Bloco e Cargo valem também em minúsculas. São: Conhecimento(s) básicos, gerais, específicos, comuns ou complementares; Conteúdo(s) programático(s); Programa; Anexo; Módulo; Bloco; Cargo; Emprego; Nível; Ensino fundamental, médio, superior ou técnico; Para o, os, todos…; Objetos de avaliação; Prova objetiva, discursiva ou de…; Disciplinas; Analista, Técnico, Assistente, Auxiliar, Agente ou Auditor.
+  - "Conhecimentos do Distrito Federal: 1 …" é matéria: só a lista acima é seção.
+  - Exceção: "Conhecimentos gerais" ou "específicos" vira matéria se o conteúdo vem direto nele: na mesma linha, depois de dois-pontos; na linha seguinte, começando por número (Concurso Nacional Unificado); ou depois de já haver outra matéria. O último caso vale também para título de cargo.
+
+  **4. Assunto e tópico, com numeração**
+  - Aceita "1", "1.", "1)", "1 -", "1.1", "1.1.", com o texto no mesmo parágrafo ou em linhas separadas. O número só vale antes de letra maiúscula, aspas ou parêntese, e **se continua a sequência**: o próximo do mesmo nível, o primeiro de um nível abaixo ou o próximo de um nível acima. Pular um número é aceito só depois de ponto, ponto e vírgula, dois-pontos ou fecha-parêntese. Um novo "1" depois dessa pontuação recomeça a conta.
+  - Espaço dentro do número ("1. 1.3") é aceito se o número inteiro continua a sequência.
+  - Nunca vale depois de nº, n., art., lei, decreto, complementar, resolução, portaria, súmula, emenda, capítulo, título, seção, anexo, item, inciso, §, "e", "ou", "de", "do", "da", "a", "até". Por isso "Lei nº 8.112/1990", "art. 5º", "Lei 9.784 de 1999" e "Títulos 4 e 5" ficam no nome.
+  - Primeiro nível = assunto. Segundo nível e todos abaixo = tópicos do mesmo assunto, em sequência. O primeiro nível é o do primeiro número da matéria: se ela começa em "1.1", 1.1 é assunto.
+  - O texto do item vai inteiro para o nome, com dois-pontos, ponto e vírgula e pontos no meio.
+
+  **5. Assunto e tópico, sem numeração**
+  - Cada frase terminada em ponto é um assunto. O ponto não encerra a frase em "art.", "n.", "inc." e abreviações parecidas, nem dentro de parênteses.
+  - "Nome: a; b; c." → assunto "Nome", com os tópicos a, b e c. Só vale com pelo menos um ponto e vírgula; "Poder Constituinte: originário, derivado e decorrente" é um assunto só.
+  - Ponto e vírgula sem "Nome:" antes separa assuntos.
+  - Linha de até 50 caracteres, sem pontuação no fim, seguida de linha que não começa em minúscula, é um item sozinho (lista com um item por linha).
+  - Marcador no começo da linha (-, –, •, *, a), I -): tópico do assunto que veio antes; sem assunto antes, assunto. No meio do parágrafo, só "•" separa; "a)" e "b)" ficam no nome.
+
+  **6. Linhas quebradas**
+  - Fora os casos acima, a quebra vira espaço. Palavra cortada com hífen e continuada em minúscula é colada sem o hífen ("Compreen-/são").
+
+  **7. O que fica de fora**
+  - Texto antes da primeira matéria; "Observação:", "Obs.:", "Nota:" ou "Atenção:" no começo da linha, até a próxima matéria ou linha vazia; títulos de seção; títulos sem conteúdo. Aparece em "Partes do texto que ficaram de fora" (D209).
+  - Sem nenhuma matéria com conteúdo, o texto é recusado (D209).
+
+  **Na dúvida, não adivinhar:** o texto continua no item anterior, e o usuário corrige na lista ou no próprio texto.
+- Motivo: Um script descartável com estas regras leu trechos de onze editais (Cebraspe 2, FGV 2, FCC 2, Vunesp 2, Cesgranrio 1, TRT da 3ª Região 1, Receita Federal 1). Nos cinco de `exemplos-de-edital.md` a árvore foi conferida inteira; nos outros, só a lista de matérias e as contagens, com as falhas anotadas em "Limites conhecidos". A sequência dos números resolve leis, datas e artigos sem uma lista grande de exceções.
+- Limites conhecidos, aceitos: subtítulo em maiúsculas dentro da matéria vira matéria (TJRR, "LEGISLAÇÃO ESTADUAL"); em edital sem maiúsculas e sem números, "Delegação:" no começo da linha pode virar matéria (TRT-2, 2018); palavra composta partida no hífen perde o hífen; itens sem numeração dentro de um item numerado ficam no nome dele; numa seção sem matéria ("ANALISTA JUDICIÁRIO – PSICOLOGIA"), o título do cargo vira a matéria.
+- Descartadas: adivinhar por vocabulário de matérias — vira catálogo e falha em nomes novos; ler qualquer número como item — quebra em leis e datas; tópicos de terceiro nível no nome do segundo — nomes longos demais.
+- Fontes: exemplos-de-edital.md (URLs); também https://conhecimento.fgv.br/sites/default/files/concursos/tjrr-edital-retificado-prorrogacao-incricao-02-para-09.08_.pdf, https://portal.trt3.jus.br/internet/transparencia/pessoal-1/concursos/servidor-1/download/editais-concurso-2022/ANEXO_II___Conteudos_Programaticos.pdf, https://www.trt2.jus.br/images/Institucional/concursos/servidores/2018/edital_2018.pdf, https://www.gov.br/gestao/pt-br/concursonacional/editais/edital_bloco7_versaoretificada17abr2024.pdf, https://cdn.direcaoconcursos.com.br/uploads/2024/09/pcdf-adm-conteudo-programatico.pdf e https://jcconcursos.com.br/media/uploads/anexos/concurso-unesp-edital-112-2026.pdf. Consulta em 2026-12-25.
+- Para trocar: ajustar a regra e a árvore esperada no arquivo de exemplos, juntas. Nada gravado depende delas.
+
+## D207 — Pesos
+- Data: 2026-12-25 · Marcação: segura · Ticket: história 1
+- Pergunta: O peso vem do texto? Como preencher vários em seguida? Dá para confirmar com pesos faltando?
+- Decisão: O peso entra **vazio** nas matérias novas; o app não o procura no texto. A que casou mantém o dela.
+  - Dá para usar o edital com pesos faltando, nos dois modos. Na conferência, perto do botão: "Falta o peso de 9 matérias. Dá para informar agora ou depois de usar este edital." Com uma: "Falta o peso de 1 matéria. …"
+  - Depois de "Usar este edital", o foco vai para o peso da primeira matéria sem peso válido.
+  - **Enter no peso** leva ao peso da próxima matéria abaixo que ainda não tem peso válido; se não há, a "Adicionar assunto", como hoje. Vale na tela do edital e na conferência. Quem digita matéria por matéria não nota diferença.
+  - As recusas não mudam: "Concluir cadastro" e "Salvar edital" listam cada peso que falta e levam ao campo.
+- Motivo: O número de questões fica em outra tabela do edital, longe do conteúdo programático, e às vezes só por bloco de matérias; ler errado distorceria o ciclo em silêncio. Doze pesos com Enter são segundos.
+- Descartadas: ler do texto — acima; peso 1 para todas — o ciclo pareceria pronto com prioridade falsa; exigir os pesos na conferência — no primeiro acesso perderia tudo se a página fechasse no meio.
+- Fontes: ideas.md:167 (peso informado no cadastro); app/web/src/Edital.tsx (Enter no peso); app/shared/cadastro.ts (`faltas`); EXPERIENCE.md (tabela do Enter, que a história 1 acrescenta como exceção).
+- Para trocar: o destino do Enter é uma linha em `Edital.tsx`.
+
+## D209 — Falhas e bordas
+- Data: 2026-12-25 · Marcação: segura · Ticket: história 1
+- Pergunta: O que acontece em cada falha e saída da importação?
+- Decisão:
+
+  | Caso | O que o app faz |
+  | --- | --- |
+  | Campo vazio | "Cole o texto antes de continuar." O foco fica no campo. |
+  | Nenhuma matéria | "Não encontrei nenhuma matéria neste texto. Cada matéria precisa começar em uma linha nova, em letras maiúsculas ou seguida de dois-pontos, como “LÍNGUA PORTUGUESA” ou “Língua Portuguesa:”. Ajuste o texto ou cole outro trecho." O texto fica. |
+  | Mais de 300.000 caracteres | "O texto tem 412.350 caracteres, e o limite é 300.000. Cole só o conteúdo programático do seu cargo." O campo não corta o texto sozinho. |
+  | Partes não usadas | Na conferência, abaixo da lista, fechado: "Partes do texto que ficaram de fora (7)". Aberto, mostra cada linha, na ordem do texto. Só aparece se houver. Número de página e cabeçalho não entram. |
+  | Lista vazia ao usar | "A lista está vazia. Adicione uma matéria ou volte ao texto." Nada muda no cadastro. |
+  | Falha ao gravar, primeiro acesso | A lista já está no passo 1. Aparece "Não consegui salvar.", com "Tentar de novo", como hoje. |
+  | Falha em "Salvar edital" | Igual a hoje: a aba continua "(não salvo)". |
+  | Cadastro concluído em outra aba | Ao usar, aparece no passo 1 o aviso que já existe ("O cadastro foi concluído enquanto esta tela estava aberta."), com "Ir para a tela inicial" (D45). |
+  | Cancelar | Sem correção feita, volta ao edital na hora. O texto fica no campo enquanto a página estiver aberta. |
+  | Cancelar com correção feita | Diálogo "Cancelar a importação?": "As correções que você fez nesta lista serão descartadas. O edital do cadastro continua como estava." Botões "Continuar conferindo" (principal, com o foco) e "Cancelar importação". |
+  | Voltar ao texto com correção feita | Diálogo "Voltar ao texto?": "As correções que você fez nesta lista serão descartadas. O texto continua no campo." Botões "Continuar conferindo" (principal, com o foco) e "Voltar ao texto". Sem correção, volta direto. |
+  | Recarregar ou fechar a página | Perde o texto e a conferência, sem aviso. O cadastro continua como estava. |
+  | Trocar de passo ou aba | Não dá com a importação aberta (D204). |
+  | "Descartar alterações" depois de usar, na edição | A aba volta ao último edital salvo, como hoje. Sair da edição pergunta "Sair sem salvar?", como hoje. |
+  | Clique na notificação do lembrete | Com texto no campo ou lista aberta, a importação conta como alteração não salva: a tela não sai do lugar. |
+
+  - "Correção" é qualquer diferença entre a lista e a que foi montada, inclusive peso e Base.
+  - Depois de "Usar este edital", o campo de texto é esvaziado.
+  - Os avisos do primeiro acesso não aparecem dentro da importação. Se uma gravação de antes falhar enquanto ela está aberta, o aviso espera a volta ao passo 1; não se perde.
+- Motivo: O texto original continua no edital do usuário, e nada foi gravado, então recarregar custa um novo colar. As correções são trabalho; por isso só elas pedem confirmação. Os anexos inteiros conferidos têm de 43 mil a 122 mil caracteres, e a lista do maior texto lido ocupa 0,4 MB, longe dos 2 MB do servidor.
+- Descartadas: guardar o rascunho no navegador ou no banco — mais um estado para limpar e conflito com outra aba; aviso do navegador ao fechar — o app não usa em nenhuma tela; esconder o que não foi lido — o usuário acharia que a lista está completa.
+- Fontes: app/server/index.ts:78 (`MAX_CORPO`); app/web/src/App.tsx (`avisos`, `useLembrete`, `sairEdicao`); D45; medição do script em 2026-12-25 (404.608 bytes para 335.437 caracteres).
+- Para trocar: o limite é uma constante; os textos ficam na tela da importação.
+
+## D210 — Desfazer
+- Data: 2026-12-25 · Marcação: segura · Ticket: história 1; a 2 usa igual ao trocar
+- Pergunta: Depois de usar o edital importado, dá para voltar? E a barra "Desfazer" na conferência?
+- Decisão: Nos dois modos, depois de "Usar este edital" aparece a barra que já existe: "Edital importado: 12 matérias, 140 assuntos e 90 tópicos." com "Desfazer". Os números são os do edital como ficou.
+  - "Desfazer" devolve o edital **inteiro** de antes da importação, com os mesmos ids; no primeiro acesso, grava de novo.
+  - A barra some na **primeira mudança no edital** depois da importação, ao excluir outro item, ao trocar de passo ou aba e ao salvar.
+  - Depois de salvar na edição não há volta pela tela (D25); o aviso da D201 diz isso antes.
+  - Na conferência, excluir mostra a mesma barra de hoje, só para a lista em memória. Ela some ao sair da conferência.
+- Motivo: No primeiro acesso a troca grava na hora, e refazer um edital digitado custaria horas. A barra some na primeira mudança porque devolver o edital inteiro apagaria os pesos digitados depois.
+- Descartadas: sem volta no primeiro acesso — perda grande por um clique; barra até a próxima exclusão — apagaria o que veio depois; confirmação antes de gravar — a conferência já é a confirmação.
+- Fontes: app/web/src/App.tsx (`Desfazer`, `acionarDesfazer`); app/server/cadastro.ts (`salvarEdital` aceita id que não existe mais); EXPERIENCE.md (Excluir e desfazer).
+- Para trocar: tirar o novo tipo de `Desfazer`.
+
+## D211 — Itens adiados que tocam esta tela
+- Data: 2026-12-25 · Marcação: segura · Ticket: história 1
+- Pergunta: Quais itens de `deferred-work.md` entram?
+- Decisão:
+  - **Entra — clique perdido em "Salvar edital"** (épico 2): com um peso inválido recém-digitado, um único clique em "Salvar edital" mostra a lista de faltas; em "Usar este edital" e em "Continuar para data da prova", faz a ação do botão. Teste com clique de mouse, sem Tab antes.
+  - **Entra — palavra longa em "Meu ciclo"** (F11 do épico 3): em 375 px, um assunto com endereço de internet de 80 caracteres não faz a página rolar para o lado, em "Meu ciclo" nem na tela do edital.
+  - **Fica — aba antiga desfaz o que outra salvou** (R4 do épico 4): vale para qualquer edição e pede decidir se a edição relê o cadastro. A importação parte da mesma cópia e não cria caminho novo; nenhum registro é apagado.
+  - **Fica — avisos do primeiro acesso longe do campo** (R9 do épico 5): vale para os três passos. Logo depois de importar, o foco está perto do topo, junto do aviso.
+- Motivo: Os dois que entram passam a ocorrer no uso normal: a importação faz digitar vários pesos seguidos, e editais reais trazem endereços longos no conteúdo (Caesb, TJMS). São correções pequenas de tela.
+- Descartadas: levar os quatro — os dois que ficam mudam comportamento fora do edital; não levar nenhum — a importação exporia os dois primeiros.
+- Fontes: deferred-work.md; app/web/src/styles.css (`.err:empty`, que some e empurra o botão); app/web/src/MeuCiclo.tsx; exemplos-de-edital.md.
+- Para trocar: os adiados continuam em `deferred-work.md`.
+
+## D212 — Teclado, leitor de tela e janela estreita
+- Data: 2026-12-25 · Marcação: segura · Ticket: história 1
+- Pergunta: Para onde vai o foco, o que é anunciado e como fica em 375 px?
+- Decisão:
+  - **Foco:** ao abrir, no campo de texto; depois de "Montar a lista", no título "Confira o edital"; em recusa, no campo de texto; em "Voltar ao texto", no campo; em "Cancelar", no botão "Colar o texto do edital"; ao fechar um diálogo, no botão que o abriu.
+  - **Depois de "Usar este edital":** no peso da primeira matéria sem peso válido. Se todas têm: em "Continuar para data da prova" (primeiro acesso) ou em "Salvar edital" (edição).
+  - Se a lista está vazia ao usar, o foco vai para "Adicionar matéria".
+  - **Anúncio:** o resumo da conferência fica em região `status`; as recusas, em `alert`, ligadas ao campo por `aria-describedby`, com `aria-invalid`. Mudar o resumo por uma correção o anuncia de novo.
+  - **Campo grande:** Enter quebra linha, Tab sai do campo, sem atalho próprio.
+  - **375 px:** uma coluna; campo com a largura da tela e pelo menos 12 linhas; botões quebram para a linha de baixo; a página não rola para o lado.
+- Motivo: Segue o mínimo de acessibilidade do cadastro e o jeito como o foco já anda na tela.
+- Descartadas: Ctrl+Enter para montar a lista — atalho que ninguém pediu; foco na primeira matéria da lista — pula o resumo.
+- Fontes: EXPERIENCE.md (Accessibility Floor, Responsive); app/web/src/App.tsx (`focar`); app/web/src/styles.css:726.
+- Para trocar: cada destino é uma chamada de `focar`.
+
+## D213 — Divisão em histórias
+- Data: 2026-12-25 · Marcação: segura · Ticket: épico
+- Pergunta: Como dividir, e o que o botão faz na história 1 com o edital já preenchido?
+- Decisão: Duas histórias, na ordem:
+  1. **Importar com o edital vazio** (risco médio): leitura, conferência, uso, "Desfazer", pesos, ciclo igual ao digitado, no primeiro acesso e na edição; e os dois itens da D211. O botão **só aparece com o edital sem nenhuma matéria**. Se o usuário exclui todas, ele volta a aparecer.
+  2. **Importar com edital cadastrado** (risco alto): escolha da D201 e casamento da D202. O botão passa a aparecer sempre.
+  - "Ciclo igual ao digitado": o mesmo edital, digitado ou importado, com os mesmos pesos, Base, data e semana, gera os mesmos blocos (faixa, matéria, assunto, dia, duração e leitura).
+  - Na aba Edital, "vazio" só ocorre com todas as matérias excluídas e ainda não salvas. As antigas saem ao salvar, como hoje.
+- Motivo: A primeira entrega o uso principal sem tocar em dados existentes. A segunda pode tirar do edital itens com registros se casar errado, por isso o risco alto e os testes com registros e blocos feitos.
+- Descartadas: três histórias, com a leitura separada — ela não entrega nada na tela; mostrar o botão desabilitado na história 1 — controle que não funciona.
+- Fontes: epic-importar-edital.md (Done when); app/server/ciclo.ts (`refazerCiclo`).
+- Para trocar: juntar as duas em uma só; o conteúdo não muda.

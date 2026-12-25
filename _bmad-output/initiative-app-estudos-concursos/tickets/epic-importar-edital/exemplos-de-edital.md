@@ -1,0 +1,502 @@
+# Exemplos de edital para os testes da leitura
+
+Contrato dos testes da importação (decisões [D205](decisoes-autonomas.md) e D206). Consulta aos atos: 2026-12-25. São atos oficiais; os trechos foram copiados dos PDFs com `pdftotext`, com as quebras de linha do arquivo, e só cortados onde está dito. As árvores são a saída de um script descartável com as regras da D205 (rodado em 2026-12-25), conferidas item por item contra o texto. "Assuntos e tópicos" dos títulos já contam os tópicos de mesmo nome.
+
+Como ler: a árvore mostra matéria → assunto → tópico. "(Base)" = a revisão já vem com Base marcada (D208). "(=)" = nenhum assunto da matéria tem subitem, então cada um ganha um tópico de mesmo nome (D206). "Fora" = o que aparece em "Partes do texto que ficaram de fora"; número de página e cabeçalho repetido não aparecem.
+
+## 1. Cebraspe — Caesb, 2024 (nível superior)
+
+Ato: Edital nº 1 – Caesb, atualizado até a retificação 8, itens 19.2.1 e seguintes. <https://cdn.cebraspe.org.br/concursos/CAESB_24/arquivos/Ed_1_CAESB_24_abertura_atualizado_ret_8.pdf>
+
+Cobre: MAIÚSCULAS seguidas de dois-pontos, numeração corrida sem ponto, linha em branco de quebra de página, título de cargo com dois-pontos, matéria sem subitem. O que há entre "LEGISLAÇÃO DE SANEAMENTO" e "CONHECIMENTOS ESPECÍFICOS" foi cortado.
+
+### Texto colado
+
+```text
+19.2.1 Nas provas, serão avaliados, além de habilidades, conhecimentos conforme descritos a seguir.
+CONHECIMENTOS GERAIS
+LÍNGUA PORTUGUESA: 1 Compreensão e interpretação de textos de gêneros variados. 2 Reconhecimento
+de tipos e gêneros textuais. 3 Domínio da ortografia oficial. 4 Domínio dos mecanismos de coesão textual.
+
+4.1 Emprego de elementos de referenciação, substituição e repetição, de conectores e de outros elementos
+de sequenciação textual. 4.2 Emprego de tempos e modos verbais. 5 Domínio da estrutura morfossintática
+do período. 5.1 Emprego das classes de palavras. 5.2 Relações de coordenação entre orações e entre termos
+da oração. 5.3 Relações de subordinação entre orações e entre termos da oração. 5.4 Emprego dos sinais de
+pontuação. 5.5 Concordância verbal e nominal. 5.6 Regência verbal e nominal. 5.7 Emprego do sinal indicativo
+de crase. 5.8 Colocação dos pronomes átonos. 6 Reescrita de frases e parágrafos do texto. 6.1 Significação
+das palavras. 6.2 Substituição de palavras ou de trechos de texto. 6.3 Reorganização da estrutura de orações
+e de períodos do texto. 6.4 Reescrita de textos de diferentes gêneros e níveis de formalidade.
+LEGISLAÇÃO DE SANEAMENTO: 1 Lei nº 11.445/2007 e suas alterações (Marco Regulatório do setor de
+saneamento) e Lei nº 14.026/2020 (Atualização do Marco Legal do Saneamento). 2 Resolução nº 14/2011 e
+suas alterações (Estabelece as condições da prestação e utilização dos serviços públicos de abastecimento de
+água e de esgotamento sanitário no Distrito Federal).
+CONHECIMENTOS ESPECÍFICOS
+CARGO 1: ADVOGADO – ESPECIALIDADE: ADVOGADO
+DIREITO CIVIL: 1 Lei de Introdução às Normas do Direito Brasileiro. 1.1 Vigência, aplicação, interpretação e
+integração das leis. 1.2 Conflito das leis no tempo. 1.3 Eficácia da lei no espaço. 2 Pessoas naturais. 2.1
+Existência. 2.2 Personalidade. 2.3 Capacidade. 2.4 Nome. 2.5 Estado. 2.6 Domicílio. 2.7 Direitos da
+personalidade. 3 Pessoas jurídicas. 3.1 Disposições gerais. 3.2 Constituição. 3.3 Domicílio. 3.4 Associações e
+fundações. 4 Bens públicos. 5 Negócio jurídico. 5.1 Disposições gerais. 5.2 Invalidade. 6 Prescrição. 6.1
+Disposições gerais. 7 Decadência.
+```
+
+### Árvore esperada: 3 matérias, 15 assuntos e 33 tópicos
+
+```text
+Língua Portuguesa (Base)
+  Compreensão e interpretação de textos de gêneros variados
+  Reconhecimento de tipos e gêneros textuais
+  Domínio da ortografia oficial
+  Domínio dos mecanismos de coesão textual
+    - Emprego de elementos de referenciação, substituição e repetição, de conectores e de outros elementos de sequenciação textual
+    - Emprego de tempos e modos verbais
+  Domínio da estrutura morfossintática do período
+    - Emprego das classes de palavras
+    - Relações de coordenação entre orações e entre termos da oração
+    - Relações de subordinação entre orações e entre termos da oração
+    - Emprego dos sinais de pontuação
+    - Concordância verbal e nominal
+    - Regência verbal e nominal
+    - Emprego do sinal indicativo de crase
+    - Colocação dos pronomes átonos
+  Reescrita de frases e parágrafos do texto
+    - Significação das palavras
+    - Substituição de palavras ou de trechos de texto
+    - Reorganização da estrutura de orações e de períodos do texto
+    - Reescrita de textos de diferentes gêneros e níveis de formalidade
+Legislação de Saneamento (=)
+  Lei nº 11.445/2007 e suas alterações (Marco Regulatório do setor de saneamento) e Lei nº 14.026/2020 (Atualização do Marco Legal do Saneamento)
+  Resolução nº 14/2011 e suas alterações (Estabelece as condições da prestação e utilização dos serviços públicos de abastecimento de água e de esgotamento sanitário no Distrito Federal)
+Direito Civil
+  Lei de Introdução às Normas do Direito Brasileiro
+    - Vigência, aplicação, interpretação e integração das leis
+    - Conflito das leis no tempo
+    - Eficácia da lei no espaço
+  Pessoas naturais
+    - Existência
+    - Personalidade
+    - Capacidade
+    - Nome
+    - Estado
+    - Domicílio
+    - Direitos da personalidade
+  Pessoas jurídicas
+    - Disposições gerais
+    - Constituição
+    - Domicílio
+    - Associações e fundações
+  Bens públicos
+  Negócio jurídico
+    - Disposições gerais
+    - Invalidade
+  Prescrição
+    - Disposições gerais
+  Decadência
+```
+
+Fora:
+
+```text
+19.2.1 Nas provas, serão avaliados, além de habilidades, conhecimentos conforme descritos a seguir.
+CONHECIMENTOS GERAIS
+CONHECIMENTOS ESPECÍFICOS
+CARGO 1: ADVOGADO – ESPECIALIDADE: ADVOGADO
+```
+
+## 2. FGV — TJMS, 2024 (nível superior)
+
+Ato: Edital do X Concurso Público do TJMS, retificado em 28/02/2024, Anexo I. <https://conhecimento.fgv.br/sites/default/files/concursos/tjms-edital-retificado-28.02.pdf>
+
+Cobre: título sozinho na linha (o primeiro com um marcador do Word, que no PDF é o caractere U+F0B4 e aqui virou "•"), texto antes da primeira matéria, frases sem numeração, "Nome: a; b; c", cabeçalho e número de página logo depois do título. A matéria "LÍNGUA PORTUGUESA" foi cortada, e "DIREITO CONSTITUCIONAL" vai só até "Territórios; intervenção."
+
+### Texto colado
+
+```text
+ANEXO I – CONTEÚDO PROGRAMÁTICO
+O conteúdo programático contempla legislação, jurisprudência e doutrina pertinentes aos temas. As
+alterações legislativas ocorridas após a publicação do Edital poderão ser exigidas nas provas.
+Em todas as matérias deverão ser considerados os enunciados de súmulas, sejam eles vinculantes ou não,
+recursos repetitivos e entendimento jurisprudencial dominante dos Tribunais Superiores.
+
+NÍVEL SUPERIOR
+CONHECIMENTOS BÁSICOS
+• NOÇÕES DE LEGISLAÇÃO
+Estatuto dos Servidores Públicos do Poder Judiciário do Estado de Mato Grosso do Sul (Lei nº 3.310, de
+14.12.2006).
+Regimento Interno e Manual de Atribuições da Secretaria do Tribunal de Justiça do Estado de Mato Grosso do
+Sul (Portaria nº 2.100, de 04.08.2021).
+Código de Ética dos Servidores do Poder Judiciário do Estado de Mato Grosso do Sul (Resolução nº 252, de
+21.07.2021).
+Plano de Cargos e Carreiras do Quadro de Pessoal do Poder Judiciário de MS (Lei nº 3.687/2009).
+Código de Organização e Divisão Judiciárias (Lei nº 1.511/1994).
+Gestão Antissuborno: Portaria nº 2.121, de 08.11.2021 – Dispõe sobre a Política de presentes, brindes,
+hospitalidades e ou vantagem de qualquer espécie no âmbito do Poder Judiciário do Estado de Mato Grosso
+do Sul; Portaria nº 2.329, de 06.05.2022, com alterações dada pela Portaria nº 2.401, de 13.07.2022 – Dispõe
+sobre a implantação de um Sistema de Gestão Integrado de Qualidade e Antissuborno, a fim de atender aos
+requisitos das normas ISO 9001:2015 e ISO 37001:2017, no âmbito do Tribunal de Justiça de Mato Grosso do
+Sul; Portaria nº 2.209, de 06.12.2021 – Dispõe sobre a comunicação, recebimento e tratamento das
+comunicações de irregularidades no âmbito do Poder Judiciário do Estado de Mato Grosso do Sul.
+Todas as normas supramencionadas estão disponibilizadas no Portal do Poder Judiciário de Mato Grosso do
+Sul, link https://www.tjms.jus.br/legislacao/
+
+CONHECIMENTOS ESPECÍFICOS
+ANALISTA JUDICIÁRIO – ÁREA FIM (BACHAREL EM DIREITO)
+• DIREITO CONSTITUCIONAL
+
+TRIBUNAL DE JUSTIÇA DO ESTADO DE MATO GROSSO DO SUL | CONCURSO PÚBLICO 2024
+
+29
+
+Constituição: conceito, objeto, elementos e classificações; supremacia da Constituição; aplicabilidade das
+normas constitucionais. Interpretação do texto constitucional. Poder Constituinte: originário, derivado e
+decorrente. Princípios fundamentais. Direitos e garantias fundamentais: direitos e deveres individuais e
+coletivos; direitos sociais; nacionalidade; direitos políticos; partidos políticos. Organização do Estado:
+organização político-administrativa: União; Estados federados; Municípios; Distrito Federal; Territórios;
+intervenção.
+```
+
+### Árvore esperada: 2 matérias, 13 assuntos e 17 tópicos
+
+```text
+Noções de Legislação
+  Estatuto dos Servidores Públicos do Poder Judiciário do Estado de Mato Grosso do Sul (Lei nº 3.310, de 14.12.2006)
+  Regimento Interno e Manual de Atribuições da Secretaria do Tribunal de Justiça do Estado de Mato Grosso do Sul (Portaria nº 2.100, de 04.08.2021)
+  Código de Ética dos Servidores do Poder Judiciário do Estado de Mato Grosso do Sul (Resolução nº 252, de 21.07.2021)
+  Plano de Cargos e Carreiras do Quadro de Pessoal do Poder Judiciário de MS (Lei nº 3.687/2009)
+  Código de Organização e Divisão Judiciárias (Lei nº 1.511/1994)
+  Gestão Antissuborno
+    - Portaria nº 2.121, de 08.11.2021 – Dispõe sobre a Política de presentes, brindes, hospitalidades e ou vantagem de qualquer espécie no âmbito do Poder Judiciário do Estado de Mato Grosso do Sul
+    - Portaria nº 2.329, de 06.05.2022, com alterações dada pela Portaria nº 2.401, de 13.07.2022 – Dispõe sobre a implantação de um Sistema de Gestão Integrado de Qualidade e Antissuborno, a fim de atender aos requisitos das normas ISO 9001:2015 e ISO 37001:2017, no âmbito do Tribunal de Justiça de Mato Grosso do Sul
+    - Portaria nº 2.209, de 06.12.2021 – Dispõe sobre a comunicação, recebimento e tratamento das comunicações de irregularidades no âmbito do Poder Judiciário do Estado de Mato Grosso do Sul
+  Todas as normas supramencionadas estão disponibilizadas no Portal do Poder Judiciário de Mato Grosso do Sul, link https://www.tjms.jus.br/legislacao/
+Direito Constitucional
+  Constituição
+    - Conceito, objeto, elementos e classificações
+    - Supremacia da Constituição
+    - Aplicabilidade das normas constitucionais
+  Interpretação do texto constitucional
+  Poder Constituinte: originário, derivado e decorrente
+  Princípios fundamentais
+  Direitos e garantias fundamentais
+    - Direitos e deveres individuais e coletivos
+    - Direitos sociais
+    - Nacionalidade
+    - Direitos políticos
+    - Partidos políticos
+  Organização do Estado
+    - Organização político-administrativa: União
+    - Estados federados
+    - Municípios
+    - Distrito Federal
+    - Territórios
+    - Intervenção
+```
+
+Fora:
+
+```text
+ANEXO I – CONTEÚDO PROGRAMÁTICO
+O conteúdo programático contempla legislação, jurisprudência e doutrina pertinentes aos temas. As
+alterações legislativas ocorridas após a publicação do Edital poderão ser exigidas nas provas.
+Em todas as matérias deverão ser considerados os enunciados de súmulas, sejam eles vinculantes ou não,
+recursos repetitivos e entendimento jurisprudencial dominante dos Tribunais Superiores.
+NÍVEL SUPERIOR
+CONHECIMENTOS BÁSICOS
+CONHECIMENTOS ESPECÍFICOS
+ANALISTA JUDICIÁRIO – ÁREA FIM (BACHAREL EM DIREITO)
+```
+
+## 3. FCC — TRT da 15ª Região, 2023 (técnico judiciário)
+
+Ato: Edital nº 02/2023, Anexo III. <https://trt15.jus.br/sites/portal/files/roles/noticias/2023/09/Edital%2002-2023%20-%20T%C3%89CNICO%20JUDICI%C3%81RIO.pdf>
+
+Cobre: MAIÚSCULAS com dois-pontos e frases sem numeração, "Observação:", título de seção com parte em minúsculas, ponto e vírgula dentro e fora de parênteses. O que há entre as matérias 2 e 3 foi cortado.
+
+### Texto colado
+
+```text
+ANEXO III
+CONTEÚDO PROGRAMÁTICO
+Observação: Considerar-se-á a legislação vigente, incluindo legislações complementares, súmulas, jurisprudências
+e/ou orientações jurisprudenciais (OJ), até a data da publicação do Edital.
+CONHECIMENTOS GERAIS – PARA TODOS OS CARGOS
+LÍNGUA PORTUGUESA: Ortografia e acentuação. Emprego do sinal indicativo de crase. Compreensão e interpretação de
+textos de gêneros variados. Relação do texto com seu contexto histórico. Denotação e conotação. Discurso direto,
+discurso indireto e discurso indireto livre. Intertextualidade. Figuras de linguagem. Morfossintaxe. Elementos estruturais
+e processos de formação de palavras. Sinonímia e antonímia. Pontuação. Pronomes. Concordância nominal e
+concordância verbal. Flexão nominal e flexão verbal. Vozes do verbo. Correlação de tempos e modos verbais. Regência
+nominal e regência verbal. Coordenação e subordinação. Conectivos. Redação (confronto e reconhecimento de frases
+corretas e incorretas; organização e reorganização de orações e períodos; equivalência e transformação de estruturas).
+RACIOCÍNIO LÓGICO-MATEMÁTICO: Estrutura lógica de relações arbitrárias entre pessoas, lugares, objetos ou eventos
+fictícios; deduzir novas informações das relações fornecidas e avaliar as condições usadas para estabelecer a estrutura
+daquelas relações. Compreensão e elaboração da lógica das situações por meio de: raciocínio verbal, raciocínio
+matemático, raciocínio sequencial, orientação espacial e temporal, formação de conceitos, discriminação de elementos.
+Compreensão do processo lógico que, a partir de um conjunto de hipóteses, conduz, de forma válida, a conclusões
+determinadas. Noções básicas de proporcionalidade e porcentagem: problemas envolvendo regra de três simples,
+cálculos de porcentagem, acréscimos e descontos.
+CONHECIMENTOS GERAIS – APENAS para o cargo Técnico Judiciário – Área Apoio Especializado – Especialidade
+ENFERMAGEM DO TRABALHO - P
+NOÇÕES DE INFORMÁTICA: Noções de sistema operacional (Windows 10 ou superior). Email, Edição de textos,
+planilhas, agenda e apresentações (google workspace), compartilhamento de arquivos (google workspace). Redes
+de computadores: Conceitos básicos, ferramentas, aplicativos e procedimentos de Internet e Intranet; Programas
+de navegação (Microsoft Internet Explorer, Mozilla Firefox e Google Chrome); Sítios de busca e pesquisa na
+Internet; Grupos de discussão; Redes sociais. Conceitos de organização e de gerenciamento de informações,
+arquivos, pastas e programas. Segurança da informação: Procedimentos de segurança; Noções de vírus, worms e
+outras pragas virtuais; Aplicativos para segurança (antivírus, firewall, antispyware etc.).
+```
+
+### Árvore esperada: 3 matérias, 31 assuntos e 34 tópicos
+
+```text
+Língua Portuguesa (Base) (=)
+  Ortografia e acentuação
+  Emprego do sinal indicativo de crase
+  Compreensão e interpretação de textos de gêneros variados
+  Relação do texto com seu contexto histórico
+  Denotação e conotação
+  Discurso direto, discurso indireto e discurso indireto livre
+  Intertextualidade
+  Figuras de linguagem
+  Morfossintaxe
+  Elementos estruturais e processos de formação de palavras
+  Sinonímia e antonímia
+  Pontuação
+  Pronomes
+  Concordância nominal e concordância verbal
+  Flexão nominal e flexão verbal
+  Vozes do verbo
+  Correlação de tempos e modos verbais
+  Regência nominal e regência verbal
+  Coordenação e subordinação
+  Conectivos
+  Redação (confronto e reconhecimento de frases corretas e incorretas; organização e reorganização de orações e períodos; equivalência e transformação de estruturas)
+Raciocínio Lógico-Matemático (Base) (=)
+  Estrutura lógica de relações arbitrárias entre pessoas, lugares, objetos ou eventos fictícios
+  Deduzir novas informações das relações fornecidas e avaliar as condições usadas para estabelecer a estrutura daquelas relações
+  Compreensão e elaboração da lógica das situações por meio de: raciocínio verbal, raciocínio matemático, raciocínio sequencial, orientação espacial e temporal, formação de conceitos, discriminação de elementos
+  Compreensão do processo lógico que, a partir de um conjunto de hipóteses, conduz, de forma válida, a conclusões determinadas
+  Noções básicas de proporcionalidade e porcentagem: problemas envolvendo regra de três simples, cálculos de porcentagem, acréscimos e descontos
+Noções de Informática
+  Noções de sistema operacional (Windows 10 ou superior)
+  Email, Edição de textos, planilhas, agenda e apresentações (google workspace), compartilhamento de arquivos (google workspace)
+  Redes de computadores
+    - Conceitos básicos, ferramentas, aplicativos e procedimentos de Internet e Intranet
+    - Programas de navegação (Microsoft Internet Explorer, Mozilla Firefox e Google Chrome)
+    - Sítios de busca e pesquisa na Internet
+    - Grupos de discussão
+    - Redes sociais
+  Conceitos de organização e de gerenciamento de informações, arquivos, pastas e programas
+  Segurança da informação
+    - Procedimentos de segurança
+    - Noções de vírus, worms e outras pragas virtuais
+    - Aplicativos para segurança (antivírus, firewall, antispyware etc.)
+```
+
+Fora:
+
+```text
+ANEXO III
+Observação: Considerar-se-á a legislação vigente, incluindo legislações complementares, súmulas, jurisprudências
+e/ou orientações jurisprudenciais (OJ), até a data da publicação do Edital.
+CONTEÚDO PROGRAMÁTICO
+CONHECIMENTOS GERAIS – PARA TODOS OS CARGOS
+CONHECIMENTOS GERAIS – APENAS para o cargo Técnico Judiciário – Área Apoio Especializado – Especialidade
+ENFERMAGEM DO TRABALHO - P
+```
+
+## 4. Vunesp — Prefeitura de Paulínia, 2025 (nível médio)
+
+Ato: Edital de Abertura nº 02/2025, Anexo II (cópia do ato oficial hospedada pelo QConcursos). <https://arquivos.qconcursos.com/regulamento/arquivo/97141/prefeitura-de-paulinia-sp-2025-edital-n-2-edital.pdf>
+
+Cobre: matéria em minúsculas com dois-pontos no começo da linha, numeração "1)" com ponto e vírgula, número de página, "1º ou do 2º graus".
+
+### Texto colado
+
+```text
+ENSINO MÉDIO COMPLETO
+• Para os cargos de Agente Administrativo, Técnico em Contabilidade, Técnico em Recursos Humanos:
+
+33
+
+CONHECIMENTOS GERAIS
+Língua Portuguesa: 1) Leitura e interpretação de diversos tipos de textos (literários e não literários); 2) Sinônimos
+e antônimos; 3) Sentido próprio e figurado das palavras; 4) Pontuação; 5) Classes de palavras: substantivo, adjetivo,
+numeral, artigo, pronome, verbo, advérbio, preposição e conjunção – emprego e sentido que imprimem às relações
+que estabelecem; 6) Concordância verbal e nominal; 7) Regência verbal e nominal; 8) Colocação pronominal; 9)
+Crase.
+Matemática e Raciocínio Lógico: 1) Situações-problema envolvendo: adição, subtração, multiplicação, divisão,
+potenciação e radiciação com números racionais nas suas representações fracionária ou decimal; 2) Mínimo
+múltiplo comum; 3) Máximo divisor comum; 4) Porcentagem; 5) Razão e proporção; 6) Regra de três simples ou
+composta; 7) Equações do 1º ou do 2º graus; 8) Sistema de equações do 1º grau; 9) Grandezas e medidas –
+quantidade, tempo, comprimento, superfície, capacidade e massa; 10) Relação entre grandezas – tabela ou gráfico;
+11) Tratamento da informação – média aritmética simples; 12) Noções de Geometria – forma, ângulos, área,
+perímetro, volume, teoremas de Pitágoras e de Tales; 13) Raciocínio Lógico: estruturas lógicas, lógicas de
+argumentação, diagramas lógicos, sequências.
+```
+
+### Árvore esperada: 2 matérias, 22 assuntos e 22 tópicos
+
+```text
+Língua Portuguesa (Base) (=)
+  Leitura e interpretação de diversos tipos de textos (literários e não literários)
+  Sinônimos e antônimos
+  Sentido próprio e figurado das palavras
+  Pontuação
+  Classes de palavras: substantivo, adjetivo, numeral, artigo, pronome, verbo, advérbio, preposição e conjunção – emprego e sentido que imprimem às relações que estabelecem
+  Concordância verbal e nominal
+  Regência verbal e nominal
+  Colocação pronominal
+  Crase
+Matemática e Raciocínio Lógico (Base) (=)
+  Situações-problema envolvendo: adição, subtração, multiplicação, divisão, potenciação e radiciação com números racionais nas suas representações fracionária ou decimal
+  Mínimo múltiplo comum
+  Máximo divisor comum
+  Porcentagem
+  Razão e proporção
+  Regra de três simples ou composta
+  Equações do 1º ou do 2º graus
+  Sistema de equações do 1º grau
+  Grandezas e medidas – quantidade, tempo, comprimento, superfície, capacidade e massa
+  Relação entre grandezas – tabela ou gráfico
+  Tratamento da informação – média aritmética simples
+  Noções de Geometria – forma, ângulos, área, perímetro, volume, teoremas de Pitágoras e de Tales
+  Raciocínio Lógico: estruturas lógicas, lógicas de argumentação, diagramas lógicos, sequências
+```
+
+Fora:
+
+```text
+ENSINO MÉDIO COMPLETO
+• Para os cargos de Agente Administrativo, Técnico em Contabilidade, Técnico em Recursos Humanos:
+CONHECIMENTOS GERAIS
+```
+
+## 5. Receita Federal, 2026 (auditor-fiscal, versão provisória)
+
+Ato: Conteúdo programático publicado pelo órgão em novembro de 2026; a banca não consta do documento. <https://www.gov.br/receitafederal/pt-br/assuntos/noticias/2026/novembro/comunicado-receita-federal-divulga-versoes-provisorias-dos-conteudos-programaticos-do-concurso-publico/auditor-fiscal-conteudo-programatico-retificado.pdf>
+
+Cobre: matéria em minúsculas, numeração com ponto, três níveis, "Observação:" depois da matéria e um espaço a mais dentro do número, no próprio edital ("1. 1.3."), lido como 1.1.3. "Língua Portuguesa" vai só até o item 4.3, e "Raciocínio", até o 1.4.
+
+### Texto colado
+
+```text
+CONTEÚDO PROGRAMÁTICO - AUDITOR-FISCAL
+
+MÓDULO I – CONHECIMENTOS BÁSICOS
+Língua Portuguesa: 1. Compreensão e interpretação de textos de gêneros
+variados. 2. Tipos ou modos de organização textual. 2.1. Narração. 2.2. Descrição.
+2.3. Argumentação. 3. Organização e estruturação do texto. 3.1. Coerência e
+coesão textual. 3.1.1. Referenciação, substituição e repetição. 3.1.2. Emprego de
+conectores e relações de sentido por eles estabelecidas. 3.1.3. Encadeamento e
+progressão das ideias no texto. 4. Semântica. 4.1. Significado e emprego de
+palavras e expressões no contexto. 4.2. Sinonímia, antonímia e polissemia. 4.3.
+Sentido literal e figurado.
+Observação: os conteúdos deste programa serão abordados sob a perspectiva
+textual, considerando-se sua função na organização, na compreensão e na
+construção dos sentidos dos textos, sem ênfase em nomenclaturas, classificações
+ou exceções gramaticais descontextualizadas.
+
+Língua Inglesa: 1. Compreensão e interpretação de textos em língua inglesa. 1.1.
+Vocabulário e estruturas gramaticais relevantes à construção dos sentidos do
+texto. 1.2. Identificação de ideias principais e secundárias. 1.3. Identificação de
+informações explícitas e implícitas e realização de inferências. 1.4. Relações entre
+informações e ideias apresentadas em um mesmo texto ou em textos distintos.
+Observação: os conhecimentos de vocabulário e de estruturas gramaticais serão
+avaliados de forma contextualizada, em função de sua contribuição para a
+compreensão e a construção dos sentidos dos textos.
+Raciocínio Lógico-Matemático e Estatística: 1. Raciocínio Lógico-Matemático.
+1.1. Lógica. 1.1.1. Proposições. 1.1.2. Conectivos. 1. 1.3. Equivalências lógicas.
+
+1.1.4. Quantificadores. 1.1.5. Predicados. 1.2. Conjuntos e suas operações. 1.2.1.
+Diagramas. 1.3. Números inteiros, racionais e reais, suas operações, porcentagem
+e juros. 1.4. Proporcionalidade direta e inversa.
+```
+
+### Árvore esperada: 3 matérias, 6 assuntos e 24 tópicos
+
+```text
+Língua Portuguesa (Base)
+  Compreensão e interpretação de textos de gêneros variados
+  Tipos ou modos de organização textual
+    - Narração
+    - Descrição
+    - Argumentação
+  Organização e estruturação do texto
+    - Coerência e coesão textual
+    - Referenciação, substituição e repetição
+    - Emprego de conectores e relações de sentido por eles estabelecidas
+    - Encadeamento e progressão das ideias no texto
+  Semântica
+    - Significado e emprego de palavras e expressões no contexto
+    - Sinonímia, antonímia e polissemia
+    - Sentido literal e figurado
+Língua Inglesa
+  Compreensão e interpretação de textos em língua inglesa
+    - Vocabulário e estruturas gramaticais relevantes à construção dos sentidos do texto
+    - Identificação de ideias principais e secundárias
+    - Identificação de informações explícitas e implícitas e realização de inferências
+    - Relações entre informações e ideias apresentadas em um mesmo texto ou em textos distintos
+Raciocínio Lógico-Matemático e Estatística (Base)
+  Raciocínio Lógico-Matemático
+    - Lógica
+    - Proposições
+    - Conectivos
+    - Equivalências lógicas
+    - Quantificadores
+    - Predicados
+    - Conjuntos e suas operações
+    - Diagramas
+    - Números inteiros, racionais e reais, suas operações, porcentagem e juros
+    - Proporcionalidade direta e inversa
+```
+
+Fora:
+
+```text
+CONTEÚDO PROGRAMÁTICO - AUDITOR-FISCAL
+MÓDULO I – CONHECIMENTOS BÁSICOS
+Observação: os conteúdos deste programa serão abordados sob a perspectiva
+textual, considerando-se sua função na organização, na compreensão e na
+construção dos sentidos dos textos, sem ênfase em nomenclaturas, classificações
+ou exceções gramaticais descontextualizadas.
+Observação: os conhecimentos de vocabulário e de estruturas gramaticais serão
+avaliados de forma contextualizada, em função de sua contribuição para a
+compreensão e a construção dos sentidos dos textos.
+```
+
+## Casos pequenos
+
+`⏎` é quebra de linha. Na saída, "/" separa assuntos e "[ · ]" traz os tópicos.
+
+| # | Entrada | Saída |
+| --- | --- | --- |
+| 1 | `LÍNGUA PORTUGUESA: 1 Crase. 2 Pontuação. 2.1 Vírgula.` | **Língua Portuguesa** (Base): Crase / Pontuação [Vírgula] |
+| 2 | `1. LÍNGUA PORTUGUESA⏎1.1 Crase⏎1.2 Pontuação⏎1.2.1 Vírgula⏎2. INFORMÁTICA⏎2.1 Redes` | **Língua Portuguesa** (Base): Crase / Pontuação [Vírgula]<br>**Informática**: Redes *(=)* |
+| 3 | `Língua Portuguesa⏎1. Crase⏎2. Pontuação⏎⏎Informática⏎1. Redes` | **Língua Portuguesa** (Base): Crase / Pontuação *(=)*<br>**Informática**: Redes *(=)* |
+| 4 | `CONHECIMENTOS GERAIS⏎1 POLÍTICAS PÚBLICAS 1.1 Conceitos. 1.2 Ciclos: agenda e avaliação.1.3⏎Institucionalização. 2 ÉTICA e INTEGRIDADE. 2.1 Princípios.` | **Conhecimentos Gerais**: POLÍTICAS PÚBLICAS [Conceitos · Ciclos: agenda e avaliação · Institucionalização] / ÉTICA e INTEGRIDADE [Princípios] |
+| 5 | `LEGISLAÇÃO: 1 Lei nº 8.112/1990. 2 Lei nº 14.344 de 2022. 3 Lei 9.784 de 1999 e art. 5º da Constituição. 4 Títulos 4 e 5 do Regimento.` | **Legislação**: Lei nº 8.112/1990 / Lei nº 14.344 de 2022 / Lei 9.784 de 1999 e art. 5º da Constituição / Títulos 4 e 5 do Regimento *(=)* |
+| 6 | `MATEMÁTICA: 1 Divisão. 2 Equação de 1º e 2º grau. 3 Regra de 3 simples. 5 Juros. 6 Medidas.` | **Matemática**: Divisão / Equação de 1º e 2º grau / Regra de 3 simples / Juros / Medidas *(=)* |
+| 7 | `DIREITO: 1 Atos. 1.1 Forma. 1.1.1 Prazos. 1.1.1.1 Contagem. 2 Penas.` | **Direito**: Atos [Forma · Prazos · Contagem] / Penas |
+| 8 | `DIREITO PENAL: Crime: conceito; tipos; tentativa. Penas. Lei n. 8.072/1990; Lei n. 9.605/1998.` | **Direito Penal**: Crime [Conceito · Tipos · Tentativa] / Penas / Lei n. 8.072/1990 / Lei n. 9.605/1998 |
+| 9 | `PORTUGUÊS⏎Crase⏎Pontuação⏎Regência verbal⏎INFORMÁTICA⏎Redes` | **Português** (Base): Crase / Pontuação / Regência verbal *(=)*<br>**Informática**: Redes *(=)* |
+| 10 | `INFORMÁTICA⏎Redes⏎- Internet⏎- Intranet⏎Planilhas⏎a) fórmulas⏎b) gráficos` | **Informática**: Redes [Internet · Intranet] / Planilhas [Fórmulas · Gráficos] |
+| 11 | `INFORMÁTICA:⏎• Redes⏎• Planilhas` | **Informática**: Redes / Planilhas *(=)* |
+| 12 | `LÍNGUA PORTUGUESA: 1 Compreen-⏎são de textos. 2 Emprego⏎dos sinais.⏎⏎12⏎⏎3 Crase.` | **Língua Portuguesa** (Base): Compreensão de textos / Emprego dos sinais / Crase *(=)* |
+| 13 | `DIREITO CIVIL⏎Pessoas naturais.⏎Página 3 de 10⏎Bens.` | **Direito Civil**: Pessoas naturais / Bens *(=)* |
+| 14 | `MATEMÁTICA (APENAS PARA OS CARGOS 1: ANALISTA E⏎2: CONTADOR): 1 Juros. 2 Razão.` | **Matemática**: Juros / Razão *(=)* |
+| 15 | `ADMINISTRAÇÃO FINANCEIRA E⏎ORÇAMENTÁRIA⏎Orçamento público.` | **Administração Financeira e Orçamentária**: Orçamento público *(=)* |
+| 16 | `NOÇÕES DE DIREITO⏎DIREITO PENAL⏎Crime.` | **Direito Penal**: Crime *(=)*<br>Fora: NOÇÕES DE DIREITO |
+| 17 | `LEGISLAÇÃO: Lei A.⏎INFORMÁTICA: Redes.⏎Legislação: Lei B.` | **Legislação**: Lei A *(=)*<br>**Informática**: Redes / Legislação: Lei B *(=)* |
+| 18 | `LEGISLAÇÃO: Lei A.⏎INFORMÁTICA: Redes.⏎LEGISLAÇÃO: Estatuto. LEI A.` | **Legislação**: Lei A / Estatuto *(=)*<br>**Informática**: Redes *(=)* |
+| 19 | `INFORMÁTICA: Redes.⏎Observação: vale a versão⏎mais nova.⏎REDAÇÃO: Coesão.` | **Informática**: Redes *(=)*<br>**Redação**: Coesão *(=)*<br>Fora: Observação: vale a versão / mais nova. |
+| 20 | `Serão cobrados os temas abaixo.⏎INFORMÁTICA: Redes.` | **Informática**: Redes *(=)*<br>Fora: Serão cobrados os temas abaixo. |
+| 21 | `1 Crase. 2 Pontuação.` | nenhuma matéria: recusa<br>Fora: 1 Crase. 2 Pontuação. |
+| 22 | `O candidato deve chegar cedo.` | nenhuma matéria: recusa<br>Fora: O candidato deve chegar cedo. |
+| 23 | `LÍNGUA PORTUGUESA⏎MATEMÁTICA` | nenhuma matéria: recusa<br>Fora: LÍNGUA PORTUGUESA / MATEMÁTICA |
+| 24 | `CONHECIMENTOS ESPECÍFICOS⏎CARGO 1: ANALISTA⏎DIREITO PENAL: 1 Crime.⏎CONHECIMENTOS ESPECÍFICOS⏎Cargo 2: Técnico⏎DIREITO CIVIL: 1 Bens.` | **Direito Penal**: Crime *(=)*<br>**Direito Civil**: Bens *(=)*<br>Fora: CONHECIMENTOS ESPECÍFICOS / CARGO 1: ANALISTA / CONHECIMENTOS ESPECÍFICOS / Cargo 2: Técnico |
+| 25 | `DIREITO PENAL⏎Crime.⏎EDITAL Nº 1 – CONCURSO PÚBLICO⏎7⏎Penas.` | **Direito Penal**: Crime / Penas *(=)* |
+| 26 | `LÍNGUA PORTUGUESA: Crase. Compreensão de textos longos e de textos curtos, conforme a⏎Gramática: normas. Pontuação.` | **Língua Portuguesa** (Base): Crase / Compreensão de textos longos e de textos curtos, conforme a Gramática: normas / Pontuação *(=)* |
+| 27 | `LEGISLAÇÃO: 1 Leis. 5 Decretos. 2 Portarias.` | **Legislação**: Leis. 5 Decretos / Portarias *(=)* |
+| 28 | `DIREITO: 1 Atos. 1.1 Forma. 1. 2 Prazo. 2 Penas. 2.2 Multa. 2.3 Pena.` | **Direito**: Atos [Forma · Prazo] / Penas [Multa · Pena] |
+| 29 | `DIREITO: 1 Atos. 1.1 Forma. 1.1.1 Prazos. 3 Penas.` | **Direito**: Atos [Forma · Prazos] / Penas |
+| 30 | `NOÇÕES DE TI E LEI ORGÂNICA: Redes.` | **Noções de TI e Lei Orgânica**: Redes *(=)* |
