@@ -143,5 +143,6 @@ Importar com um edital já cadastrado:
 - Decision: 2026-12-25 (agente, D212) — foco, anúncio e janela estreita da importação.
 - Decision: 2026-12-25 (agente, D213) — duas histórias em série: primeiro com o edital vazio, depois com edital cadastrado.
 - Decision: 2026-12-25 (agente, D214) — "LÍNGUA PORTUGUESA" vira "Língua Portuguesa"; assunto e tópico mantêm a grafia do edital. O usuário deve conferir.
+- Decision: 2026-12-25 (agente, D215) — "nenhum pedido" quer dizer nenhum pedido causado pela importação; a busca da barra continua, e o teste só aceita ela.
 - Decision: 2026-12-25 (agente) — a história 1 espera a 1.2, que fez a tela do edital, a 2.2, que refaz o ciclo ao salvar, e a 4.4, do lembrete; a 2 espera a 1 e a 4.1, que guarda os registros do que sai. O épico inteiro não espera ninguém.
 - Decision: 2026-12-25 (agente) — nada depende do épico 7, em construção ao mesmo tempo, e o esquema do banco e a API não mudam.

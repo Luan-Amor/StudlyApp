@@ -112,7 +112,7 @@ O resumo fica em região `status`; a recusa, em `alert`, ligada ao campo e com e
 | --- | --- | --- | --- |
 | E08-REQ-01 | Edital vazio; com uma matéria; depois de excluir a única | Botão à vista; sem botão; botão de volta, nos dois modos | Teste e2e |
 | E08-REQ-02, 03, 06 a 09 | Os 5 trechos e os 30 casos de `exemplos-de-edital.md` | A árvore, a Base e as partes de fora escritas ali, iguais | Teste automático |
-| E08-REQ-04 | Abrir, montar e conferir o trecho da Caesb com os pedidos de rede observados | Nenhum pedido até "Usar este edital", e nenhum para fora do computador | Teste e2e |
+| E08-REQ-04 | Nos dois modos, sem bloco em andamento nem gravação na fila: abrir, montar e corrigir o trecho da Caesb, adiantando o relógio um minuto em cada etapa, com os pedidos observados | Até "Usar este edital" (na edição, até "Salvar edital"), só `GET /api/edital-fechado`, da barra. Depois, `PUT /api/cadastro/edital` com a lista, sem o texto colado. Nenhum pedido para fora do computador | Teste e2e |
 | E08-REQ-05 | Campo vazio; "O candidato deve chegar cedo."; 300.001 caracteres; 300.000 com matéria válida | As três recusas, com o texto inteiro no campo; o último monta a lista | Teste automático e e2e |
 | E08-REQ-10, 12, 13 | Trecho da Caesb | "Encontrei 3 matérias, 15 assuntos e 33 tópicos. …", Base em Língua Portuguesa, 4 partes de fora e "Falta o peso de 3 matérias. …" | Teste e2e |
 | E08-REQ-10 | Na conferência: renomear, excluir uma matéria, desfazer, adicionar um tópico | O resumo acompanha cada passo | Teste e2e |
@@ -137,9 +137,10 @@ Verify: com a rede desligada, colar o trecho da Caesb, corrigir um nome e usar o
 ## References
 
 - parent — _bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/epic-importar-edital.md, sections Requirements e Notes
-- decisions — _bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/decisoes-autonomas.md (D203 a D214)
+- decisions — _bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/decisoes-autonomas.md (D202 a D215)
 - companion — _bmad-output/initiative-app-estudos-concursos/glossary.md
 - contract — _bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/exemplos-de-edital.md
+- research — _bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/research-colar-o-texto-e-montar-o-edital/research-colar-o-texto-e-montar-o-edital.md
 - architecture — _bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md, section Edital
 - design — _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/DESIGN.md
 - design — _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/EXPERIENCE.md, sections Component Patterns, State Patterns, Voice and Tone
@@ -159,9 +160,12 @@ Verify: com a rede desligada, colar o trecho da Caesb, corrigir um nome e usar o
 - Decision: 2026-12-25 (agente, D212) — foco, anúncio e janela estreita da importação.
 - Decision: 2026-12-25 (agente, D213) — duas histórias em série: primeiro com o edital vazio, depois com edital cadastrado.
 - Decision: 2026-12-25 (agente, D214) — "LÍNGUA PORTUGUESA" vira "Língua Portuguesa"; assunto e tópico mantêm a grafia do edital. O usuário deve conferir.
+- Decision: 2026-12-25 (agente, D215) — "nenhum pedido" quer dizer nenhum pedido causado pela importação; a busca da barra continua, e o teste só aceita ela.
 - Decision: 2026-12-25 (agente) — risco médio: tela e leitura novas, sem mudar banco nem regra de gravação; o que entra errado o usuário vê na conferência.
 - A D202 vale aqui só para nomes repetidos dentro do texto; o resto dela é da história 2.
 - Enter no peso muda a tabela do EXPERIENCE.md; nesta tela, vale esta história.
-- Desempenho: o protótipo da leitura levou 2,8 s com 234 mil caracteres, por refazer contas sobre o texto inteiro a cada número. Evite isso, para o campo não travar perto do limite.
+- Desempenho: o protótipo da leitura levou de 2,8 a 3,4 s em editais reais porque, na procura de repetidos, normalizava de novo os nomes anteriores a cada assunto e a cada tópico. Calcule a chave de cada nome uma vez só e procure por ela.
+- Desempenho, segunda causa: a cada número, o protótipo relia todo o texto anterior. Quase não pesa em edital real, mas trava perto de 300 mil caracteres numa só matéria numerada; olhe só um trecho curto antes do número. Medidas e correções na pesquisa da história, "Por que o protótipo é lento".
+- O preparo, o que o teste aceita e o que reprova no E08-REQ-04 estão na D215.
 - Ao concluir, marque como resolvidos em `deferred-work.md` os dois itens que entram pela D211.
 - Os testes usam os textos de `exemplos-de-edital.md` como estão ali, com as quebras de linha.

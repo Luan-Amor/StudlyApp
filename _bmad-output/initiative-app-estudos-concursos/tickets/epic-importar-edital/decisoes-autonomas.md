@@ -104,7 +104,7 @@ Nenhuma decisão muda o esquema do banco nem a API: a leitura roda no navegador,
 - Data: 2026-12-25 · Marcação: segura · Ticket: história 1
 - Pergunta: Quantas telas, onde se corrige a árvore e o que o botão final faz em cada modo?
 - Decisão: Tela própria em duas etapas, texto e conferência. Ela ocupa o lugar do passo ou das abas: enquanto está aberta, os passos, as abas e o rodapé deles não aparecem. A barra "% do edital fechado" continua (INV-11).
-  - **Conferência:** título "Confira o edital". A lista usa os mesmos campos da tela do edital (renomear, excluir com "Desfazer", adicionar, peso, Base), sobre uma cópia só em memória. Nenhum pedido ao servidor sai dessa tela.
+  - **Conferência:** título "Confira o edital". A lista usa os mesmos campos da tela do edital (renomear, excluir com "Desfazer", adicionar, peso, Base), sobre uma cópia só em memória. Nenhum pedido ao servidor sai dessa tela. (Vale para os pedidos da importação; os que o app já fazia sozinho continuam: D215.)
   - Resumo com o edital vazio: "Encontrei 12 matérias, 140 assuntos e 90 tópicos. Confira e corrija o que for preciso." Com edital cadastrado, vale o da D201.
   - Botões: **"Usar este edital"** (principal), "Voltar ao texto" e "Cancelar".
   - **Primeiro acesso:** ao lado do botão, "Ao usar, o edital fica salvo." O botão põe a lista no passo 1 e grava na hora, pela fila que já existe.
@@ -264,3 +264,30 @@ Nenhuma decisão muda o esquema do banco nem a API: a leitura roda no navegador,
 - Descartadas: três histórias, com a leitura separada — ela não entrega nada na tela; mostrar o botão desabilitado na história 1 — controle que não funciona.
 - Fontes: epic-importar-edital.md (Done when); app/server/ciclo.ts (`refazerCiclo`).
 - Para trocar: juntar as duas em uma só; o conteúdo não muda.
+
+## D215 — "Nenhum pedido" durante a importação
+- Data: 2026-12-25 · Marcação: segura · Ticket: história 1
+- Pergunta: A barra (INV-11) busca `/api/edital-fechado` sozinha, então "nenhum pedido até “Usar este edital”" é impossível ao pé da letra. Como ler essa verificação, a D204 e o E08-REQ-04, e o que o teste observa?
+- Decisão: "Nenhum pedido" quer dizer **nenhum pedido causado pela importação**. Abrir, colar, montar, corrigir, voltar ao texto e cancelar não enviam nada. A barra e o lembrete continuam como são.
+  - **O que o app pode enviar com a importação aberta, só por mecanismos que já existem:**
+    - `GET /api/edital-fechado`, da barra: a cada minuto, ao focar a janela, ao voltar à aba e depois de uma gravação;
+    - `GET /api/proximo`, do lembrete, só com bloco em andamento: no fim previsto ou conferindo um "Salvar edital" anterior; com o épico 7, também a cada 10 s com cronômetro;
+    - no primeiro acesso, a gravação pedida **antes** de abrir a importação, que termina pela fila e leva só o cadastro que já estava na tela.
+  - Nenhum deles leva o texto colado nem a lista em conferência.
+  - **O teste não depende dos dois últimos:** usa banco sem bloco em andamento e abre a importação sem gravação na fila. Por isso só aceita o pedido da barra.
+  - **Preparo:** `page.clock.install()` antes de abrir a página. Primeiro acesso: banco novo, sem digitar nada antes. Edição: cadastro concluído, sem bloco começado, todas as matérias excluídas e não salvas.
+  - **Observa:** todo `request` e todo `websocket` da página, desde logo antes do clique em "Colar o texto do edital" até logo antes do clique em "Usar este edital", nos dois modos. No meio: colar o trecho da Caesb, montar, renomear, mudar um peso, excluir e desfazer. Em cada etapa, adiantar o relógio um minuto e esperar o `GET /api/edital-fechado` que isso provoca.
+  - **Aceita, em qualquer quantidade:** só `GET` para a origem do app, caminho exato `/api/edital-fechado`, sem parâmetros e sem corpo.
+  - **Reprova:** qualquer outro método, caminho ou origem, e qualquer WebSocket. Reprova também se o pedido da barra não vier depois do minuto: ou a barra parou, ou o teste não está observando.
+  - **Depois de "Usar este edital", primeiro acesso:** sai `PUT /api/cadastro/edital`, com a lista corrigida. O corpo só tem `modo` e `edital`, e não contém "Nas provas, serão avaliados", trecho que fica de fora da lista.
+  - **Depois de "Usar este edital", edição:** a mesma regra de aceitar e reprovar vale até logo antes do clique em "Salvar edital", com mais um minuto adiantado depois de aparecer "(não salvo)". Só esse clique envia o `PUT`, com o mesmo cuidado no corpo.
+  - Nos dois modos, até o fim do teste, nenhum pedido vai para outra origem.
+  - **Linha de verificação do E08-REQ-04:**
+    - Entrada: "Nos dois modos, sem bloco em andamento nem gravação na fila: abrir, montar e corrigir o trecho da Caesb, adiantando o relógio um minuto em cada etapa, com os pedidos observados"
+    - Resultado: "Até “Usar este edital” (na edição, até “Salvar edital”), só `GET /api/edital-fechado`, da barra. Depois, `PUT /api/cadastro/edital` com a lista, sem o texto colado. Nenhum pedido para fora do computador"
+    - Método: "Teste e2e"
+  - **E08-REQ-04 não muda:** "ler o texto" é montar a lista, e isso não faz pedido nenhum.
+- Motivo: A garantia que importa é que o texto não sai da página e nada é gravado antes da hora. A busca da barra não toca em nenhuma das duas. Uma lista exata do que é aceito, com o relógio adiantado pelo teste, dá sempre o mesmo resultado e pega um pedido novo que alguém crie.
+- Descartadas: parar a barra e o lembrete — a barra ficaria velha, o aviso de fim do bloco poderia falhar, e seria mudar código só para o teste; aceitar qualquer `GET` local — deixaria passar uma busca nova da importação ou o texto no endereço; contar pedidos ou esperar um tempo real — depende do relógio.
+- Fontes: app/web/src/Barra.tsx:28-41; relogio.ts:12-24; lembrete.ts (`conferirFim`, `conferirEdital`); api.ts (`pedir`, `MUDAM_A_BARRA`, `Fila`); App.tsx (`gravar`, `salvarAba`); app/e2e/proximo.spec.ts:116-124 (relógio) e registro.spec.ts:103-108 (pedidos para fora); epic-cronometro, E07-REQ-12; exemplos-de-edital.md, trecho 1.
+- Para trocar: a lista do que é aceito é uma condição no teste; parar as buscas exigiria mudar `Barra.tsx` e `lembrete.ts`.
