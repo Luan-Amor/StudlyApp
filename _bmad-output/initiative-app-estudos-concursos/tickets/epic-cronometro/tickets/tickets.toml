@@ -1,0 +1,44 @@
+[[entry]]
+id = 1
+type = "story"
+title = "Contar o bloco com o cronômetro"
+description = "O usuário começa um bloco com cronômetro, pausa, continua, é avisado no fim e encontra o tempo contado no registro. Entrega às histórias 2 e 3 o cronômetro e o banco no esquema 8."
+verify = "Pausar 7 minutos adia o fim previsto em 7 minutos; o cronômetro termina com a duração do bloco, e o registro já traz esse tempo."
+covers = ["E07-REQ-01", "E07-REQ-02", "E07-REQ-03", "E07-REQ-04", "E07-REQ-05", "E07-REQ-06", "E07-REQ-07", "E07-REQ-08", "E07-REQ-09", "E07-REQ-10", "E07-REQ-11", "E07-REQ-12", "E07-REQ-13", "E07-REQ-14", "E07-REQ-15", "E07-REQ-16", "E07-REQ-17", "E07-REQ-18", "E07-REQ-19", "E07-REQ-20", "E07-REQ-21", "E07-REQ-22", "E07-REQ-23"]
+invariants = ["INV-10"]
+context = ["_bmad-output/initiative-app-estudos-concursos/glossary.md", "_bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md", "_bmad-output/initiative-app-estudos-concursos/tickets/epic-cronometro/decisoes-autonomas.md", "_bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/DESIGN.md", "_bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/EXPERIENCE.md"]
+references = ["architecture — _bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md, section Modelo de dados", "design — _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/DESIGN.md", "design — _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/EXPERIENCE.md, sections Estados por tela, Voice and Tone"]
+after = ["3.1", "4.4"]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "Pausar sozinho por inatividade"
+description = "Com 5 minutos sem uso do computador inteiro, o cronômetro da história 1 pausa, desconta e avisa; estudar em outra aba ou janela não pausa. O usuário pode devolver o tempo."
+verify = "Usar só outra janela por mais de 5 minutos não pausa; largar o computador por 6 minutos pausa, avisa e desconta os 6."
+covers = ["E07-REQ-10", "E07-REQ-11", "E07-REQ-17", "E07-REQ-18", "E07-REQ-24", "E07-REQ-25", "E07-REQ-26", "E07-REQ-27", "E07-REQ-28", "E07-REQ-29", "E07-REQ-30"]
+invariants = ["INV-10"]
+context = ["_bmad-output/initiative-app-estudos-concursos/glossary.md", "_bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md", "_bmad-output/initiative-app-estudos-concursos/tickets/epic-cronometro/decisoes-autonomas.md", "_bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/DESIGN.md", "_bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/EXPERIENCE.md"]
+references = ["architecture — _bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md, section Modelo de dados", "design — _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/DESIGN.md", "design — _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/EXPERIENCE.md, sections Estados por tela, Voice and Tone"]
+after = [1]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 3
+type = "story"
+title = "Estudar em Pomodoro"
+description = "O app alterna sozinho focos de 25 minutos e pausas de 5 e avisa a cada troca. As pausas ficam registradas à parte, com a inatividade da história 2 para quem não volta."
+verify = "Um bloco de 56 min tem focos de 25 e 31 com uma pausa de 5; o registro leva 56, e o resumo mostra a pausa."
+covers = ["E07-REQ-01", "E07-REQ-03", "E07-REQ-05", "E07-REQ-09", "E07-REQ-10", "E07-REQ-17", "E07-REQ-18", "E07-REQ-19", "E07-REQ-31", "E07-REQ-32", "E07-REQ-33", "E07-REQ-34", "E07-REQ-35", "E07-REQ-36"]
+invariants = ["INV-10"]
+context = ["_bmad-output/initiative-app-estudos-concursos/glossary.md", "_bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md", "_bmad-output/initiative-app-estudos-concursos/tickets/epic-cronometro/decisoes-autonomas.md", "_bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/DESIGN.md", "_bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/EXPERIENCE.md"]
+references = ["architecture — _bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md, section Modelo de dados", "design — _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/DESIGN.md", "design — _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/EXPERIENCE.md, sections Estados por tela, Voice and Tone"]
+after = [2]
+hitl = false
+risk = "medium"
+refine = true
