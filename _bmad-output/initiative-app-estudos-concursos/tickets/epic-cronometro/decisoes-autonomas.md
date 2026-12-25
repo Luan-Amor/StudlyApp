@@ -395,3 +395,47 @@ Conferido em 2026-12-25 com um script que simula as regras, sem banco nem telas.
 - Descartadas: tratar na abertura — código permanente para um caso de um dia; coluna ou versão nova do esquema — idem.
 - Fontes: D71 e D86
 - Para trocar: na história 1, atualizar `sinal_em` a cada pedido do cronômetro.
+
+## D91 — Hora de uma pausa de outro dia
+- Data: 2026-12-25 · Marcação: segura · Ticket: 7.1, 7.2 e 7.3
+- Pergunta: "Cronômetro pausado por você às 14:20." visto no dia seguinte parece ser de hoje. Que texto usar, e vale para os textos de inatividade e do Pomodoro?
+- Decisão: Pausa que começou hoje fica como está. De outro dia, o texto ganha o dia, como na linha de horário: "ontem" ou "em 23 de dezembro", sem ano. Exemplos vistos em 25 de dezembro:
+
+  | Texto | Começou hoje | Começou ontem | Começou antes |
+  | --- | --- | --- | --- |
+  | Pausado por você (7.1; em Pomodoro, 7.3) | "Cronômetro pausado por você às 14:20. Faltam 41:20." | "Cronômetro pausado por você ontem, às 14:20. Faltam 41:20." | "Cronômetro pausado por você em 23 de dezembro, às 14:20. Faltam 41:20." |
+  | Pausado por inatividade (7.2; em Pomodoro, 7.3) | "Cronômetro pausado: sem uso do computador desde 14:20. Faltam 41:00." | "Cronômetro pausado: sem uso do computador desde ontem, às 14:20. Faltam 41:00." | "Cronômetro pausado: sem uso do computador desde 23 de dezembro, às 14:20. Faltam 41:00." |
+
+  - Depois da volta (7.2), a primeira frase muda; "Esse tempo não conta." e o botão ficam:
+    - Começou e terminou hoje: "Você ficou 7 min sem usar o computador, das 14:20 às 14:27."
+    - Começou e terminou no mesmo dia, antes de hoje: "Você ficou 7 min sem usar o computador ontem, das 14:20 às 14:27." ou "… em 23 de dezembro, das 14:20 às 14:27."
+    - Terminou em outro dia: "Você ficou 20 min sem usar o computador, de ontem, às 23:50, até hoje, às 00:10." Cada ponta usa "hoje", "ontem" ou a data: "de 23 de dezembro, às 23:50, até ontem, às 00:10."
+  - Notificação da pausa (7.2): se a pausa começou no dia em que a notificação sai, "Sem uso do computador desde 14:20. Esse tempo não conta."; se começou antes, sempre com a data, nunca "ontem": "Sem uso do computador desde 24 de dezembro, às 23:58. Esse tempo não conta."
+  - O dia vem do relógio da página, como na linha de horário. Se ela estiver visível quando o dia vira, o texto muda em até 10 s, na volta da busca. Relógio atrasado (pausa "no futuro") usa o texto de hoje.
+  - Não mudam: a notificação "O foco volta às 14:42." (faltam no máximo 5 min), a da volta, os anúncios ao leitor de tela, o título da aba e o resumo, que não trazem hora de outro dia.
+- Motivo: É o formato que o app já mostra em "Começou ontem, às 23:40.", logo acima na mesma tela. A notificação fica parada na tela, e "ontem" ficaria errado no dia seguinte.
+- Descartadas: "em 23/12, às 14:20", como sugeriu a pesquisa — o app escreve "em 21 de dezembro"; só a hora — engana no caso que E07-REQ-06 e E07-REQ-29 preveem; mostrar sempre o dia — alonga o caso comum.
+- Fontes: app/shared/proximo.ts:108 a 123 (`textoHorario`); app/shared/proximo.test.ts:62 a 66; app/shared/cadastro.ts:355 (`diaMes`); D71, D75 e D77; pesquisa da 7.1, P1
+- Para trocar: só o texto, em uma função de `app/shared`; nada gravado muda.
+
+## D92 — Fim previsto que cai amanhã em bloco de outro dia
+- Data: 2026-12-25 · Marcação: segura · Ticket: 7.1 e 7.3 (a 7.2 herda sem texto próprio)
+- Pergunta: Um bloco começado ontem e continuado hoje às 23:50 termina amanhã às 00:20. Como "Fim previsto: 00:20." diz o dia?
+- Decisão: Com cronômetro, se o bloco começou antes de hoje e o fim previsto cai depois de hoje, a hora ganha " de amanhã". Só nesse caso.
+
+  | Começou | Fim previsto | Linha de horário |
+  | --- | --- | --- |
+  | hoje | hoje | "Começou às 14:05. Fim previsto: 15:08." |
+  | hoje | amanhã | "Começou às 23:40. Fim previsto: 00:20 do dia seguinte." (como hoje) |
+  | ontem | hoje | "Começou ontem, às 23:40. Fim previsto: 00:20." (como hoje) |
+  | ontem | amanhã | "Começou ontem, às 14:05. Fim previsto: 00:20 de amanhã." |
+  | antes | amanhã | "Começou em 23 de dezembro, às 14:05. Fim previsto: 00:20 de amanhã." |
+
+  - Fim à meia-noite em ponto já é amanhã: "Fim previsto: 00:00 de amanhã."
+  - Quando o dia vira, "de amanhã" sai em até 10 s com a página visível: "Começou em 24 de dezembro, às 14:05. Fim previsto: 00:20."
+  - Vale igual em Pomodoro, no foco e na pausa do Pomodoro, com o fim que já soma as pausas (7.3), e depois de voltar da inatividade ou devolver tempo (7.2).
+  - Pausado ou terminado continua sem fim (E07-REQ-09). Sem cronômetro, nada muda: esse caso não existe.
+- Motivo: "do dia seguinte" já resolve quem começou hoje. Para quem começou antes, seria o dia seguinte ao início, que é hoje; "de amanhã" não deixa dúvida.
+- Descartadas: "do dia seguinte" também aqui — ambíguo; trocar "do dia seguinte" por "de amanhã" em tudo — muda um texto do épico 3 já testado; deixar só a hora — 00:20 parece já ter passado.
+- Fontes: app/shared/proximo.ts:108 a 123 (`textoHorario`); app/shared/proximo.test.ts:49 a 60; D76; E07-REQ-09; pesquisa da 7.1, P2
+- Para trocar: só o texto, na mesma função.
