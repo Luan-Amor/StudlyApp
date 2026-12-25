@@ -60,7 +60,8 @@ export function pararCronometro(db: DatabaseSync, blocoId: number, iniciadoEm: s
   const a = achar(db, blocoId, iniciadoEm);
   if (!a) return;
   const hora = agoraLocal(agora);
-  const fim = maior(hora, ...a.cronometro.pausas.map((p) => p.fim ?? p.inicio));
+  // Com o relógio atrasado, nunca antes do início: "Continuar" descontaria minutos que não contaram.
+  const fim = maior(hora, iniciadoEm, ...a.cronometro.pausas.map((p) => p.fim ?? p.inicio));
   fecharPausa(db, a.id, hora);
   db.prepare('UPDATE cronometro SET parado_em = COALESCE(parado_em, ?) WHERE id = ?').run(fim, a.id);
 }

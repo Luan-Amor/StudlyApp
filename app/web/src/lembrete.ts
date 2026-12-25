@@ -83,6 +83,8 @@ export function useLembrete(aoClicar: () => void): Lembrete {
   const aberta = useRef<{ tag: string; notificacao: Notification } | null>(null);
   /** O último início notificado: o relógio do computador pode ser atrasado. */
   const notificada = useRef('');
+  /** O aviso do cronômetro que saiu sem o servidor confirmar o fim, porque a conferência falhou. */
+  const semConfirmar = useRef('');
   const pedindo = useRef(false);
   /** Pedidos da tela inicial em envio, e se uma busca ficou esperando por eles. */
   const envios = useRef(0);
@@ -99,10 +101,11 @@ export function useLembrete(aoClicar: () => void): Lembrete {
     aberta.current?.notificacao.close();
     aberta.current = null;
   };
-  const notificar = (b: Conhecido) => {
+  const notificar = (b: Conhecido, confirmado: boolean) => {
     const tag = tagDe(b);
     if (notificada.current === tag || permissao() !== 'granted') return;
     notificada.current = tag;
+    semConfirmar.current = b.cronometro && !confirmado ? tag : '';
     try {
       const notificacao = new Notification(b.cronometro ? TITULO_NOTIFICACAO_FIM : 'Fim previsto do bloco', {
         body: b.cronometro ? textoNotificacaoFim(b) : textoNotificacao(b),
@@ -135,7 +138,7 @@ export function useLembrete(aoClicar: () => void): Lembrete {
     if (bloco.current !== b) return;
     if (r) aplicar(n, r.estado);
     if (bloco.current === b && b.ativo) {
-      if (notifica && (!b.cronometro || terminou(b, new Date()))) notificar(b);
+      if (notifica && (!b.cronometro || terminou(b, new Date()))) notificar(b, r !== null);
     } else if (r && !b.cronometro && !temBloco(b, r.estado)) mostrar.current?.(r);
   };
 
@@ -177,7 +180,16 @@ export function useLembrete(aoClicar: () => void): Lembrete {
       else bloco.current = { id, iniciadoEm, duracao, materia, assunto, cronometro, ativo: true, armado: !cronometro && new Date() < fimPrevisto(iniciadoEm, duracao) };
       // Pausado, corrigido ou ainda contando: o fim verdadeiro está por vir.
       const atual = bloco.current!;
-      if (cronometro && !terminou(atual, new Date())) atual.armado = true;
+      const contaMais = !!cronometro && !terminou(atual, new Date());
+      if (contaMais) atual.armado = true;
+      if (semConfirmar.current === tagDe(atual)) {
+        // O aviso era falso, porque outra aba tinha pausado: sai, e o fim verdadeiro ainda avisa.
+        if (contaMais) {
+          if (aberta.current?.tag === semConfirmar.current) fechar();
+          notificada.current = '';
+        }
+        semConfirmar.current = '';
+      }
     }
     acertar();
   };

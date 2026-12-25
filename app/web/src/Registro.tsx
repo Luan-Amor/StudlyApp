@@ -213,7 +213,9 @@ export function Registro({ bloco, topicos, agora, contado, rascunho: r, enviando
     if (enviando) return;
     if (Object.keys(erros).length) return recusar();
     // O tempo mostrado fica fixo a partir do envio, mesmo que ele falhe (D29).
-    aoMudar({ ...r, tempo, ...(contado ? { fixo: semMexer ? 'envio' : undefined } : {}) });
+    // Fixo pela correção, continua assim: "Continuar" ainda o faz seguir o cronômetro (E07-REQ-19).
+    const fixo = !semMexer ? undefined : r.fixo === 'correcao' && !segue ? 'correcao' : 'envio';
+    aoMudar({ ...r, tempo, ...(contado ? { fixo } : {}) });
     const { id, iniciadoEm, topico } = r;
     const pedido: PedidoRegistro = { id, iniciadoEm, ...refeitas, feitas, certas, chute, consulta, tempo, topico };
     if (bloco.leitura) pedido.comeco = comeco;

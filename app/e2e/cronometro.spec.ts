@@ -349,6 +349,30 @@ test('E07-REQ-10: servidor parado no fim: notifica mesmo assim', async ({ page, 
   await expect(texto(page, TERMINOU)).toBeVisible();
 });
 
+test('E07-REQ-10: outra aba pausou e a conferência do fim falha: o aviso falso é fechado, e o fim verdadeiro avisa uma vez', async ({ page, app, context }) => {
+  await preparar(app, page, 'granted');
+  const outra = await outraAba(app, context);
+  await app.irPara(page, em(15, 0, 30));
+  await page.route(PROXIMO, (r) => r.abort());
+  await pausar(outra);
+  const fechadas = async () => (await notificacoes(page)).map((n) => n.fechada);
+  await app.irPara(page, em(15, 1));
+  await expect.poll(fechadas).toEqual([false]);
+  await page.unroute(PROXIMO);
+  await app.irPara(page, em(15, 1, 10), 'passo');
+  await expect(page).toHaveTitle('Pausado · Studly');
+  await expect.poll(fechadas).toEqual([true]);
+  await app.irPara(page, em(15, 10));
+  await continuar(outra);
+  await app.irPara(page, em(15, 10, 20), 'passo');
+  await expect(page).toHaveTitle('1 min · Studly');
+  await app.irPara(page, em(15, 10, 30));
+  await expect.poll(fechadas).toEqual([true, false]);
+  await app.irPara(page, em(15, 12), 'passo');
+  await nadaMais(page);
+  expect(await fechadas()).toEqual([true, false]);
+});
+
 test('E07-REQ-10: pausado no fim antigo: nenhum lembrete; pedido de permissão aberto, aceito e negado', async ({ page, app }) => {
   await preparar(app, page, 'default');
   await app.irPara(page, em(14, 20));
@@ -485,6 +509,46 @@ test('E07-REQ-13: sem o aviso entre abas, a busca de 10 s tira e devolve o cron�
   await expect(contagem(outra)).toHaveText('Cronômetro pausado por você às 14:20. Faltam 41:00.');
 });
 
+test('E07-REQ-10/13: a conferência do fim é a primeira a ver que outra aba registrou: sai só o cronômetro, sem notificar', async ({ page, app, context }) => {
+  await context.addInitScript(() => delete (window as Partial<Window & typeof globalThis>).BroadcastChannel);
+  await preparar(app, page, 'granted');
+  const outra = await outraAba(app, context);
+  await abrir(page);
+  await campo(page, 'Questões feitas').fill('14');
+  await app.irPara(page, em(15, 0, 30));
+  await page.route(PROXIMO, (r) => r.abort());
+  await abrir(outra);
+  await preencher(outra);
+  await salvar(outra);
+  await app.irPara(page, em(15, 0, 59));
+  await expect(contagem(page)).toHaveText('Faltam 00:01 para terminar.');
+  await page.unroute(PROXIMO);
+  await app.irPara(page, em(15, 1));
+  await semCronometro(page);
+  await expect(regiao(page)).toHaveText('');
+  await expect(page).toHaveTitle('Studly');
+  await nadaMais(page);
+  await expect(titulo(page)).toHaveText('Bloco em andamento');
+  await expect(formulario(page)).toBeVisible();
+  await expect(campo(page, 'Questões feitas')).toHaveValue('14');
+  expect(await notificacoes(page)).toEqual([]);
+});
+
+test('E07-REQ-13: aba aberta depois do registro: quando a outra corrige, só o título mostra o cronômetro', async ({ page, app, context }) => {
+  await preparar(app, page);
+  await app.irPara(page, em(14, 41));
+  await abrir(page);
+  await preencher(page);
+  await salvar(page);
+  const outra = await outraAba(app, context, 'Próximo bloco');
+  await expect(outra).toHaveTitle('Studly');
+  await corrigir(page);
+  await expect(outra).toHaveTitle('Pausado · Studly');
+  await expect(titulo(outra)).toHaveText('Próximo bloco');
+  await expect(botao(outra, 'Começar')).toBeVisible();
+  await semCronometro(outra);
+});
+
 test('E07-REQ-14: servidor parado ao pausar e ao continuar: texto de cada caso, estado igual e foco no botão', async ({ page, app }) => {
   await preparar(app, page);
   await app.irPara(page, em(14, 20));
@@ -616,6 +680,45 @@ test('E07-REQ-16: envio que falha às 14:41, repetido às 14:45, também depois 
   await expect(texto(page, CONTADO)).toBeVisible();
   await salvar(page);
   expect(tempos(app)).toEqual([[36, 0]]);
+});
+
+test('E07-REQ-16: tempo digitado, envio que falha e nova tentativa: continua digitado, com ajustado 1', async ({ page, app }) => {
+  await preparar(app, page);
+  await app.irPara(page, em(14, 41));
+  await abrir(page);
+  await preencher(page);
+  await tempo(page).fill('30');
+  await page.route('**/registrar', (r) => r.abort());
+  await botao(page, 'Salvar registro').click();
+  await expect(aviso(page)).toContainText('Não consegui salvar o registro.');
+  await expect(tempo(page)).toHaveValue('30');
+  await expect(texto(page, DIGITADO)).toBeVisible();
+  await page.unroute('**/registrar');
+  await app.irPara(page, em(14, 45));
+  await expect(texto(page, DIGITADO)).toBeVisible();
+  await salvar(page);
+  expect(tempos(app)).toEqual([[30, 1]]);
+});
+
+test('E07-REQ-19: corrigido, com falha ao salvar: o campo fica no gravado e volta a seguir o cronômetro em "Continuar"', async ({ page, app }) => {
+  await preparar(app, page);
+  await app.irPara(page, em(14, 41));
+  await abrir(page);
+  await preencher(page);
+  await salvar(page);
+  await corrigir(page);
+  await page.route('**/registrar', (r) => r.abort());
+  await botao(page, 'Salvar registro').click();
+  await expect(aviso(page)).toContainText('Não consegui salvar o registro.');
+  await page.unroute('**/registrar');
+  await app.irPara(page, em(14, 50));
+  await expect(tempo(page)).toHaveValue('36');
+  await continuar(page);
+  await app.irPara(page, em(14, 54));
+  await expect(tempo(page)).toHaveValue('40');
+  await expect(texto(page, CONTADO)).toBeVisible();
+  await salvar(page);
+  expect(tempos(app)).toEqual([[40, 0]]);
 });
 
 test('E07-REQ-18/19: salvo às 14:50, corrigido às 14:55 e continuado às 15:00: 38 no campo, fim às 15:18 e 17 min suas', async ({ page, app }) => {

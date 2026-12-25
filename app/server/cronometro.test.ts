@@ -190,6 +190,16 @@ test('E07-REQ-07: relógio atrasado: pausar, continuar e registrar não falham n
     assert.deepEqual(tempos(db), [[25, 0]]);
   }));
 
+test('E07-REQ-07/19: registrado com o relógio antes do início: parado no início, e "Continuar" não desconta o que veio antes', () =>
+  com((db) => {
+    const e = iniciar(db);
+    reg(db, pedido(e, 1), em(13, 50));
+    assert.equal(cronometros(db)[0].parado_em, INICIO);
+    const c = continua(db, corrige(db, e, em(13, 55)).estado, em(14, 10));
+    assert.deepEqual(pausas(db), [['manual', INICIO, as('14:10:00')]]);
+    assert.equal(minutos(c, em(14, 20)), 10);
+  }));
+
 test('E07-REQ-14: pausar duas vezes, continuar duas vezes e pedido atrasado: uma pausa só, sem aviso', () =>
   com((db) => {
     const e = iniciar(db);

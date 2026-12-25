@@ -3,7 +3,7 @@ title: 'Contar o bloco com o cronômetro'
 type: feature
 ticket: '1'
 created: '2026-12-25'
-status: in-review
+status: built
 baseline_revision: 'a4381480a3d0872004ca2d1d9dc730aefee5b465'
 route: full
 route_source: auto
@@ -12,7 +12,7 @@ review: thorough
 review_source: pinned
 lenses_ran: [blind-hunter, edge-case-hunter, verification-gap, intent-alignment]
 review_loop_iteration: 0
-followup_review_recommended: false
+followup_review_recommended: true
 context:
   - .claude/skills/epico-auto/regras.md
   - _bmad-output/initiative-app-estudos-concursos/tickets/epic-cronometro/tickets/story-contar-o-bloco-com-o-cronometro.md
@@ -146,9 +146,54 @@ Caminhos a partir de `app/`. A tabela "Servidor: onde mexer" e as 11 armadilhas 
 - A Notification simulada saiu de `lembrete.spec.ts` para `app/e2e/notificacao.ts`, sem mudar nenhum teste.
 - Aba que ainda não sabe de uma pausa feita há menos de 10 s em outra pode enviar mais tempo que o contado: o registro entra com `ajustado` 1, sem aviso (D83).
 
+- Correções da revisão: o aviso do fim que o servidor não confirmou é desfeito se o cronômetro ainda não tinha terminado; a falha ao salvar depois de corrigir mantém a marca da correção; `parado_em` nunca vem antes do início.
+
 ## Plan Change Log
 
 ## Review Triage Log
+
+### 2026-12-25 — Review pass
+- verdicts: 39 findings — high 0, medium 6, low 17, false 16, maybe-false 0
+- findings (na ordem: blind-hunter 17, edge-case-hunter 3, verification-gap 4, intent-alignment 15):
+  - `[medium]` `[patch]` Conferência do fim falha, a aba notifica, e o fim verdadeiro fica em silêncio se outra aba tinha pausado — confirmado em `lembrete.ts` (`notificada` guardada sem o servidor responder). Corrigido: o aviso não confirmado é fechado e a tag liberada quando o estado mostra o cronômetro não terminado; e2e novo.
+  - `[low]` `[reject]` Pedido que nunca responde trava as buscas e o botão — real, mas o servidor é local, e nenhum pedido do app tem prazo desde antes; pede mecanismo novo.
+  - `[low]` `[reject]` Buscas de 10 s sem trava para pedido pendente — leitura de menos de 1 ms em servidor local; a resposta velha já é descartada pelo número de ordem.
+  - `[false]` `[reject]` "Até 10 s" ignora a aba escondida com timers reduzidos — E07-REQ-12 dá 60 s para abas escondidas; o limite está na pesquisa e na D77.
+  - `[low]` `[reject]` Pausar e continuar não avisam as outras abas na hora — a história pede até 10 s pela busca, e a D83 decide o tempo maior que o contado (`ajustado` 1).
+  - `[false]` `[reject]` O texto da permissão promete aviso ao pausar, que ainda não existe — texto e motivo estão nas notas da história: passa a ocorrer na 7.2.
+  - `[false]` `[reject]` Tempo fixo depois de falha no envio não volta a seguir o cronômetro — é o que E07-REQ-16 manda ("Nova tentativa"). O caso da correção, em que valia o E07-REQ-19, está na linha da ambiguidade D, abaixo.
+  - `[low]` `[reject]` Dois cronômetros sem bloco podem ter o mesmo início — exige dois blocos de matérias excluídas começados no mesmo segundo; o SQL é o da D80.
+  - `[low]` `[reject]` Pausa longa aparece em minutos ("2010 min suas") — E07-REQ-18 pede os minutos de cada tipo; outro formato seria texto novo.
+  - `[low]` `[patch]` Comentário de `registro_bloco.ajustado` no esquema está velho — comentário corrigido; o SQL não mudou.
+  - `[false]` `[reject]` Faltam `CHECK` para `parado_em` e `sinal_em` — a história manda o esquema ser igual ao SQL da D80; o servidor já garante a ordem das horas.
+  - `[low]` `[reject]` Referência escrita durante o desenho em `Inicio.tsx` — o valor é recalculado a cada desenho a partir do mesmo estado; nenhum efeito visível.
+  - `[false]` `[reject]` Sem explicação quando o cronômetro some — D87: "Nenhuma mensagem nova".
+  - `[false]` `[reject]` Rotas novas fora do documento de dados — o documento não descreve rotas, nem as antigas.
+  - `[false]` `[reject]` O plano não traz evidência das verificações — trata do plano, não do código; a revisão ainda corria. Os resultados estão em Auto Run Result.
+  - `[low]` `[reject]` Asserções negativas dos e2e esperam 250 ms — é a convenção de `lembrete.spec.ts`.
+  - `[low]` `[reject]` O auxiliar do relógio dos testes não rejeita se o servidor cair — o limite de tempo do teste já acusa; só afeta a clareza da falha.
+  - `[low]` `[patch]` Registrar com o relógio antes do início grava `parado_em` anterior a ele — confirmado: "Continuar" descontaria minutos de antes do início. `iniciadoEm` entrou no cálculo; teste novo no servidor.
+  - `[medium]` `[patch]` Aviso falso do fim fica aberto e cala o verdadeiro — mesma causa e mesma correção da primeira linha.
+  - `[low]` `[reject]` Resposta de "Começar" perdida: as outras abas não são avisadas — a tela mostra a falha, e tentar de novo avisa; só escapa quem recarrega em vez de repetir.
+  - `[medium]` `[patch]` Sem teste: tempo digitado, envio que falha e nova tentativa mantém `ajustado` 1 — e2e novo: grava `[30, 1]`.
+  - `[medium]` `[patch]` Sem teste: a conferência do fim é a primeira a ver que o bloco saiu, com o formulário preenchido — e2e novo: sai só o cronômetro, e o digitado fica.
+  - `[medium]` `[patch]` Sem teste: aba que não conhecia o bloco, quando outra corrige o registro — e2e novo: só o título muda.
+  - `[low]` `[reject]` O teste da leitura que falha ao começar só vê uma aba que já não tinha lembrete — a outra metade está no teste da exclusão no edital, como a própria lente diz.
+  - `[false]` `[reject]` Notificação visível: o teste conta uma por aba, com a mesma tag — D77 decide assim; a troca pelo sistema já é testada com a Notification real em `lembrete.spec.ts`.
+  - `[low]` `[reject]` "Servidor parado" é simulado abortando o pedido no navegador — para a página, é a mesma falha de rede.
+  - `[low]` `[reject]` Leitor de tela conferido pela região de status, não por fala — limite do ambiente, relatado como não verificado.
+  - `[low]` `[reject]` Sem teste de aba escondida com cronômetro — a volta à aba usa o mesmo `useRelogio`, testado em `lembrete.spec.ts`; a redução real de timers fica como não verificada.
+  - `[low]` `[reject]` E07-REQ-22: a matéria sai pela API, e o aviso vem de outro salvamento na tela — o aviso sai do mesmo ponto em qualquer salvamento do edital.
+  - `[low]` `[reject]` E07-REQ-01: bloco sem assunto conferido em duas partes — tela e servidor estão cobertos, cada um no seu teste.
+  - `[false]` `[reject]` E07-REQ-05: assunto que deixou de existir é criado por SQL — a linha não tem caminho pela tela.
+  - `[false]` `[reject]` E07-REQ-20 testado no servidor — é o método que a história pede.
+  - `[false]` `[reject]` E07-REQ-03: revisão com cronômetro testada só no servidor — é o método que a história pede.
+  - `[false]` `[reject]` E07-REQ-07, 08 e parte do 09 testados em funções puras — é o método que a história pede; "ontem" e "de amanhã" também têm e2e.
+  - `[false]` `[reject]` A comparação do banco 7 com a versão anterior não está no diff — foi feita à mão; ver Auto Run Result.
+  - `[false]` `[reject]` O diff não mostra se os testes do épico 4 passam — passam; ver Auto Run Result.
+  - `[false]` `[reject]` Notifica com o servidor parado — D76 mantém a regra do épico 4.
+  - `[false]` `[reject]` Bloco trocado: o painel passa ao bloco novo — o cronômetro não muda, e o aviso aparece; é a regra dos outros pedidos (D84, D87).
+  - `[medium]` `[patch]` Ambiguidade D: corrigir, falhar ao salvar e "Continuar" deixava o campo preso — E07-REQ-19 é específico para a correção e vale aqui. A falha mantém a marca da correção; e2e novo.
 
 ## Design Notes
 
@@ -176,7 +221,7 @@ Caminhos a partir de `app/`. A tabela "Servidor: onde mexer" e as 11 armadilhas 
 | --- | --- | --- | --- |
 | `tempo` nulo | ninguém mexeu | os minutos contados | sim |
 | fixo pelo envio | falhou a gravação | o do primeiro envio, mesmo depois de pausar e continuar | sim |
-| fixo pela correção | `ajustado` era 0 | o gravado enquanto `paradoEm` existir; depois segue o cronômetro | sim |
+| fixo pela correção | `ajustado` era 0, mesmo que o novo envio falhe | o gravado enquanto `paradoEm` existir; depois segue o cronômetro | sim |
 | sem marca | digitado, ou `ajustado` era 1 | o digitado | não |
 
 Derivar "segue de novo" de `paradoEm`, e não do clique, vale também se outra aba continuar ou se a página for recarregada. Sem cronômetro, `tempoContado` nem vai no pedido. Quando o bloco sai (D87), o campo fica no último valor.
@@ -193,3 +238,33 @@ Derivar "segue de novo" de `paradoEm`, e não do clique, vale também se outra a
 **Manual checks (if no CLI):**
 - Banco de teste no esquema 7, copiado: um bloco inteiro sem cronômetro no app novo e no da `baseline_revision` (extraída com `git archive` para fora do repositório) deixa `registro_bloco`, `bloco_planejado` e `ciclo` iguais.
 - Ver a tela em 375 px e em largura normal: grupo de opções, contando, pausado, terminado e formulário aberto.
+
+## Auto Run Result
+
+Status: built
+
+**Resumo:** cronômetro opcional do bloco, com Pausar e Continuar, fim que anda com as pausas, avisos, tempo contado no registro e correção que o devolve parado. Banco no esquema 8. Entram também o lembrete entre abas e o início próprio no mesmo segundo (D85).
+
+**Arquivos (a partir de `app/`):**
+- `server/db/schema.sql`, `server/db/open.ts`, `server/db/schema-v7.fixture.sql` -- esquema 8 e a base do teste de migração
+- `shared/cronometro.ts` -- contas e textos, iguais no servidor e na tela
+- `server/cronometro.ts`, `server/proximo.ts`, `server/index.ts`, `shared/proximo.ts` -- começar com modo, pausar, continuar, desfazer, rotas e relógio dos testes
+- `server/registro.ts`, `shared/registro.ts` -- `ajustado`, parada do cronômetro, pausas no resumo
+- `server/cadastro.ts` -- excluir a matéria apaga o cronômetro do bloco em andamento
+- `web/src/lembrete.ts`, `web/src/relogio.ts`, `web/src/Inicio.tsx`, `web/src/Registro.tsx`, `web/src/api.ts`, `web/src/styles.css` -- telas, título, notificação e busca de 10 s
+- `shared/cronometro.test.ts`, `server/cronometro.test.ts`, `server/index.test.ts`, `e2e/cronometro.spec.ts`, `e2e/lembrete.spec.ts`, `e2e/notificacao.ts`, `e2e/app.ts`, `e2e/servidor.ts`, `e2e/servidor-relogio.ts` -- testes
+- `decisao-tecnologia-e-dados.md` e `deferred-work.md` -- esquema 8 e os dois itens da D85 resolvidos
+
+**Revisão:** 39 achados. Oito linhas corrigidas, em sete entradas: cinco médias (aviso falso do fim, campo preso depois de corrigir e três testes que faltavam) e duas baixas (`parado_em` antes do início e um comentário). Nenhum adiado. Os 31 recusados estão no Review Triage Log, cada um com o motivo.
+
+**Nova revisão recomendada:** sim, por haver duas ou mais correções médias. Risco sem conferência independente: a regra nova que desfaz e repete o aviso do fim em `web/src/lembrete.ts` foi escrita depois das lentes; só um e2e e a leitura do diff a cobrem, sem as combinações com permissão pedida no fim e várias falhas seguidas.
+
+**Verificação, sobre o código final:**
+- `npm run typecheck` -- sem erros
+- `npm test` -- 360 passam, 0 falham, 0 pulados
+- `test:e2e`, rodado como `npx vite build` e `playwright test` em partes (`--shard`) -- 212 passam, 0 falham
+- Testes novos contra o código de antes das correções: falham os três das correções de código; os outros três passam, porque só cobrem o que já estava certo
+- Banco 7 copiado, cinco blocos sem cronômetro nesta versão e na `baseline_revision`, pelas funções do servidor: registros, blocos, ciclos e respostas iguais; nenhum cronômetro
+- Capturas em 375 e 1200 px: opções, contando, pausado, formulário e terminado, sem rolagem lateral
+
+**Riscos e o que não foi verificado:** leitor de tela real; notificação do cronômetro no sistema (os e2e usam uma simulada; a real é testada só no lembrete sem cronômetro); aba escondida, congelada ou descartada pelo Chrome; o banco do usuário, que não foi aberto. O app anterior recusa um banco já no esquema 8.

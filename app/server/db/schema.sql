@@ -142,7 +142,8 @@ CREATE TABLE IF NOT EXISTS registro_bloco (
   -- Acertos com consulta (não são acerto limpo, INV-2).
   novas_consultadas  INTEGER NOT NULL DEFAULT 0
                      CHECK (novas_consultadas >= 0 AND novas_chutes + novas_consultadas <= novas_certas),
-  -- 1 = tempo informado ou corrigido à mão (sem o cronômetro).
+  -- 0 = contado pelo cronômetro e aceito sem mudança; 1 = informado ou mudado à mão, e todo registro
+  -- sem cronômetro.
   ajustado           INTEGER NOT NULL DEFAULT 0 CHECK (ajustado IN (0, 1)),
   CHECK (
     (atividade IN ('questoes', 'resumo', 'revisao') AND tempo_tipo = 'ativo') OR
