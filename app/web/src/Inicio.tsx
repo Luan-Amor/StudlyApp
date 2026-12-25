@@ -2,19 +2,24 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEv
 import { flushSync } from 'react-dom';
 import { agoraLocal, hojeLocal, tempo } from '../../shared/cadastro.ts';
 import {
+  comPausasDaHora,
   minutosContados,
   pausaADevolver,
+  pausaEmCurso,
   proximoMinuto,
   SEM_DETECCAO,
   situacao,
   textoContagem,
   textoDevolvidos,
+  textoFocos,
   textoHorarioCronometro,
+  textoSituacao,
   textoTerminado,
   textoVolta,
   type BlocoContado,
   type Cronometro,
   type ModoCronometro,
+  type Pausa,
   type Situacao,
 } from '../../shared/cronometro.ts';
 import {
@@ -75,6 +80,7 @@ const FALHA_DEVOLVER = 'Não consegui devolver o tempo. Confira se o app ainda e
 const ID_REGISTRAR = 'registrar-bloco';
 const ID_CRONOMETRO = 'mudar-cronometro';
 const ID_DEVOLVER = 'devolver-tempo';
+const ID_FOCOS = 'focos-do-bloco';
 
 // A última opção marcada neste navegador (D74) --------------------------------
 
@@ -82,6 +88,7 @@ type Opcao = 'sem' | ModoCronometro;
 const OPCOES: { valor: Opcao; rotulo: string }[] = [
   { valor: 'sem', rotulo: 'Sem cronômetro' },
   { valor: 'simples', rotulo: 'Com cronômetro' },
+  { valor: 'pomodoro', rotulo: 'Pomodoro' },
 ];
 const OPCAO = 'studly.cronometro';
 function lerOpcao(): Opcao {
@@ -101,6 +108,12 @@ function guardarOpcao(o: Opcao): void {
 }
 
 const quantasDevolvidas = (c: Cronometro) => c.pausas.filter((p) => p.devolvida).length;
+
+/** O botão do cronômetro, que é sempre o mesmo elemento: o foco do teclado não sai dele. */
+const ROTULOS = { contando: 'Pausar', descanso: 'Voltar ao foco', pausado: 'Continuar' };
+
+/** O id da última pausa, contando a do Pomodoro que já começou e ainda não foi gravada (0). */
+const idDaUltima = (c: Cronometro, b: BlocoContado, agora: Date) => comPausasDaHora(c, b, agora).pausas.at(-1)?.id;
 
 /** O bloco do rascunho, ou do pedido guardado, é o que está em andamento. */
 const emAndamento = (p: DoBloco, tela: Tela) => tela.t === 'andamento' && tela.bloco.id === p.id && tela.iniciadoEm === p.iniciadoEm;
@@ -135,8 +148,11 @@ export function Inicio({
   const [resumo, setResumo] = useState<(Resumo & { plano?: PlanoBloco }) | null>(null);
   const [rascunho, setRascunho] = useState<Rascunho | null>(lerRascunho);
   const [opcao, setOpcao] = useState(lerOpcao);
-  /** A pausa que esta tela acabou de devolver, e a situação em que isso deixou o cronômetro: "7 min devolvidos." vale enquanto as duas não mudarem. */
-  const [devolvida, setDevolvida] = useState<{ pausa: number; situacao: Situacao } | null>(null);
+  /**
+   * A pausa que esta tela acabou de devolver, e como isso deixou o cronômetro: "7 min devolvidos." vale enquanto a
+   * situação e a última pausa não mudarem. A última pode ser outra: a do Pomodoro que a devolução começou.
+   */
+  const [devolvida, setDevolvida] = useState<{ pausa: number; ultima?: number; situacao: Situacao } | null>(null);
 
   /**
    * O último registro enviado ficou sem resposta e o bloco dele não está mais em andamento: pergunta ao
@@ -261,9 +277,11 @@ export function Inicio({
     devolvidas: quantasDevolvidas(c),
   });
   const aDevolver = vivo && pausaADevolver(vivo, crono, agora);
-  /** A última pausa, se é a que esta tela acabou de devolver. */
-  const ultimaPausa = vivo?.pausas.at(-1);
-  const devolveu = ultimaPausa?.devolvida && devolvida?.pausa === ultimaPausa.id && devolvida.situacao === estadoCrono ? ultimaPausa : null;
+  /** A pausa que esta tela acabou de devolver, se nada mudou desde então. */
+  const devolveu =
+    vivo && devolvida && devolvida.situacao === estadoCrono && devolvida.ultima === idDaUltima(vivo, crono, agora)
+      ? vivo.pausas.find((p) => p.id === devolvida.pausa && p.devolvida)
+      : undefined;
   if (vivo) ultimoContado.current = { p: { id: crono.id, iniciadoEm: crono.iniciadoEm }, contado: contadoDe(vivo, crono) };
   useEffect(() => {
     lembrete.naTela.current = crono !== null;
@@ -388,14 +406,17 @@ export function Inicio({
   const avisarClique = ({ id, iniciadoEm }: BlocoDoCronometro) => {
     if (aDevolver) lembrete.clicar({ id, iniciadoEm }, aDevolver.id);
   };
-  const mudarCronometro = (e: MouseEvent, { id, iniciadoEm }: BlocoDoCronometro, pausado: boolean) =>
+  /** "Pausar", "Continuar" ou, na pausa do Pomodoro, "Voltar ao foco". */
+  const mudarCronometro = (e: MouseEvent, { id, iniciadoEm }: BlocoDoCronometro, estado: Situacao, descanso: Pausa | null) =>
     void agir(
       e,
       () => {
-        if (pausado) avisarClique({ id, iniciadoEm });
-        return (pausado ? api.continuar : api.pausar)({ id, iniciadoEm });
+        if (descanso) return api.voltar({ id, iniciadoEm, pausa: descanso.id });
+        if (estado === 'contando') return api.pausar({ id, iniciadoEm });
+        avisarClique({ id, iniciadoEm });
+        return api.continuar({ id, iniciadoEm });
       },
-      pausado ? FALHA_CONTINUAR : FALHA_PAUSAR,
+      estado === 'contando' ? FALHA_PAUSAR : FALHA_CONTINUAR,
       { clique: true, depois: noBotao(ID_CRONOMETRO), seFalhar: noBotao(ID_CRONOMETRO) },
     );
   /** "Eu estava estudando". */
@@ -406,7 +427,8 @@ export function Inicio({
         avisarClique(b);
         const r = await api.devolver({ id: b.id, iniciadoEm: b.iniciadoEm, pausa });
         const c = r.estado.t === 'andamento' ? r.estado.cronometro : undefined;
-        if (c) setDevolvida({ pausa, situacao: situacao(c, b, new Date()) });
+        const hora = new Date();
+        if (c) setDevolvida({ pausa, ultima: idDaUltima(c, b, hora), situacao: situacao(c, b, hora) });
         return r;
       },
       FALHA_DEVOLVER,
@@ -521,6 +543,7 @@ export function Inicio({
                           name="cronometro"
                           checked={opcao === o.valor}
                           disabled={enviando}
+                          aria-describedby={o.valor === 'pomodoro' && opcao === o.valor ? ID_FOCOS : undefined}
                           onChange={() => {
                             guardarOpcao(o.valor);
                             setOpcao(o.valor);
@@ -530,6 +553,11 @@ export function Inicio({
                       </label>
                     ))}
                   </div>
+                  {opcao === 'pomodoro' && (
+                    <p id={ID_FOCOS} className="small muted num">
+                      {textoFocos(bloco.duracao)}
+                    </p>
+                  )}
                 </fieldset>
               )}
               <button
@@ -568,22 +596,21 @@ export function Inicio({
                 {devolveu && <p>{textoDevolvidos(devolveu)}</p>}
                 {/* Só o estado: a contagem mudaria a cada segundo, e seria lida toda vez. */}
                 {estadoCrono === 'terminado' && <p>{textoTerminado(bloco.duracao)}</p>}
-                {estadoCrono === 'contando' && <span className="sr">Cronômetro contando.</span>}
-                {estadoCrono === 'pausado' && <span className="sr">Cronômetro pausado.</span>}
+                {vivo && estadoCrono !== 'terminado' && <span className="sr">{textoSituacao(vivo, crono!, agora)}</span>}
               </div>
             )}
             {vivo && estadoCrono !== 'terminado' && (
               <div className="cronometro">
-                <Contagem cronometro={vivo} bloco={crono!} contando={estadoCrono === 'contando'} />
+                <Contagem cronometro={vivo} bloco={crono!} anda={estadoCrono !== 'pausado'} />
                 <button
                   id={ID_CRONOMETRO}
                   type="button"
                   ref={refSome}
                   className="btn"
                   disabled={enviando}
-                  onClick={(e) => mudarCronometro(e, crono!, estadoCrono === 'pausado')}
+                  onClick={(e) => mudarCronometro(e, crono!, estadoCrono!, pausaEmCurso(vivo, crono!, agora))}
                 >
-                  {estadoCrono === 'pausado' ? 'Continuar' : 'Pausar'}
+                  {ROTULOS[estadoCrono!]}
                 </button>
                 {aDevolver && (
                   <div className="volta">
@@ -724,9 +751,9 @@ export function Inicio({
 }
 
 /** Quanto falta, à parte: só ela é redesenhada a cada segundo. `timer` não é lido sozinho pelo leitor de tela. */
-function Contagem({ cronometro, bloco, contando }: { cronometro: Cronometro; bloco: BlocoContado; contando: boolean }) {
+function Contagem({ cronometro, bloco, anda }: { cronometro: Cronometro; bloco: BlocoContado; anda: boolean }) {
   const [, setTique] = useState(0);
-  useEffect(() => (contando ? aCadaSegundo(() => setTique((n) => n + 1)) : undefined), [contando]);
+  useEffect(() => (anda ? aCadaSegundo(() => setTique((n) => n + 1)) : undefined), [anda]);
   return (
     <p className="num" role="timer">
       {textoContagem(cronometro, bloco, new Date())}

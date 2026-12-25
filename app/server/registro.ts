@@ -223,8 +223,9 @@ export function registrar(db: DatabaseSync, pedido: unknown, agora: Date): Proxi
     // Medido antes de parar o cronômetro e de o ciclo mudar a duração de um parcial. O servidor não
     // acredita em um tempo maior do que contou, mas também não o recusa (D83).
     const { cronometro } = atual.estado;
-    const aceito = cronometro && pedido.tempoContado === true && n.tempo <= minutosContados(cronometro, { iniciadoEm: inicio, duracao: bloco.duracao }, agora);
-    if (cronometro) pararCronometro(db, bloco.id, inicio, agora);
+    const contado = { iniciadoEm: inicio, duracao: bloco.duracao };
+    const aceito = cronometro && pedido.tempoContado === true && n.tempo <= minutosContados(cronometro, contado, agora);
+    if (cronometro) pararCronometro(db, bloco.id, contado, agora);
     const partes = bloco.revisao
       ? [{ atividade: 'revisao', minutos: n.tempo }]
       : dividirMinutos(bloco, pedido.comeco ?? 'direto', n.feitas, n.tempo);

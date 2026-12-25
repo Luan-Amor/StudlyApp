@@ -324,6 +324,7 @@ export const api = {
   pausar: (p: PedidoCronometro) => pedirProximo('POST', '/api/proximo/pausar', p),
   continuar: (p: PedidoCronometro) => pedirProximo('POST', '/api/proximo/continuar', p),
   devolver: (p: PedidoDevolver) => pedirProximo('POST', '/api/proximo/devolver', p),
+  voltar: (p: PedidoDevolver) => pedirProximo('POST', '/api/proximo/voltar', p),
   corrigir: (p: PedidoCorrigir) => pedirProximo('POST', '/api/proximo/corrigir', p),
   /** O estado novo com o resumo, ou o motivo de cada campo recusado. */
   registrar: async (p: PedidoRegistro): Promise<Proximo | { erros: ErrosRegistro }> => {

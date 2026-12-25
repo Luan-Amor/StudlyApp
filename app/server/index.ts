@@ -7,7 +7,7 @@ import type { Proximo } from '../shared/proximo.ts';
 import { openDb, resolveDbPath, schemaVersion, transacao } from './db/open.ts';
 import { concluir, lerCadastro, salvarEdital, salvarProva, salvarSemana, type Resultado } from './cadastro.ts';
 import { atualizarCiclo, lerCiclo } from './ciclo.ts';
-import { comecar, continuar, desfazer, devolver, pausar, proximoEmDia } from './proximo.ts';
+import { comecar, continuar, desfazer, devolver, pausar, proximoEmDia, voltar } from './proximo.ts';
 import { lerCaderno } from './caderno.ts';
 import { editalFechado, lerEntregas } from './entregas.ts';
 import { corrigir, diasEstudados, registrar } from './registro.ts';
@@ -161,9 +161,10 @@ const ACOES = {
   '/api/proximo/pausar': pausar,
   '/api/proximo/continuar': continuar,
   '/api/proximo/devolver': devolver,
+  '/api/proximo/voltar': voltar,
 } as const;
 /** Acionar um destes é usar o computador, de qualquer aba. "Começar" já grava o sinal com o início. */
-const CLIQUES = ['/api/proximo/pausar', '/api/proximo/continuar', '/api/proximo/devolver'];
+const CLIQUES = ['/api/proximo/pausar', '/api/proximo/continuar', '/api/proximo/devolver', '/api/proximo/voltar'];
 
 /** Só o servidor em execução sabe se o computador informa o uso: não vem do banco. */
 function comDeteccao(r: Proximo, uso: Uso): Proximo {

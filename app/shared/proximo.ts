@@ -38,7 +38,7 @@ export type EstadoProximo =
   | { t: 'nadaAteProva' }
   | { t: 'nenhum' };
 
-/** Por que Começar, Desfazer, Registrar, Corrigir, Pausar, Continuar ou devolver não gravou nada. */
+/** Por que Começar, Desfazer, Registrar, Corrigir, Pausar, Continuar, devolver ou voltar ao foco não gravou nada. */
 export type AvisoProximo =
   | 'proximoMudou'
   | 'outroEmAndamento'
@@ -70,7 +70,7 @@ export interface PedidoCronometro {
   id: number;
   iniciadoEm: string;
 }
-/** `pausa` = o id da que a tela oferecia ao acionar "Eu estava estudando". */
+/** `pausa` = o id da que a tela mostrava ao acionar "Eu estava estudando" ou "Voltar ao foco"; neste, 0 = a em curso, ainda sem id. */
 export interface PedidoDevolver extends PedidoCronometro {
   pausa: number;
 }

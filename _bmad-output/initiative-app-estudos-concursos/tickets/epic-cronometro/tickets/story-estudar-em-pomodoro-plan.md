@@ -3,14 +3,14 @@ title: 'Estudar em Pomodoro'
 type: feature
 ticket: '3'
 created: '2026-12-25'
-status: in-progress
+status: built
 baseline_revision: '5732db91dd117d10de4dc493c1bf2a570077d1f8'
 route: full
 route_source: auto
 risk: high
-review: ''
-review_source: ''
-lenses_ran: []
+review: thorough
+review_source: pinned
+lenses_ran: [blind-hunter, edge-case-hunter, verification-gap, intent-alignment]
 review_loop_iteration: 0
 followup_review_recommended: false
 context:
@@ -112,13 +112,13 @@ Caminhos a partir de `app/`, conferidos no código de `5732db9`.
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `shared/cronometro.ts`, `shared/proximo.ts`, `server/cronometro.ts`, `server/proximo.ts`, `server/index.ts`, `server/registro.ts` -- focos, trocas, regras da leitura, dos cliques e do registro, rota `/api/proximo/voltar`, textos -- uma regra só para servidor e tela
-- [ ] `shared/cronometro.test.ts`, `server/pomodoro.test.ts` (novo) -- linhas automáticas da matriz, com o id do requisito no nome
-- [ ] `web/src/api.ts`, `web/src/Inicio.tsx`, `web/src/styles.css` se preciso -- opção, linha dos focos, "Voltar ao foco", região de status
-- [ ] `web/src/lembrete.ts` -- título e notificações das trocas
-- [ ] `e2e/pomodoro.spec.ts` (novo) -- linhas e2e da matriz
-- [ ] `server/cronometro.test.ts`, `e2e/cronometro.spec.ts` -- só as três adaptações de Design Notes
-- [ ] `_bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md`, seção "Cronômetro do bloco" -- o texto exato da D97 copiado da história na lista; tirar das linhas de `modo` e `tipo` o trecho que diz que `pomodoro` é recusado ou não gravado; e, na lista, a regra dos focos, da troca (inclusive "Contado" e "Leituras") e de "Voltar ao foco"
+- [x] `shared/cronometro.ts`, `shared/proximo.ts`, `server/cronometro.ts`, `server/proximo.ts`, `server/index.ts`, `server/registro.ts` -- focos, trocas, regras da leitura, dos cliques e do registro, rota `/api/proximo/voltar`, textos -- uma regra só para servidor e tela
+- [x] `shared/cronometro.test.ts`, `server/pomodoro.test.ts` (novo) -- linhas automáticas da matriz, com o id do requisito no nome
+- [x] `web/src/api.ts`, `web/src/Inicio.tsx`, `web/src/styles.css` se preciso -- opção, linha dos focos, "Voltar ao foco", região de status
+- [x] `web/src/lembrete.ts` -- título e notificações das trocas
+- [x] `e2e/pomodoro.spec.ts` (novo) -- linhas e2e da matriz
+- [x] `server/cronometro.test.ts`, `e2e/cronometro.spec.ts` -- só as três adaptações de Design Notes
+- [x] `_bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md`, seção "Cronômetro do bloco" -- o texto exato da D97 copiado da história na lista; tirar das linhas de `modo` e `tipo` o trecho que diz que `pomodoro` é recusado ou não gravado; e, na lista, a regra dos focos, da troca (inclusive "Contado" e "Leituras") e de "Voltar ao foco"
 
 **Acceptance Criteria:**
 - E07-REQ-34: ENQUANTO nenhuma página estiver aberta, o servidor deve gravar cada troca com a hora exata dela.
@@ -130,9 +130,54 @@ Caminhos a partir de `app/`, conferidos no código de `5732db9`.
 
 ## Implementation Notes
 
+- 2026-12-25: regras em `shared/cronometro.ts` (`comPausasDaHora`, `pausaDoClique`, `pausasAoParar`, `proximaMudanca`, `avisoPomodoro`); a quinta situação chama-se `descanso`. Servidor, tela e avisos escritos; linhas automáticas em `shared/cronometro.test.ts` e `server/pomodoro.test.ts`; e2e em `e2e/pomodoro.spec.ts` (14 passaram); texto de `decisao-tecnologia-e-dados.md` feito. Verificação completa: typecheck limpo; `npm test` 451 de 451; e2e 107 + 81 + 71 = 259 de 259.
+- O teste sorteado compara ler em todas as horas com ler só a primeira vez em cada ausência e, depois, na volta: sem essa primeira, o último uso é outro, e as pausas também.
+- "Hora da pausa" fecha pelo relógio no fim da pausa, mesmo sem resposta do servidor. As outras notificações continuam como na D95.
+- A busca na hora da troca sai de `ver`, e não de um segundo `useRelogio`: com dois prazos no mesmo instante, o primeiro podia cancelar o outro.
+
 ## Plan Change Log
 
 ## Review Triage Log
+
+### 2026-12-25 — Review pass
+- verdicts: 32 findings — high 0, medium 2, low 18, false 12, maybe-false 0
+- findings:
+  - Blind Hunter
+  - `[low]` `[patch]` pausa de clique com o contado exato de uma troca é dada como automática, e outra aba avisa "Hora da pausa" — ocorre em 60 min devolvido às 14:55 (50 min contados). Corrigido em `avisoPomodoro`: não é automática se a pausa anterior termina no segundo em que esta começa. Teste novo.
+  - `[low]` `[reject]` ao acordar da suspensão, a tela mostra a pausa do Pomodoro até a resposta do servidor trazer a inatividade — transição de instantes, só em suspensão que cruza uma troca; o servidor grava certo. Evitar pediria outro estado na tela.
+  - `[low]` `[reject]` o botão muda de "Pausar" para "Voltar ao foco" sob o cursor — a troca sozinha e o botão são da história; o clique errado custa uma pausa, e a guarda sugerida acrescenta uma regra que a história não pede.
+  - `[false]` `[reject]` "Pausar" que chega depois da troca some sem aviso — é o que a D84 manda para pedido atrasado, e a tela mostra a pausa em curso.
+  - `[false]` `[reject]` "Eu estava estudando" some quando começa a pausa seguinte — é a D71: "Some quando começa outra pausa".
+  - `[low]` `[reject]` `devolverPausa` e `pausarCronometro` dependem de o clique já ter posto o banco em dia — verdade, e `CLIQUES` o garante para todas as rotas; não há outro chamador.
+  - `[low]` `[reject]` `pausa: 0` poderia encerrar a pausa seguinte — exige uma aba sem nenhuma resposta do servidor de uma pausa até a outra, em bloco de 60 min.
+  - `[low]` `[reject]` `/devolver` aceita 0 sem efeito — só um cliente que não existe o enviaria; não muda nada no banco.
+  - `[low]` `[patch]` "Voltar ao foco" no segundo em que a pausa começou está documentado e não testado — teste novo em `pomodoro.test.ts`; o código já estava certo.
+  - `[low]` `[reject]` desfazer, excluir a matéria e parcial sem teste próprio em Pomodoro — não distinguem o tipo da pausa nem o modo, e já têm testes; registrar durante a pausa tem teste pela rota.
+  - `[low]` `[reject]` a divisão dos focos pode não ser lida ao marcar a opção — a linha fica no grupo e ligada à opção; a história não pede anúncio.
+  - `[low]` `[reject]` "O foco volta às 14:42" sem os segundos — a história manda mostrar só a hora, e todo o app corta os segundos.
+  - `[low]` `[reject]` espera fixa de 250 ms nos testes de "nenhuma notificação" — é o padrão dos e2e anteriores, e a regra tem também teste direto em `avisoPomodoro`.
+  - `[low]` `[reject]` nome `contado` em `registro.ts` e ramo do modo simples em `proximoMinuto` — sem efeito; o ramo mantém o modo simples igual ao de antes.
+  - Edge Case Hunter
+  - `[false]` `[reject]` devolver no instante da troca não devolve e não avisa — D71 (o botão some quando começa outra pausa) e D84 (pedido superado só devolve o estado).
+  - `[low]` `[patch]` pausa de clique no contado exato — o mesmo do primeiro achado, com a mesma correção.
+  - `[low]` `[reject]` pausa durante o fim do horário de verão teria fim antes do começo — o Brasil não tem horário de verão, e o app inteiro grava hora local.
+  - Verification Gap
+  - `[medium]` `[patch]` nada provava a leitura na hora da troca fora da grade de 30 s — asserção nova sobre `proximaLeitura`; falha sem `limites.push(troca)`.
+  - `[low]` `[patch]` nada provava que "Eu estava estudando" some em troca ainda não gravada — asserção nova; falha com `c.pausas.at(-1)`.
+  - `[medium]` `[patch]` nada provava que as contas usam as durações gravadas — teste novo com 20 e 7 min; falha com cada constante.
+  - `[low]` `[patch]` pausa de clique no contado exato — o mesmo do primeiro achado, com a mesma correção.
+  - Intent Alignment
+  - `[false]` `[reject]` textos de 60 min, de corrigir e de outro dia conferidos pela função, não na página — a história marca essas linhas "Teste automático", e a página usa as mesmas funções.
+  - `[false]` `[reject]` frase dos três tipos e ausência de "Pausas:" conferidas no texto — mesma razão.
+  - `[false]` `[reject]` texto de três focos sob a opção só pela função — mesma razão.
+  - `[false]` `[reject]` notificação simulada, e os casos de 14:36:20 e de 60 min só na função — mesma razão; o caminho até a notificação tem e2e.
+  - `[false]` `[reject]` "servidor parado" testado com o pedido abortado — para a tela é o mesmo: pedido sem resposta.
+  - `[low]` `[reject]` uso, relógio e suspensão reais não exercitados — não verificável aqui; está nos riscos.
+  - `[low]` `[reject]` nenhum teste diz que "15 min devolvidos." não aparece em outra aba — o texto é estado local da tela que clicou, e nada o envia.
+  - `[false]` `[reject]` no empate entre 5 min sem uso e a troca vale a inatividade — é a regra que já vale no fim do bloco, e está no plano.
+  - `[false]` `[reject]` `pausa: 0` em "Voltar ao foco" — detalhe do pedido, no plano.
+  - `[false]` `[reject]` "Hora da pausa" fecha no fim da pausa sem resposta do servidor — critério do plano; o aviso deixou de valer.
+  - `[false]` `[reject]` documentação além do texto da D97 — o plano pede.
 
 ## Design Notes
 
@@ -175,3 +220,34 @@ Caminhos a partir de `app/`, conferidos no código de `5732db9`.
 **Manual checks:**
 - `git diff` de `server/db/schema.sql`, `package.json` e `e2e/uso-simulado.ts` vazio. Texto da D97 idêntico ao da história.
 - Não verificável aqui, só relatar: notificação real do GNOME, redução real de timers do Chrome, leitor de tela, suspensão real.
+
+## Auto Run Result
+
+Status: built
+
+**O que mudou:** a opção "Pomodoro" alterna sozinha focos de 25 min e pausas de 5, na hora exata, também com a página ou o app fechados, e avisa a cada troca. "Voltar ao foco" encurta a pausa. As pausas ficam gravadas à parte, e o tempo de estudo do bloco não muda.
+
+**Arquivos (em `app/`, salvo indicação):**
+- `shared/cronometro.ts`, `shared/proximo.ts` -- focos, trocas, regra das leituras, dos cliques e do registro, textos e avisos
+- `server/cronometro.ts`, `server/proximo.ts`, `server/index.ts`, `server/registro.ts` -- modo `pomodoro`, rota `/api/proximo/voltar`, pausa ou linha de 0 s no clique, pausa cortada ao registrar
+- `web/src/Inicio.tsx`, `web/src/api.ts`, `web/src/lembrete.ts` -- opção com a divisão dos focos, botão, região de status, título e notificações
+- `server/pomodoro.test.ts`, `e2e/pomodoro.spec.ts` (novos), `shared/cronometro.test.ts` -- testes da matriz
+- `server/cronometro.test.ts`, `e2e/cronometro.spec.ts` -- só as três adaptações de Design Notes
+- `_bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md` -- texto da D97, linhas de `modo` e `tipo`, focos e trocas
+
+**Revisão (thorough, 4 lentes, 32 achados):** 7 achados `patch`, em 5 correções: uma no código (pausa de clique tratada como automática em outra aba) e quatro testes que faltavam; 0 adiados; 25 rejeitados (13 baixos e 12 falsos), cada um com o motivo em "Review Triage Log".
+
+**Revisão de acompanhamento:** `false`. Corrigidos: 0 altos, 2 médios, 3 baixos. Os dois médios são só testes, e cada um falhou sem a proteção correspondente; não há risco específico por verificar neles.
+
+**Verificação, na árvore final:**
+- `npm run typecheck`: sem erros
+- `npm test`: 456 de 456, 0 pulados
+- `npx vite build` e e2e em três partes simultâneas: 259 de 259 (107, 81 e 71), 0 falhas, 0 pulados
+- `schema.sql`, `package.json`, `server/uso.ts` e `e2e/uso-simulado.ts` sem mudança; texto da D97 idêntico ao da história
+- Tabela de casos: todas as linhas têm teste que rodou e passou
+
+**Riscos restantes:**
+- Não verificável aqui: notificação real do GNOME, redução real de timers do Chrome, leitor de tela, suspensão real.
+- Se uma leitura do uso já estiver em curso no segundo da troca, a notificação pode esperar a busca seguinte, de até 10 s. Painel, título e hora gravada não mudam.
+- Se a troca só for descoberta na resposta a um clique do cronômetro, "Hora da pausa" não sai naquela aba; a tela já mostra a pausa.
+- Ao acordar de uma suspensão que cruza a troca, a tela pode mostrar a pausa do Pomodoro por instantes, até o servidor responder com a pausa por inatividade.

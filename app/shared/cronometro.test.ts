@@ -1,23 +1,30 @@
-// História 7.1: contas e textos do cronômetro.
+// Histórias 7.1 a 7.3: contas e textos do cronômetro.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   aplicarLeitura,
+  avisoPomodoro,
+  comPausasDaHora,
   contado,
   falta,
   fimDoCronometro,
   minutosContados,
   pausaADevolver,
+  pausaDoClique,
+  proximaLeitura,
+  proximaMudanca,
   proximoMinuto,
   situacao,
   somarPausas,
   textoContagem,
   textoDevolvidos,
+  textoFocos,
   textoHorarioCronometro,
   textoNotificacaoFim,
   textoNotificacaoPausa,
   textoNotificacaoVolta,
   textoPausas,
+  textoSituacao,
   textoTerminado,
   textoVolta,
   tituloCronometro,
@@ -241,4 +248,224 @@ test('E07-REQ-29: ausências sorteadas: as leituras de 30 em 30 s e as de uma ve
     };
     assert.deepEqual(rodar(true), rodar(false), `vez ${vez}: ${JSON.stringify(ausencias)}`);
   }
+});
+
+// Pomodoro (história 7.3) ---------------------------------------------------------
+
+const pomo = (...pausas: Pausa[]): Cronometro => ({ modo: 'pomodoro', focoMin: 25, pausaMin: 5, paradoEm: null, pausas });
+const h = (min: number, s = 0) => em(24, 14, min, s);
+const p24 = (tipo: Pausa['tipo'], de: string, ate: string | null, resto: Partial<Pausa> = {}) =>
+  pausa(iso(24, de), ate && iso(24, ate), { tipo, ...resto });
+
+test('E07-REQ-31/32/33: a divisão de cada duração, com o texto sob a opção, e as trocas que ela dá', () => {
+  const UM = 'Este bloco cabe em um foco só, sem pausa.';
+  const dois = (a: number, b: number) => `2 focos, de ${a} e ${b} min, com pausa de 5 min entre eles.`;
+  for (const [duracao, texto, pausas] of [
+    [15, UM, 0],
+    [34, UM, 0],
+    [35, dois(25, 10), 1],
+    [45, dois(25, 20), 1],
+    [50, dois(25, 25), 1],
+    [56, dois(25, 31), 1],
+    [59, dois(25, 34), 1],
+    [60, '3 focos, de 25, 25 e 10 min, com pausas de 5 min entre eles.', 2],
+  ] as const) {
+    const b = { ...B, duracao };
+    assert.equal(textoFocos(duracao), texto);
+    assert.deepEqual(fimDoCronometro(pomo(), b), new Date(2026, 11, 24, 14, 5 + duracao + 5 * pausas), String(duracao));
+    assert.equal(comPausasDaHora(pomo(), b, em(24, 20, 0)).pausas.length, pausas);
+    assert.equal(contado(pomo(), b, em(24, 20, 0)), duracao * 60);
+  }
+});
+
+test('E07-REQ-05/09/34: foco, pausa e segundo foco: textos, títulos e fim previsto', () => {
+  for (const [quando, texto, titulo, status] of [
+    [h(17, 30), 'Foco 1 de 2. Faltam 12:30 para a pausa.', '13 min · Studly', 'Foco 1 de 2.'],
+    [h(30, 50), 'Pausa. O foco volta sozinho em 04:10.', 'Pausa · Studly', 'Pausa de 5 min.'],
+    [h(35, 1), 'Foco 2 de 2. Faltam 30:59 para terminar.', '31 min · Studly', 'Foco 2 de 2.'],
+  ] as const) {
+    assert.equal(textoContagem(pomo(), B, quando), texto);
+    assert.equal(tituloCronometro(pomo(), B, quando), titulo);
+    assert.equal(textoSituacao(pomo(), B, quando), status);
+    assert.equal(textoHorarioCronometro(pomo(), B, quando), 'Começou às 14:05. Fim previsto: 15:06.');
+  }
+  assert.equal(situacao(pomo(), B, h(29, 59)), 'contando');
+  assert.equal(situacao(pomo(), B, h(30)), 'descanso');
+  assert.equal(situacao(pomo(), B, h(34, 59)), 'descanso');
+  assert.equal(situacao(pomo(), B, h(35)), 'contando');
+  assert.equal(situacao(pomo(), B, em(24, 15, 5, 59)), 'contando');
+  assert.equal(situacao(pomo(), B, em(24, 15, 6)), 'terminado');
+});
+
+test('E07-REQ-34: um foco só: os textos do modo simples', () => {
+  const b = { ...B, duracao: 30 };
+  assert.equal(textoContagem(pomo(), b, h(15)), 'Faltam 20:00 para terminar.');
+  assert.equal(tituloCronometro(pomo(), b, h(15)), '20 min · Studly');
+  assert.equal(textoSituacao(pomo(), b, h(15)), 'Cronômetro contando.');
+  assert.equal(textoSituacao(cron(), B, h(15)), 'Cronômetro contando.');
+  assert.equal(textoSituacao(PAUSADO, B, h(25)), 'Cronômetro pausado.');
+});
+
+test('E07-REQ-34: a tela acorda em cada minuto e em cada troca, também com o relógio atrás de uma pausa já gravada', () => {
+  assert.deepEqual(proximoMinuto(pomo(), B, h(29, 10)), h(30));
+  assert.deepEqual(proximoMinuto(pomo(), B, h(30)), h(35));
+  assert.deepEqual(proximoMinuto(pomo(), B, h(35)), h(36));
+  assert.deepEqual(proximaMudanca(pomo(), B, h(10)), h(30));
+  assert.deepEqual(proximaMudanca(pomo(), B, h(31)), h(35));
+  assert.deepEqual(proximaMudanca(pomo(), B, h(35)), em(24, 15, 6));
+  assert.equal(proximaMudanca(pomo(), B, em(24, 15, 6)), null);
+  // Sessenta minutos, com o servidor parado desde antes da primeira troca.
+  assert.deepEqual(proximaMudanca(pomo(), { ...B, duracao: 60 }, h(40)), em(24, 15, 0));
+  const doClique = pomo(p24('inatividade', '14:20:00', '14:35:00', { devolvida: true }), p24('pomodoro', '14:36:05', '14:41:05', { id: 2 }));
+  assert.deepEqual(proximoMinuto(doClique, B, h(36, 3)), h(36, 5));
+  assert.deepEqual(proximaMudanca(doClique, B, h(36, 3)), h(36, 5));
+  assert.equal(proximaMudanca(pomo(p24('manual', '14:20:00', null)), B, h(25)), null);
+});
+
+test('E07-REQ-34: contado, situação e fim iguais com a pausa por gravar e já gravada', () => {
+  const b = { ...B, duracao: 60 };
+  for (let s = 0; s <= 72 * 60; s += 7) {
+    const agora = new Date(h(5).getTime() + s * 1000);
+    const gravado = comPausasDaHora(pomo(), b, agora);
+    for (const conta of [contado, situacao, textoContagem, tituloCronometro, textoHorarioCronometro, proximoMinuto, proximaMudanca]) {
+      assert.deepEqual(conta(gravado, b, agora), conta(pomo(), b, agora), `${conta.name} ${agora}`);
+    }
+  }
+});
+
+test('E07-REQ-34: devolver com o relógio atrasado: a pausa, também a de 0 s, não começa antes do início nem da última pausa', () => {
+  const ate = (fim: string) => pomo(p24('inatividade', '14:20:00', fim, { devolvida: true }));
+  assert.deepEqual(pausaDoClique(ate('14:35:00'), B, h(34)), { inicio: iso(24, '14:35:00'), fim: iso(24, '14:40:00') });
+  assert.deepEqual(pausaDoClique(ate('14:56:00'), B, h(34)), { inicio: iso(24, '14:56:00'), fim: iso(24, '14:56:00') });
+  assert.equal(pausaDoClique(pomo(), B, em(24, 13, 0)), null);
+  assert.equal(pausaDoClique({ ...ate('14:35:00'), paradoEm: iso(24, '14:36:00') }, B, h(40)), null);
+  assert.equal(pausaDoClique({ ...ate('14:35:00'), modo: 'simples' }, B, h(40)), null);
+});
+
+test('E07-REQ-34: devolver com 46 a 49 min contados em 60: uma pausa, um foco curto e outra pausa (D98)', () => {
+  const c = pomo(p24('inatividade', '14:20:00', '14:53:00', { devolvida: true }), p24('pomodoro', '14:53:00', '14:58:00', { id: 2 }));
+  assert.equal(textoContagem(c, { ...B, duracao: 60 }, h(58)), 'Foco 2 de 3. Faltam 02:00 para a pausa.');
+  assert.equal(textoContagem(c, { ...B, duracao: 60 }, em(24, 15, 0)), 'Pausa. O foco volta sozinho em 05:00.');
+});
+
+const avisoDe = (c: Cronometro, agora: Date, b = B) => {
+  const a = avisoPomodoro(c, b, agora);
+  return a && [a.momento, a.notificacao && `${a.notificacao.titulo}: ${a.notificacao.texto}`];
+};
+test('E07-REQ-10: a troca automática avisa o começo e o fim; antes da hora, nada; por gravar, nada', () => {
+  const c = pomo(p24('inatividade', '14:20:00', '14:27:00'), p24('pomodoro', '14:37:00', '14:42:00', { id: 2 }));
+  assert.equal(avisoDe(c, h(36, 58)), null);
+  assert.deepEqual(avisoDe(c, h(37)), ['pausa', 'Hora da pausa: 5 min de pausa. O foco volta às 14:42.']);
+  assert.deepEqual(avisoDe(c, h(41, 58)), ['pausa', 'Hora da pausa: 5 min de pausa. O foco volta às 14:42.']);
+  for (const quando of [h(42), h(43)]) assert.deepEqual(avisoDe(c, quando), ['foco', 'Fim da pausa: Foco 2 de 2, de 31 min.']);
+  assert.equal(avisoDe(c, em(24, 15, 13)), null);
+  assert.equal(avisoDe({ ...c, paradoEm: iso(24, '14:42:00') }, h(43)), null);
+  assert.equal(avisoDe(pomo(), h(31)), null);
+});
+
+test('E07-REQ-10: pausa que um clique começou só avisa o fim, com o que falta do foco; a que ele encurtou não avisa', () => {
+  const devolvidaAs = (volta: string, de: string, ate: string) =>
+    pomo(p24('inatividade', '14:20:00', volta, { devolvida: true }), p24('pomodoro', de, ate, { id: 2 }));
+  const as36 = devolvidaAs('14:35:00', '14:36:00', '14:41:00');
+  assert.deepEqual(avisoDe(as36, h(36)), ['pausa', null]);
+  // Com o aviso 60 s atrasado, o mesmo número.
+  for (const quando of [h(41), h(42)]) assert.deepEqual(avisoDe(as36, quando), ['foco', 'Fim da pausa: Foco 2 de 2, de 25 min.']);
+  const comSegundos = devolvidaAs('14:35:00', '14:36:20', '14:41:20');
+  assert.deepEqual(avisoDe(comSegundos, h(41, 20)), ['foco', 'Fim da pausa: Foco 2 de 2, de 25 min.']);
+  const sessenta = devolvidaAs('14:40:00', '14:40:00', '14:45:00');
+  assert.deepEqual(avisoDe(sessenta, h(45), { ...B, duracao: 60 }), ['foco', 'Fim da pausa: Foco 2 de 3, de 15 min.']);
+  assert.deepEqual(avisoDe(pomo(p24('pomodoro', '14:30:00', '14:32:00')), h(32)), ['foco', null]);
+  assert.deepEqual(avisoDe(devolvidaAs('14:56:00', '14:56:00', '14:56:00'), h(56)), ['foco', null]);
+});
+
+test('E07-REQ-10: devolver com o contado exato de uma troca: a pausa é do clique, e só o fim dela avisa', () => {
+  const b = { ...B, duracao: 60 };
+  const c = pomo(p24('inatividade', '14:20:00', '14:55:00', { devolvida: true }), p24('pomodoro', '14:55:00', '15:00:00', { id: 2 }));
+  assert.equal(contado(c, b, h(55)), 50 * 60);
+  assert.deepEqual(avisoDe(c, h(55), b), ['pausa', null]);
+  assert.deepEqual(avisoDe(c, em(24, 15, 0), b), ['foco', 'Fim da pausa: Foco 3 de 3, de 10 min.']);
+});
+
+test('E07-REQ-34: a próxima leitura é na hora da troca, também fora da grade de 30 s', () => {
+  assert.deepEqual(proximaLeitura(pomo(), B, iso(24, '14:29:47'), h(29, 47), h(29, 50)), h(30));
+});
+
+test('E07-REQ-34: "Eu estava estudando" some quando a troca chega, mesmo ainda não gravada', () => {
+  const inatividade = p24('inatividade', '14:20:00', '14:27:00');
+  assert.deepEqual(pausaADevolver(pomo(inatividade), B, h(36, 59)), inatividade);
+  assert.equal(pausaADevolver(pomo(inatividade), B, h(37)), null);
+});
+
+test('E07-REQ-03/34: as contas usam os minutos gravados com o cronômetro, e não os de hoje', () => {
+  const c = { ...pomo(), focoMin: 20, pausaMin: 7 };
+  assert.equal(situacao(c, B, h(24, 59)), 'contando');
+  assert.equal(situacao(c, B, h(25)), 'descanso');
+  assert.equal(textoSituacao(c, B, h(25)), 'Pausa de 7 min.');
+  assert.equal(situacao(c, B, h(32)), 'contando');
+  assert.deepEqual(fimDoCronometro(c, B), em(24, 15, 15));
+});
+
+test('E07-REQ-18: os três tipos de pausa no resumo, com o Pomodoro primeiro; a de 0 s não aparece', () => {
+  assert.equal(textoPausas({ manual: 180, inatividade: 420, pomodoro: 300 }), 'Pausas: 5 min do Pomodoro, 7 min por inatividade e 3 min suas.');
+  assert.equal(textoPausas({ inatividade: 420, pomodoro: 300 }), 'Pausas: 5 min do Pomodoro e 7 min por inatividade.');
+  assert.equal(textoPausas({ pomodoro: 300 }), 'Pausas: 5 min do Pomodoro.');
+  assert.equal(textoPausas(somarPausas([p24('pomodoro', '14:56:00', '14:56:00')])), '');
+});
+
+test('E07-REQ-34: na hora ou de uma vez, com usos sorteados: as mesmas pausas, sem sobreposição, e o contado nunca anda para trás', () => {
+  // Gerador com semente: uma falha se repete.
+  let x = 73;
+  const sorteio = (ate: number) => ((x = (x * 48271) % 2147483647) % ate);
+  let [comPomodoro, comInatividade] = [0, 0];
+  for (let vez = 0; vez < 200; vez++) {
+    const b = { ...B, duracao: 15 + sorteio(46) };
+    const zero = h(5).getTime();
+    const ausencias: [number, number][] = [];
+    for (let t = zero; t < zero + 7200_000; ) {
+      const de = t + sorteio(1500) * 1000;
+      t = de + 1000 + sorteio(sorteio(2) ? 420 : 1700) * 1000;
+      ausencias.push([de, t]);
+    }
+    const ausente = (t: number) => ausencias.find(([de, ate]) => de <= t && t < ate);
+    /** Uma leitura em `t`, com o que o servidor grava. */
+    const ler = (e: { c: Cronometro; sinal: string }, t: number) => {
+      const m = aplicarLeitura(e.c, b, e.sinal, new Date(t), new Date(ausente(t)?.[0] ?? t))!;
+      const pausas = e.c.pausas.map((p) => (p.fim === null && m.fechar ? { ...p, fim: m.fechar } : p));
+      e.c = { ...e.c, pausas: [...pausas, ...m.novas.map((n, i) => ({ ...n, id: pausas.length + i + 1, devolvida: false }))] };
+      e.sinal = m.sinalEm;
+      return m;
+    };
+    const novo = () => ({ c: pomo(), sinal: iso(24, '14:04:59') });
+    const [naHora, deUmaVez] = [novo(), novo()];
+    let ultima: Date | null = null;
+    let antes = 0;
+    let jaLida: [number, number] | undefined;
+    for (let t = zero; ; ) {
+      const proxima = proximaLeitura(naHora.c, b, naHora.sinal, ultima, new Date(t));
+      if (!proxima) break;
+      t = Math.max(t, proxima.getTime());
+      const agora = new Date(t);
+      const suposto = contado(naHora.c, b, agora);
+      const m = ler(naHora, t);
+      ultima = agora;
+      const agoraContado = contado(naHora.c, b, agora);
+      if (!m.fechar && m.novas.every((n) => n.tipo === 'pomodoro')) assert.equal(agoraContado, suposto, `sorteio ${vez}`);
+      // Só a pausa por inatividade desconta o que já tinha sido contado.
+      if (!m.novas.some((n) => n.tipo === 'inatividade')) assert.ok(agoraContado >= antes, `sorteio ${vez}`);
+      antes = agoraContado;
+      // De cada ausência, só a primeira leitura, que traz a hora do último uso: o resto vem de uma vez, na volta.
+      const nesta = ausente(t);
+      if (!nesta || nesta !== jaLida) ler(deUmaVez, t);
+      jaLida = nesta;
+      const aberta = naHora.c.pausas.find((p) => p.fim === null);
+      // Trinta minutos: só sairia dali com um clique.
+      if (aberta && t - new Date(aberta.inicio).getTime() > 31 * 60_000 && !ausente(t)) break;
+    }
+    const pausas = naHora.c.pausas.map((p) => [p.tipo, p.inicio, p.fim]);
+    if (!ausente(ultima!.getTime())) assert.deepEqual(deUmaVez.c.pausas.map((p) => [p.tipo, p.inicio, p.fim]), pausas, `sorteio ${vez}`);
+    naHora.c.pausas.forEach((p, i, todas) => i && assert.ok(todas[i - 1].fim! <= p.inicio, `sorteio ${vez}`));
+    if (pausas.some(([tipo]) => tipo === 'pomodoro')) comPomodoro++;
+    if (pausas.some(([tipo]) => tipo === 'inatividade')) comInatividade++;
+  }
+  assert.ok(comPomodoro > 50 && comInatividade > 100, `${comPomodoro} ${comInatividade}`);
 });

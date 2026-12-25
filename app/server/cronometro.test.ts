@@ -110,11 +110,11 @@ test('E07-REQ-03: começado sem cronômetro, repetir com ele não o liga', () =>
     assert.deepEqual(cronometros(db), []);
   }));
 
-test('E07-REQ-01: modo pomodoro ou desconhecido é recusado, e nada começa', () =>
+test('E07-REQ-01: modo desconhecido é recusado, e nada começa', () =>
   com((db) => {
     const { estado } = proximoEmDia(db, em(14, 5));
     assert.ok(estado.t === 'bloco');
-    for (const cronometro of ['pomodoro', 'outro', '', null, true, 1]) assert.equal(comecar(db, { ...estado.bloco, cronometro }, em(14, 5)), null);
+    for (const cronometro of ['outro', '', null, true, 1]) assert.equal(comecar(db, { ...estado.bloco, cronometro }, em(14, 5)), null);
     assert.deepEqual(proximoEmDia(db, em(14, 5)).estado, estado);
     assert.deepEqual(cronometros(db), []);
   }));
@@ -520,7 +520,7 @@ test('E07-REQ-01/11/14: pelas rotas, com o relógio do servidor: 400 em modo des
     assert.equal(linhas(app.db, 'SELECT concluido_em FROM cadastro')[0].concluido_em, INICIO);
     const { bloco, dia } = (await chamar('GET', 'proximo')).corpo.estado;
     assert.equal(dia, HOJE);
-    assert.equal((await chamar('POST', 'proximo/comecar', { ...bloco, cronometro: 'pomodoro' })).status, 400);
+    assert.equal((await chamar('POST', 'proximo/comecar', { ...bloco, cronometro: 'outro' })).status, 400);
     assert.equal((await chamar('GET', 'proximo')).corpo.estado.t, 'bloco');
     const { estado } = (await chamar('POST', 'proximo/comecar', { ...bloco, cronometro: 'simples' })).corpo;
     const p = { id: estado.bloco.id, iniciadoEm: estado.iniciadoEm };

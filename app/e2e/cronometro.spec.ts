@@ -116,7 +116,7 @@ function contarBuscas(p: Page) {
 test('E07-REQ-01/02: a primeira vez vem sem cronômetro; a opção marcada volta depois de recarregar; valor inválido ou ilegível, sem', async ({ page, app }) => {
   await abrirApp(app, page);
   const grupo = page.getByRole('group', { name: 'Cronômetro' });
-  await expect(grupo.getByRole('radio')).toHaveCount(2);
+  await expect(grupo.getByRole('radio')).toHaveCount(3);
   await expect(opcao(page, SEM)).toBeChecked();
   expect(await page.evaluate(() => localStorage.length)).toBe(0);
   // Abaixo do filtro e acima de "Começar", que continua o único primário.
@@ -127,7 +127,7 @@ test('E07-REQ-01/02: a primeira vez vem sem cronômetro; a opção marcada volta
   await opcao(page, COM).check();
   await page.reload();
   await expect(opcao(page, COM)).toBeChecked();
-  for (const v of ['pomodoro', 'x', '']) {
+  for (const v of ['x', '']) {
     await page.evaluate((v) => localStorage.setItem('studly.cronometro', v), v);
     await page.reload();
     await expect(opcao(page, SEM)).toBeChecked();

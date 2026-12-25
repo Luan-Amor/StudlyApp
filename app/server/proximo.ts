@@ -1,4 +1,4 @@
-// Tela inicial (história 3.1): lê o próximo bloco, começa, desfaz o início, pausa e continua o cronômetro (história 7.1) e devolve o tempo de uma pausa (história 7.2). Registrar fica em registro.ts.
+// Tela inicial (história 3.1): lê o próximo bloco, começa, desfaz o início, pausa e continua o cronômetro (história 7.1), devolve o tempo de uma pausa (história 7.2) e volta ao foco (história 7.3). Registrar fica em registro.ts.
 // Cada pedido põe o ciclo em dia, confere e grava na mesma transação, com um só "agora".
 import type { DatabaseSync } from 'node:sqlite';
 import { agoraLocal, hojeLocal, type Cadastro } from '../shared/cadastro.ts';
@@ -7,7 +7,7 @@ import { somarDias } from '../shared/entregas.ts';
 import type { EstadoProximo, PedidoComecar, PedidoCronometro, PedidoDesfazer, PedidoDevolver, Proximo } from '../shared/proximo.ts';
 import { lerCadastro } from './cadastro.ts';
 import { atualizarCiclo, devolverBloco, lerDia } from './ciclo.ts';
-import { apagarCronometro, continuarCronometro, devolverPausa, iniciarCronometro, lerCronometro, pausarCronometro } from './cronometro.ts';
+import { apagarCronometro, continuarCronometro, devolverPausa, iniciarCronometro, lerCronometro, pausarCronometro, voltarAoFoco } from './cronometro.ts';
 import { transacao } from './db/open.ts';
 
 interface EmAndamento {
@@ -113,7 +113,7 @@ function ehComecar(v: unknown): v is PedidoComecar {
     Number.isInteger(p.duracao) &&
     Number.isInteger(p.leitura) &&
     [undefined, true].includes(p.revisao as undefined) &&
-    [undefined, 'simples'].includes(p.cronometro as undefined)
+    [undefined, 'simples', 'pomodoro'].includes(p.cronometro as undefined)
   );
 }
 function ehDesfazer(v: unknown): v is PedidoDesfazer {
@@ -216,3 +216,5 @@ export const pausar = (db: DatabaseSync, pedido: unknown, agora: Date) => mudarC
 export const continuar = (db: DatabaseSync, pedido: unknown, agora: Date) => mudarCronometro(db, pedido, agora, continuarCronometro);
 export const devolver = (db: DatabaseSync, pedido: unknown, agora: Date) =>
   ehDevolver(pedido) ? mudarCronometro(db, pedido, agora, (...a) => devolverPausa(...a, pedido.pausa)) : null;
+export const voltar = (db: DatabaseSync, pedido: unknown, agora: Date) =>
+  ehDevolver(pedido) ? mudarCronometro(db, pedido, agora, (...a) => voltarAoFoco(...a, pedido.pausa)) : null;

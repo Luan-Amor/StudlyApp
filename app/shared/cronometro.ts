@@ -1,10 +1,9 @@
-// Cronômetro do bloco (histórias 7.1 e 7.2): as contas, a regra da inatividade e os textos, iguais no servidor e na tela. Tudo puro e
+// Cronômetro do bloco (histórias 7.1 a 7.3): as contas, a regra da inatividade, os focos do Pomodoro e os textos, iguais no servidor e na tela. Tudo puro e
 // em segundos inteiros, a partir do que está no banco: quem chama informa "agora", e nada é somado aqui.
 import { agoraLocal, diaMes, diasAte, hojeLocal } from './cadastro.ts';
 import { nomeDoBloco, type BlocoProximo } from './proximo.ts';
 
-/** Os modos que esta versão sabe começar. */
-export type ModoCronometro = 'simples';
+export type ModoCronometro = 'simples' | 'pomodoro';
 export type TipoPausa = 'manual' | 'inatividade' | 'pomodoro';
 
 export interface Pausa {
@@ -18,6 +17,9 @@ export interface Pausa {
 }
 export interface Cronometro {
   modo: ModoCronometro;
+  /** Minutos de foco e de pausa com que ele começou; só em Pomodoro. */
+  focoMin?: number;
+  pausaMin?: number;
   /** Quando o registro o parou. Com o bloco de novo em andamento, espera "Continuar" (D89). */
   paradoEm: string | null;
   /** Na ordem em que começaram. */
@@ -30,7 +32,8 @@ export interface BlocoContado {
   iniciadoEm: string;
   duracao: number;
 }
-export type Situacao = 'contando' | 'pausado' | 'terminado';
+/** `descanso` = na pausa do Pomodoro, que termina sozinha. */
+export type Situacao = 'contando' | 'descanso' | 'pausado' | 'terminado';
 
 /** Data e hora local → segundos. */
 const seg = (s: string) => {
@@ -49,11 +52,112 @@ const descontado = (c: Cronometro, ate = Infinity) =>
     .filter((p) => p.fim !== null && !p.devolvida)
     .reduce((n, p) => n + Math.max(0, Math.min(seg(p.fim!), ate) - seg(p.inicio)), 0);
 
-/** Segundos contados, entre 0 e a duração do bloco. Pausado, o valor não muda com o relógio. */
+// Pomodoro (história 7.3) ------------------------------------------------------
+
+/** Minutos de foco e de pausa (D78). Os usados ficam gravados com o cronômetro. */
+export const FOCO_MIN = 25;
+export const PAUSA_MIN = 5;
+/** Só há pausa se ainda faltarem estes minutos; menos que isso se junta ao último foco (D79). */
+const SOBRA_MIN = 10;
+
+/** Os minutos contados ao fim de cada foco que tem pausa depois. */
+function fimDosFocos(duracao: number, foco: number): number[] {
+  const fins: number[] = [];
+  for (let min = foco; duracao - min >= SOBRA_MIN; min += foco) fins.push(min);
+  return fins;
+}
+/** Os segundos contados em cada troca de foco para pausa; nenhum com um foco só ou fora do Pomodoro. */
+const trocas = (c: Cronometro, b: BlocoContado): number[] =>
+  c.modo === 'pomodoro' ? fimDosFocos(b.duracao, c.focoMin!).map((min) => min * 60) : [];
+const segundosDaPausa = (c: Cronometro) => (c.pausaMin ?? 0) * 60;
+
+/** Segundos contados quando a pausa de índice `i` começou, sem o teto da duração. */
+const contadoNoComeco = (c: Cronometro, b: BlocoContado, i: number) =>
+  seg(c.pausas[i].inicio) - seg(b.iniciadoEm) - descontado({ ...c, pausas: c.pausas.slice(0, i) });
+
+/** As trocas por vir: as de contado maior que o do começo da última pausa do Pomodoro; sem nenhuma, todas (D98). */
+function trocasQueFaltam(c: Cronometro, b: BlocoContado): number[] {
+  const ultima = c.pausas.findLastIndex((p) => p.tipo === 'pomodoro');
+  if (ultima < 0) return trocas(c, b);
+  const feito = contadoNoComeco(c, b, ultima);
+  return trocas(c, b).filter((t) => t > feito);
+}
+/** A hora da próxima troca que ainda não está em `pausas`, em segundos; nula se não há, ou se está pausado. */
+function proximaTroca(c: Cronometro, b: BlocoContado): number | null {
+  const [troca] = pausadoDesde(c) === null ? trocasQueFaltam(c, b) : [];
+  return troca === undefined ? null : seg(b.iniciadoEm) + troca + descontado(c);
+}
+const pausaDoPomodoro = (c: Cronometro, inicio: number): Pausa => ({
+  id: 0,
+  tipo: 'pomodoro',
+  inicio: agoraLocal(paraData(inicio)),
+  fim: agoraLocal(paraData(inicio + segundosDaPausa(c))),
+  devolvida: false,
+});
+
+/**
+ * O cronômetro com as pausas do Pomodoro cuja hora já chegou e que ninguém gravou ainda, com id 0. As contas
+ * partem daqui: a tela troca na hora, e o resultado é o mesmo antes e depois de o servidor gravar.
+ */
+export function comPausasDaHora(c: Cronometro, b: BlocoContado, agora: Date): Cronometro {
+  let atual = c;
+  for (;;) {
+    const troca = proximaTroca(atual, b);
+    if (troca === null || troca > segundosDe(agora)) return atual;
+    atual = { ...atual, pausas: [...atual.pausas, pausaDoPomodoro(c, troca)] };
+  }
+}
+
+/** A pausa do Pomodoro em curso, ou nula. Com id 0, ainda não foi gravada. */
+export function pausaEmCurso(c: Cronometro, b: BlocoContado, agora: Date): Pausa | null {
+  if (pausadoDesde(c) !== null) return null;
+  const instante = segundosDe(agora);
+  return comPausasDaHora(c, b, agora).pausas.find((p) => p.tipo === 'pomodoro' && seg(p.inicio) <= instante && instante < seg(p.fim!)) ?? null;
+}
+
+/**
+ * Um clique em `agora` fez o tempo voltar a contar: a pausa do Pomodoro a gravar, se o contado passou de uma
+ * troca que falta. Uma só vale por todas as passadas (D98). Se faltam menos de 10 min, ela tem 0 s: diz que a
+ * troca passou sem pausa (D97). Com o relógio atrasado, nunca começa antes do início nem do fim da última pausa.
+ */
+export function pausaDoClique(c: Cronometro, b: BlocoContado, agora: Date): { inicio: string; fim: string } | null {
+  if (pausadoDesde(c) !== null) return null;
+  const inicio = Math.max(segundosDe(agora), seg(b.iniciadoEm), ...c.pausas.map((p) => seg(p.fim!)));
+  const feito = inicio - seg(b.iniciadoEm) - descontado(c);
+  if (!trocasQueFaltam(c, b).some((t) => t <= feito)) return null;
+  const p = pausaDoPomodoro(c, inicio);
+  return { inicio: p.inicio, fim: b.duracao * 60 - feito >= SOBRA_MIN * 60 ? p.fim! : p.inicio };
+}
+
+/**
+ * O bloco foi registrado em `agora`: as pausas do Pomodoro a gravar (id 0) ou a encurtar. A última termina no
+ * registro, mas nunca antes do próprio começo. Se ele já estava parado, nenhuma.
+ */
+export function pausasAoParar(c: Cronometro, b: BlocoContado, agora: Date): Pausa[] {
+  if (c.paradoEm !== null) return [];
+  const hora = agoraLocal(agora);
+  const corta = (p: Pausa, i: number, todas: Pausa[]) => i === todas.length - 1 && p.tipo === 'pomodoro' && p.fim! > hora;
+  return comPausasDaHora(c, b, agora).pausas.flatMap((p, i, todas) => {
+    if (corta(p, i, todas)) return [{ ...p, fim: p.inicio > hora ? p.inicio : hora }];
+    return p.id === 0 ? [p] : [];
+  });
+}
+
+/** Em que foco está, de quantos, e quantos segundos faltam para a próxima pausa ou, no último, para o fim. */
+function focoAtual(c: Cronometro, b: BlocoContado, agora: Date): { numero: number; total: number; falta: number; ultimo: boolean } {
+  const fins = trocas(c, b);
+  const feito = contado(c, b, agora);
+  const feitas = fins.filter((t) => t <= feito).length;
+  return { numero: feitas + 1, total: fins.length + 1, falta: (fins[feitas] ?? b.duracao * 60) - feito, ultimo: feitas === fins.length };
+}
+
+// Contas ------------------------------------------------------------------------
+
+/** Segundos contados, entre 0 e a duração do bloco. Pausado ou na pausa do Pomodoro, o valor não muda com o relógio. */
 export function contado(c: Cronometro, b: BlocoContado, agora: Date): number {
   const desde = pausadoDesde(c);
   const instante = desde === null ? segundosDe(agora) : seg(desde);
-  return Math.max(0, Math.min(b.duracao * 60, instante - seg(b.iniciadoEm) - descontado(c, instante)));
+  return Math.max(0, Math.min(b.duracao * 60, instante - seg(b.iniciadoEm) - descontado(comPausasDaHora(c, b, agora), instante)));
 }
 
 /** Segundos que faltam. */
@@ -61,19 +165,41 @@ export const falta = (c: Cronometro, b: BlocoContado, agora: Date): number => b.
 
 export function situacao(c: Cronometro, b: BlocoContado, agora: Date): Situacao {
   if (falta(c, b, agora) === 0) return 'terminado';
-  return pausadoDesde(c) === null ? 'contando' : 'pausado';
+  if (pausadoDesde(c) !== null) return 'pausado';
+  return pausaEmCurso(c, b, agora) ? 'descanso' : 'contando';
 }
 
-/** Quando o cronômetro termina se nada mudar; nulo se está pausado. */
+/** Quando o cronômetro termina se nada mudar, com as pausas do Pomodoro por vir; nulo se está pausado. */
 export function fimDoCronometro(c: Cronometro, b: BlocoContado): Date | null {
-  return pausadoDesde(c) === null ? paraData(seg(b.iniciadoEm) + b.duracao * 60 + descontado(c)) : null;
+  if (pausadoDesde(c) !== null) return null;
+  return paraData(seg(b.iniciadoEm) + b.duracao * 60 + descontado(c) + trocasQueFaltam(c, b).length * segundosDaPausa(c));
 }
 
-/** Quando o próximo minuto contado se completa; nulo se não está contando. O último é o fim. */
+/**
+ * Quando a situação muda sozinha: a próxima troca, o fim da pausa do Pomodoro ou o fim do cronômetro. Uma pausa gravada
+ * que o relógio desta página ainda não alcançou também conta. Nulo se está pausado ou terminado.
+ */
+export function proximaMudanca(c: Cronometro, b: BlocoContado, agora: Date): Date | null {
+  const fim = fimDoCronometro(c, b);
+  if (!fim || agora >= fim) return null;
+  const instante = segundosDe(agora);
+  const ja = comPausasDaHora(c, b, agora);
+  const pomodoro = ja.pausas.filter((p) => p.tipo === 'pomodoro').flatMap((p) => [seg(p.inicio), seg(p.fim!)]);
+  const depois = [...pomodoro, proximaTroca(ja, b) ?? 0, segundosDe(fim)].filter((s) => s > instante);
+  return paraData(Math.min(...depois));
+}
+
+/** Quando a tela muda: o próximo minuto contado se completa, ou a situação muda. Nulo se nada muda com o relógio. O último é o fim. */
 export function proximoMinuto(c: Cronometro, b: BlocoContado, agora: Date): Date | null {
-  if (situacao(c, b, agora) !== 'contando') return null;
+  const s = situacao(c, b, agora);
+  if (s !== 'contando') return s === 'descanso' ? proximaMudanca(c, b, agora) : null;
   const minutos = Math.floor(contado(c, b, agora) / 60) + 1;
-  return paraData(seg(b.iniciadoEm) + minutos * 60 + descontado(c));
+  const comeca = seg(b.iniciadoEm) + minutos * 60;
+  if (c.modo === 'simples') return paraData(comeca + descontado(c));
+  const ja = comPausasDaHora(c, b, agora);
+  const passadas = descontado({ ...ja, pausas: ja.pausas.filter((p) => seg(p.inicio) <= segundosDe(agora)) });
+  const mudanca = proximaMudanca(c, b, agora);
+  return paraData(Math.min(comeca + passadas, mudanca ? segundosDe(mudanca) : Infinity));
 }
 
 // Inatividade (história 7.2) ---------------------------------------------------
@@ -102,22 +228,23 @@ const semUsoDesde = (c: Cronometro, b: BlocoContado, sinal: number) =>
 /** Parado pelo registro ou em pausa de outro tipo: a inatividade não é medida. */
 const naoMede = (c: Cronometro) => c.paradoEm !== null || c.pausas.some((p) => p.fim === null && p.tipo !== 'inatividade');
 /**
- * Os 5 minutos se completam antes de o cronômetro terminar. Sem olhar a hora de agora: com o app fechado às
+ * Os 5 minutos se completam antes da próxima troca do Pomodoro ou, se não há, antes de o cronômetro terminar. Sem olhar a hora de agora: com o app fechado às
  * 14:20 e reaberto às 16:00, o cronômetro parece terminado, mas pausou às 14:20.
  */
-const pausaAntesDoFim = (c: Cronometro, b: BlocoContado, desde: number) => (desde + INATIVIDADE) * 1000 <= fimDoCronometro(c, b)!.getTime();
+const inatividadePrimeiro = (c: Cronometro, b: BlocoContado, desde: number) =>
+  desde + INATIVIDADE <= (proximaTroca(c, b) ?? segundosDe(fimDoCronometro(c, b)!));
 
 /** O que uma leitura do uso muda no banco. */
 export interface MudancaDeUso {
   sinalEm: string;
   /** A hora em que termina a pausa por inatividade que estava aberta. */
   fechar?: string;
-  /** Pausas por inatividade a gravar, na ordem. */
-  novas: { inicio: string; fim: string | null }[];
+  /** Pausas por inatividade e do Pomodoro a gravar, na ordem. */
+  novas: Pick<Pausa, 'tipo' | 'inicio' | 'fim'>[];
 }
 
 /**
- * A regra da inatividade: o que muda com a leitura feita em `em`, que viu o último uso em `sinal`. Nulo se a
+ * A regra da inatividade e das trocas do Pomodoro: o que muda com a leitura feita em `em`, que viu o último uso em `sinal`. Nulo se a
  * inatividade não é medida agora. Ler na hora ou atrasado dá as mesmas pausas.
  */
 export function aplicarLeitura(c: Cronometro, b: BlocoContado, sinalEm: string, em: Date, sinal: Date): MudancaDeUso | null {
@@ -133,10 +260,26 @@ export function aplicarLeitura(c: Cronometro, b: BlocoContado, sinalEm: string, 
   const mudanca: MudancaDeUso = { sinalEm: sinalGravavel(local(ultimo), b.iniciadoEm), novas: [] };
   let pausas = c.pausas;
   const atual = () => ({ ...c, pausas });
-  const gravar = (inicio: number, fim: number | null) => {
-    const nova = { inicio: local(inicio), fim: fim === null ? null : local(fim) };
-    mudanca.novas.push(nova);
-    pausas = [...pausas, { id: 0, tipo: 'inatividade', devolvida: false, ...nova }];
+  const gravar = (tipo: TipoPausa, inicio: string, fim: string | null) => {
+    mudanca.novas.push({ tipo, inicio, fim });
+    pausas = [...pausas, { id: 0, tipo, inicio, fim, devolvida: false }];
+  };
+  /**
+   * Percorre, na ordem, o que houve de `de`, o último uso, até `ate`, sem nenhum uso no meio. `voltou`: em `ate`
+   * houve uso, e a pausa por inatividade termina ali, se tem menos de 30 min.
+   */
+  const percorrer = (de: number, ate: number, voltou: boolean) => {
+    for (;;) {
+      const desde = semUsoDesde(atual(), b, de);
+      if (inatividadePrimeiro(atual(), b, desde)) {
+        if (ate - desde >= INATIVIDADE) gravar('inatividade', local(desde), voltou && ate - desde < PAUSA_LONGA ? local(ate) : null);
+        return;
+      }
+      const troca = proximaTroca(atual(), b);
+      if (troca === null || troca > ate) return;
+      const { inicio, fim } = pausaDoPomodoro(c, troca);
+      gravar('pomodoro', inicio, fim);
+    }
   };
 
   const pausa = aberta(c);
@@ -146,37 +289,37 @@ export function aplicarLeitura(c: Cronometro, b: BlocoContado, sinalEm: string, 
     const fim = local(Math.max(visto, seg(pausa.inicio)));
     mudanca.fechar = fim;
     pausas = pausas.map((p) => (p === pausa ? { ...p, fim } : p));
-  } else if (novo) {
-    const desde = semUsoDesde(c, b, anterior);
-    if (visto - desde >= INATIVIDADE && pausaAntesDoFim(c, b, desde)) gravar(desde, visto - desde < PAUSA_LONGA ? visto : null);
-  }
-  if (aberta(atual())) return mudanca;
-  const desde = semUsoDesde(atual(), b, ultimo);
-  if (lidaEm - desde >= INATIVIDADE && pausaAntesDoFim(atual(), b, desde)) gravar(desde, null);
+  } else if (novo) percorrer(anterior, visto, true);
+  if (!aberta(atual())) percorrer(ultimo, lidaEm, false);
   return mudanca;
 }
 
 /**
  * Quando ler o uso de novo; nulo se não há o que ler. Além de a cada 30 s, 1 segundo antes de cada limite e
  * aos 5 minutos: o computador só informa o último uso, e quem voltou pouco antes do limite pareceria ausente (D96).
+ * Em Pomodoro, também na hora da troca; com a pausa dele gravada, só no fim dela.
  */
 export function proximaLeitura(c: Cronometro, b: BlocoContado, sinalEm: string, ultima: Date | null, agora: Date): Date | null {
   if (naoMede(c)) return null;
+  const descanso = pausaEmCurso(c, b, agora);
+  if (descanso?.id) return paraData(seg(descanso.fim!));
   const desde = semUsoDesde(c, b, seg(sinalEm));
+  const troca = proximaTroca(c, b);
   const fim = fimDoCronometro(c, b);
-  // Terminado de vez: nem uma leitura atrasada acharia uma pausa antes do fim.
-  if (fim && agora >= fim && (usoNuncaLido(sinalEm, b.iniciadoEm) || !pausaAntesDoFim(c, b, desde))) return null;
+  // Terminado de vez: nem uma leitura atrasada acharia uma pausa antes do fim, nem há troca por gravar.
+  if (fim && agora >= fim && (usoNuncaLido(sinalEm, b.iniciadoEm) || (troca === null && !inatividadePrimeiro(c, b, desde)))) return null;
   if (!ultima || agora < ultima) return agora;
   const limites = [desde + INATIVIDADE - 1, desde + INATIVIDADE];
   const pausa = aberta(c);
   if (pausa) limites.push(seg(pausa.inicio) + PAUSA_LONGA - 1);
+  if (troca !== null) limites.push(troca);
   const depois = limites.map((s) => s * 1000).filter((ms) => ms > ultima.getTime());
   return new Date(Math.min(ultima.getTime() + ENTRE_LEITURAS * 1000, ...depois));
 }
 
 /** A pausa de "Eu estava estudando": a última, se foi por inatividade e ainda não foi devolvida, até o cronômetro terminar (D94). */
 export function pausaADevolver(c: Cronometro, b: BlocoContado, agora: Date): Pausa | null {
-  const p = c.pausas.at(-1);
+  const p = comPausasDaHora(c, b, agora).pausas.at(-1);
   return p && p.tipo === 'inatividade' && !p.devolvida && situacao(c, b, agora) !== 'terminado' ? p : null;
 }
 
@@ -198,6 +341,8 @@ export function somarPausas(pausas: readonly Pausa[]): Partial<Record<TipoPausa,
 /** 2480 → "41:20". */
 const mmss = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 const hora = (em: string) => em.slice(11, 16);
+/** "25", "25 e 31" ou "25, 25 e 10". */
+const lista = (partes: string[]) => (partes.length < 2 ? partes.join('') : `${partes.slice(0, -1).join(', ')} e ${partes.at(-1)}`);
 /** O dia da hora gravada: '' se é hoje (ou no futuro, com o relógio atrasado), "ontem" ou "23 de dezembro". */
 function dia(em: string, agora: Date): string {
   const data = em.slice(0, 10);
@@ -212,12 +357,43 @@ function quando(em: string, agora: Date): string {
   return `${d && `${noDia(d)}, `}às ${hora(em)}`;
 }
 
+const textoFoco = ({ numero, total }: { numero: number; total: number }) => `Foco ${numero} de ${total}`;
+
+/** Sob a opção "Pomodoro", antes de começar (E07-REQ-33): "2 focos, de 25 e 31 min, com pausa de 5 min entre eles." */
+export function textoFocos(duracao: number): string {
+  const fins = [0, ...fimDosFocos(duracao, FOCO_MIN), duracao];
+  const focos = fins.slice(1).map((min, i) => min - fins[i]);
+  if (focos.length === 1) return 'Este bloco cabe em um foco só, sem pausa.';
+  return `${focos.length} focos, de ${lista(focos.map(String))} min, com ${focos.length > 2 ? 'pausas' : 'pausa'} de ${PAUSA_MIN} min entre eles.`;
+}
+
+/** O estado para o leitor de tela, sem nada que mude a cada segundo (D100). Terminado, '': o texto é o de `textoTerminado`. */
+export function textoSituacao(c: Cronometro, b: BlocoContado, agora: Date): string {
+  switch (situacao(c, b, agora)) {
+    case 'terminado':
+      return '';
+    case 'pausado':
+      return 'Cronômetro pausado.';
+    case 'descanso':
+      return `Pausa de ${minutosDaPausa(pausaEmCurso(c, b, agora)!)} min.`;
+    case 'contando': {
+      const f = focoAtual(c, b, agora);
+      return f.total === 1 ? 'Cronômetro contando.' : `${textoFoco(f)}.`;
+    }
+  }
+}
+
 /** O estado e quanto falta. Terminado, '': esse texto é o de `textoTerminado`. */
 export function textoContagem(c: Cronometro, b: BlocoContado, agora: Date): string {
   const s = situacao(c, b, agora);
   if (s === 'terminado') return '';
   const faltam = `Faltam ${mmss(falta(c, b, agora))}`;
-  if (s === 'contando') return `${faltam} para terminar.`;
+  if (s === 'descanso') return `Pausa. O foco volta sozinho em ${mmss(seg(pausaEmCurso(c, b, agora)!.fim!) - segundosDe(agora))}.`;
+  if (s === 'contando') {
+    const f = focoAtual(c, b, agora);
+    if (f.total === 1) return `${faltam} para terminar.`;
+    return `${textoFoco(f)}. Faltam ${mmss(f.falta)} para ${f.ultimo ? 'terminar' : 'a pausa'}.`;
+  }
   const p = aberta(c);
   if (p?.tipo === 'inatividade') {
     const d = dia(p.inicio, agora);
@@ -243,10 +419,10 @@ export function textoVolta(p: Pausa, agora: Date): string {
 export const textoDevolvidos = (p: Pausa): string => `${minutosDaPausa(p)} min devolvidos.`;
 export const SEM_DETECCAO = 'Este computador não informa quando você para. Pause o cronômetro ao parar.';
 
-/** Linha de horário com cronômetro: o fim só aparece contando. `c` nulo = o cronômetro saiu da tela (D87). */
+/** Linha de horário com cronômetro: o fim só aparece contando ou na pausa do Pomodoro. `c` nulo = o cronômetro saiu da tela (D87). */
 export function textoHorarioCronometro(c: Cronometro | null, b: BlocoContado, agora: Date): string {
   const comecou = `Começou ${quando(b.iniciadoEm, agora)}.`;
-  const fim = c && situacao(c, b, agora) === 'contando' ? fimDoCronometro(c, b) : null;
+  const fim = c && ['contando', 'descanso'].includes(situacao(c, b, agora)) ? fimDoCronometro(c, b) : null;
   if (!fim) return comecou;
   const [data, hora] = [agoraLocal(fim).slice(0, 10), agoraLocal(fim).slice(11, 16)];
   const [comeco, hoje] = [b.iniciadoEm.slice(0, 10), hojeLocal(agora)];
@@ -258,7 +434,8 @@ export function textoHorarioCronometro(c: Cronometro | null, b: BlocoContado, ag
 export function tituloCronometro(c: Cronometro, b: BlocoContado, agora: Date): string {
   const s = situacao(c, b, agora);
   if (s === 'terminado') return 'Registrar bloco · Studly';
-  return s === 'pausado' ? 'Pausado · Studly' : `${Math.ceil(falta(c, b, agora) / 60)} min · Studly`;
+  if (s === 'descanso') return 'Pausa · Studly';
+  return s === 'pausado' ? 'Pausado · Studly' : `${Math.ceil(focoAtual(c, b, agora).falta / 60)} min · Studly`;
 }
 
 export const TITULO_NOTIFICACAO_FIM = 'Cronômetro terminado';
@@ -276,11 +453,42 @@ export const TITULO_NOTIFICACAO_VOLTA = 'Cronômetro de volta';
 export const textoNotificacaoVolta = (p: Pausa): string =>
   `${minutosDaPausa(p)} min sem uso do computador não contam. Se estava estudando, devolva o tempo na tela do bloco.`;
 
-/** "Pausas: 7 min por inatividade e 3 min suas.", ou '' se nenhuma chega a um minuto arredondado. */
+/** O que a última pausa do Pomodoro tem a dizer: começou ou terminou. */
+export interface AvisoPomodoro {
+  momento: 'pausa' | 'foco';
+  pausa: Pausa;
+  /** Nulo se foi um clique que a começou ou terminou: a tela já respondeu. */
+  notificacao: { titulo: string; texto: string } | null;
+}
+/**
+ * Só a partir do que o servidor gravou, nunca das pausas de id 0. Automática ou de clique sai do próprio estado,
+ * e por isso vale igual em qualquer aba: a automática começa com o contado exato de uma troca, e termina inteira.
+ * Nulo também se o relógio desta página ainda não chegou ao começo da pausa.
+ */
+export function avisoPomodoro(c: Cronometro, b: BlocoContado, agora: Date): AvisoPomodoro | null {
+  const pausa = c.pausas.at(-1);
+  if (pausa?.tipo !== 'pomodoro' || c.paradoEm !== null || situacao(c, b, agora) === 'terminado') return null;
+  const [inicio, fim, instante] = [seg(pausa.inicio), seg(pausa.fim!), segundosDe(agora)];
+  if (instante < inicio) return null;
+  if (instante < fim) {
+    // Devolver ou continuar também pode deixar o contado exato de uma troca, mas aí a pausa anterior termina no clique,
+    // no segundo em que esta começa. Antes de uma troca automática há sempre algum foco.
+    const noClique = c.pausas.at(-2)?.fim === pausa.inicio;
+    const automatica = !noClique && trocas(c, b).includes(contadoNoComeco(c, b, c.pausas.length - 1));
+    const texto = `${minutosDaPausa(pausa)} min de pausa. O foco volta às ${hora(pausa.fim!)}.`;
+    return { momento: 'pausa', pausa, notificacao: automatica ? { titulo: 'Hora da pausa', texto } : null };
+  }
+  // O que falta do foco na hora em que a pausa acabou, e não agora: o aviso pode atrasar (D99).
+  const f = focoAtual(c, b, paraData(fim));
+  const texto = `${textoFoco(f)}, de ${Math.ceil(f.falta / 60)} min.`;
+  return { momento: 'foco', pausa, notificacao: fim - inicio === segundosDaPausa(c) ? { titulo: 'Fim da pausa', texto } : null };
+}
+
+/** "Pausas: 5 min do Pomodoro, 7 min por inatividade e 3 min suas.", ou '' se nenhuma chega a um minuto arredondado. */
 export function textoPausas(pausas: Partial<Record<TipoPausa, number>>): string {
-  const partes = ([['inatividade', 'por inatividade'], ['manual', 'suas']] as const)
+  const partes = ([['pomodoro', 'do Pomodoro'], ['inatividade', 'por inatividade'], ['manual', 'suas']] as const)
     .map(([tipo, nome]) => [emMinutos(pausas[tipo] ?? 0), nome] as const)
     .filter(([min]) => min > 0)
     .map(([min, nome]) => `${min} min ${nome}`);
-  return partes.length ? `Pausas: ${partes.join(' e ')}.` : '';
+  return partes.length ? `Pausas: ${lista(partes)}.` : '';
 }

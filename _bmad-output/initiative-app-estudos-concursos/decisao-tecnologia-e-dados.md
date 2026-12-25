@@ -212,23 +212,28 @@ O cronômetro é opcional: bloco sem ele não tem linha nenhuma. O banco guarda 
 | --- | --- | --- | --- |
 | cronometro | bloco_id | inteiro | bloco contado; fica nulo quando o bloco registrado é apagado com a matéria |
 | cronometro | iniciado_em | data e hora | o mesmo do bloco e do registro; com `bloco_id`, identifica a sessão e não se repete |
-| cronometro | modo | texto | `simples` ou `pomodoro`; o servidor ainda recusa `pomodoro` (história 7.3) |
+| cronometro | modo | texto | `simples` ou `pomodoro` |
 | cronometro | foco_min, pausa_min | inteiros | > 0 em `pomodoro`; nulos em `simples` |
 | cronometro | sinal_em | data e hora | último uso conhecido do computador; nasce com o início − 1 s. Igual ao início = começado na versão 7.1, uso nunca lido (D93) |
 | cronometro | parado_em | data e hora | quando o registro o parou; com o bloco de novo em andamento, espera "Continuar" |
 | pausa | cronometro_id | inteiro | apagar o cronômetro apaga as pausas |
-| pausa | tipo | texto | `manual`, `inatividade` ou `pomodoro`; o app ainda não grava `pomodoro` (história 7.3) |
+| pausa | tipo | texto | `manual`, `inatividade` ou `pomodoro` |
 | pausa | inicio_em, fim_em | data e hora | fim ≥ início; fim nulo = pausa aberta, no máximo uma por cronômetro |
 | pausa | devolvida | 0/1 | 1 = o tempo voltou a contar; só em pausa de inatividade já fechada |
 
-- **Contado:** tempo desde o início menos as pausas fechadas não devolvidas, medido até a pausa aberta, até `parado_em` ou até agora; entre 0 e a duração do bloco. Ao chegar à duração, o cronômetro termina.
+- **Contado:** tempo desde o início menos as pausas fechadas não devolvidas, medido até a pausa aberta, até `parado_em` ou até agora; entre 0 e a duração do bloco. A pausa `pomodoro` é gravada já com o fim, no futuro: dela, desconta-se só a parte que passou. Ao chegar à duração, o cronômetro termina.
 - **Começar:** a linha entra na transação que começa o bloco. Repetir o pedido mantém a hora e o modo.
 - **Pausar e continuar:** conferem o bloco e o início. Pedido repetido ou atrasado só devolve o estado. A pausa nunca começa antes do início nem do fim da anterior, e nunca termina antes de começar, mesmo com o relógio atrasado.
 - **Continuar depois de corrigir (D89):** grava uma pausa `manual` de `parado_em` até agora e limpa `parado_em`. Salvar de novo sem continuar não grava pausa.
 - **Inatividade (D69, D70, D72):** o servidor lê do GNOME, por `gdbus`, só há quanto tempo o computador está sem uso. Com 5 min ou mais desde o último sinal, o início ou o fim da última pausa (o que for mais tarde), grava uma pausa `inatividade` que começa ali, salvo se o cronômetro terminar antes dos 5 min. Com menos de 30 min, ela termina no primeiro sinal; com 30 min ou mais, só em "Continuar" ou "Eu estava estudando". App fechado ou computador suspenso seguem a mesma regra, na primeira leitura da volta.
-- **Leituras (D96):** a cada 30 s, e também 4 min 59 s e 5 min depois do ponto de onde se mede e 29 min 59 s depois do começo da pausa por inatividade aberta. Nenhuma sem cronômetro, com pausa `manual` aberta, com `parado_em` preenchido ou com o cronômetro terminado. Depois de três falhas seguidas, a hora de cada leitura vale como sinal, e o painel avisa que não há detecção; isso não vai ao banco.
+- **Leituras (D96):** a cada 30 s, e também 4 min 59 s e 5 min depois do ponto de onde se mede e 29 min 59 s depois do começo da pausa por inatividade aberta. Em Pomodoro, também na hora de cada troca; durante a pausa `pomodoro` gravada, nenhuma até o fim dela. Nenhuma sem cronômetro, com pausa `manual` aberta, com `parado_em` preenchido ou com o cronômetro terminado. Depois de três falhas seguidas, a hora de cada leitura vale como sinal, e o painel avisa que não há detecção; isso não vai ao banco.
 - **Devolver (D71, D94):** "Eu estava estudando" grava `devolvida` = 1 na última pausa, se for `inatividade` e ainda não devolvida; se estava aberta, termina na hora do clique. O tempo volta a contar, até a duração do bloco, sem mudar o `ajustado` nem `parado_em`.
 - **Cronômetro da versão 7.1 (D93):** ela gravava `sinal_em` igual ao início e não lia o uso. Por isso esse valor é reservado: a primeira leitura só o troca pela hora dela, sem criar pausa. A partir da 7.2, `sinal_em` nasce 1 s antes do início e nunca é gravado igual a ele. O 1 s não muda o tempo contado.
+- **Focos do Pomodoro (D78, D79):** `foco_min` = 25 e `pausa_min` = 5, gravados ao começar, também quando o bloco cabe em um foco só. Os focos somam a duração do bloco, e as pausas ficam por fora. Há uma troca a cada `foco_min` contados, só se ainda faltarem 10 min ou mais; a sobra menor se junta ao último foco.
+- **Troca (D88, D98):** a pausa `pomodoro` começa na hora em que o contado chega à troca e dura `pausa_min`. Ainda falta a troca cujo contado é maior que o contado no começo da última pausa `pomodoro`; sem nenhuma, faltam todas. Quem grava é a leitura do uso, um clique do cronômetro ou o registro, nunca a consulta da tela; até lá, as contas supõem gravada a pausa cuja hora já chegou, e dão o mesmo resultado. A leitura segue a ordem dos fatos: se os 5 min sem uso se completam até a troca, vale a inatividade. O número do foco e o fim previsto, que soma as pausas por vir, também são calculados.
+- **Troca no clique (D97, D98):** se "Eu estava estudando" ou "Continuar" deixam o contado depois de uma troca que falta, uma só pausa `pomodoro` começa na hora do clique, na mesma transação, e vale por todas as trocas passadas. Com `parado_em` preenchido, devolver não grava nenhuma.
+- **Troca sem pausa (D97):** pausa `pomodoro` com início igual ao fim quer dizer que um foco acabou sem descanso, porque o tempo devolvido deixou menos de 10 min por contar ou terminou o cronômetro. Também é o que fica se "Voltar ao foco" for acionado no segundo em que a pausa começou. Não soma tempo nem aparece na tela.
+- **Voltar ao foco (E07-REQ-35):** termina na hora do clique a pausa `pomodoro` em curso, e vale como uso do computador. Registrar durante ela também a termina, antes de gravar `parado_em`.
 - **Desfazer o início** apaga o cronômetro e as pausas. **Excluir a matéria** apaga o do bloco em andamento; o de uma sessão já registrada fica, sem bloco.
 - **Horas (INV-10):** pausa nunca entra em `registro_bloco`, nas horas de "Minhas entregas" nem no tempo usado do dia, que continua a gastar a duração planejada.
 - **Mesmo segundo (D85):** começar um bloco que já tem registro com início igual ou posterior a agora grava o maior desses inícios mais 1 segundo, com ou sem cronômetro.

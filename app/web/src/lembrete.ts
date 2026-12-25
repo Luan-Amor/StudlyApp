@@ -1,11 +1,14 @@
 // Lembrete no fim previsto do bloco (história 4.4): título da aba, texto do painel e, com permissão,
 // uma notificação do sistema. Fica no App porque vale em qualquer tela. Guarda também o cronômetro vivo
 // do bloco (história 7.1): o que o servidor contou por último, buscado a cada 10 s só se há cronômetro. A pausa
-// por inatividade e a volta (história 7.2) também notificam, a partir do estado recebido, e não do relógio.
+// por inatividade e a volta (história 7.2) e as trocas do Pomodoro (história 7.3) também notificam, a partir do
+// estado recebido, e não do relógio.
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import {
+  avisoPomodoro,
   fimDoCronometro,
   pausaADevolver,
+  proximaMudanca,
   situacao,
   textoNotificacaoFim,
   textoNotificacaoPausa,
@@ -40,7 +43,7 @@ interface Conhecido {
   ativo: boolean;
   /** O fim deste início ainda não foi percebido: é quando se decide, uma vez, se há notificação. */
   armado: boolean;
-  /** A tag do último acontecimento de inatividade visto, avisado ou não: cada um avisa no máximo uma vez. */
+  /** A tag do último acontecimento de inatividade ou do Pomodoro visto, avisado ou não: cada um avisa no máximo uma vez. */
   visto: string;
 }
 /** "Continuar" ou "Eu estava estudando" acionado com esta pausa por inatividade na tela. `hora` em milissegundos. */
@@ -90,10 +93,20 @@ const terminou = (b: Conhecido, hora: Date) => !!b.cronometro && situacao(b.cron
 const fimDe = (b: Conhecido) => (b.cronometro ? fimDoCronometro(b.cronometro, b) : fimPrevisto(b.iniciadoEm, b.duracao));
 /** A do cronômetro diz também o acontecimento (D77). */
 const tagDe = (b: Conhecido) => `studly-${b.id}-${b.iniciadoEm}${b.cronometro ? '-terminou' : ''}`;
-/** O que dizer da última pausa por inatividade: está aberta, ou terminou sem ter sido devolvida. */
-function acontecimento(b: Conhecido, hora: Date): { tag: string; pausa: Pausa } | null {
-  const pausa = b.cronometro ? pausaADevolver(b.cronometro, b, hora) : null;
-  return pausa && { tag: `studly-${b.id}-${b.iniciadoEm}-${pausa.fim === null ? 'pausou' : 'voltou'}-${pausa.id}`, pausa };
+interface Acontecimento {
+  tag: string;
+  pausa: Pausa;
+  /** Só no Pomodoro: o que notificar, ou nulo se foi um clique. */
+  pomodoro?: ReturnType<typeof avisoPomodoro>;
+}
+/** O que dizer da última pausa. Por inatividade: está aberta, ou terminou sem ter sido devolvida. Do Pomodoro: começou ou terminou. */
+function acontecimento(b: Conhecido, hora: Date): Acontecimento | null {
+  if (!b.cronometro) return null;
+  const de = `studly-${b.id}-${b.iniciadoEm}`;
+  const pomodoro = avisoPomodoro(b.cronometro, b, hora);
+  if (pomodoro) return { tag: `${de}-${pomodoro.momento}-${pomodoro.pausa.id}`, pausa: pomodoro.pausa, pomodoro };
+  const pausa = pausaADevolver(b.cronometro, b, hora);
+  return pausa && { tag: `${de}-${pausa.fim === null ? 'pausou' : 'voltou'}-${pausa.id}`, pausa };
 }
 /** Lida sempre na hora: pode mudar em outra aba ou nas configurações. */
 const permissao = (): NotificationPermission | null => ('Notification' in window ? Notification.permission : null);
@@ -112,6 +125,10 @@ export function useLembrete(aoClicar: () => void): Lembrete {
   const saida = useRef<{ p: DoBloco; ate: number } | null>(null);
 
   const aberta = useRef<{ tag: string; notificacao: Notification } | null>(null);
+  /** Quando o Pomodoro muda de foco para pausa ou de pausa para foco, em milissegundos; nulo se não é antes do fim. */
+  const troca = useRef<number | null>(null);
+  /** A tag da última notificação "Hora da pausa". */
+  const descansando = useRef('');
   /** O último início notificado: o relógio do computador pode ser atrasado. */
   const notificada = useRef('');
   /** O aviso do cronômetro que saiu sem o servidor confirmar o fim, porque a conferência falhou. */
@@ -165,15 +182,19 @@ export function useLembrete(aoClicar: () => void): Lembrete {
     const fim = b.cronometro?.pausas.some((p) => p.devolvida && foiClique(b, p.id)) && fimDe(b);
     return !!fim && fim.getTime() <= clique.current!.hora;
   };
-  /** Um estado novo chegou: avisa a pausa por inatividade ou a volta, se é a primeira vez que esta aba a vê. */
-  const verInatividade = (b: Conhecido, calado: boolean) => {
+  /** Um estado novo chegou: avisa a pausa por inatividade, a volta ou a troca do Pomodoro, se é a primeira vez que esta aba a vê. */
+  const verPausa = (b: Conhecido, calado: boolean) => {
     const hora = new Date();
     const atual = acontecimento(b, hora);
     if (!atual || atual.tag === b.visto) return;
     b.visto = atual.tag;
-    const { tag, pausa } = atual;
+    const { tag, pausa, pomodoro } = atual;
     if (calado || permissao() !== 'granted' || pedindo.current) return;
-    if (pausa.fim === null) {
+    if (pomodoro) {
+      if (!pomodoro.notificacao) return;
+      abrir(pomodoro.notificacao.titulo, tag, { body: pomodoro.notificacao.texto });
+      descansando.current = pomodoro.momento === 'pausa' ? tag : '';
+    } else if (pausa.fim === null) {
       abrir(TITULO_NOTIFICACAO_PAUSA, tag, { body: textoNotificacaoPausa(pausa, hora), requireInteraction: true });
     } else if (b.cronometro!.paradoEm === null && !foiClique(b, pausa.id)) {
       // Parado por um registro, a pausa terminou ao salvar, e não por uma volta.
@@ -206,6 +227,13 @@ export function useLembrete(aoClicar: () => void): Lembrete {
     const hora = new Date();
     setAgora(hora);
     const b = bloco.current;
+    // "Hora da pausa" sai na hora em que a pausa acaba, mesmo que o servidor não responda.
+    if (b && descansando.current && descansando.current === aberta.current?.tag && acontecimento(b, hora)?.tag !== descansando.current) fechar();
+    if (troca.current !== null && hora.getTime() >= troca.current) {
+      // Na troca do Pomodoro, busca na hora: a notificação espera o servidor. O fim tem a própria conferência.
+      troca.current = null;
+      void reler();
+    }
     if (!b?.armado) return;
     const fim = fimDe(b);
     if (!fim || hora < fim) return;
@@ -254,7 +282,7 @@ export function useLembrete(aoClicar: () => void): Lembrete {
       }
       if (terminouNoClique(atual)) atual.armado = false;
       // Do primeiro estado de um bloco, só guarda: o que já tinha acontecido não é novidade.
-      verInatividade(atual, aoClique || !conhecido);
+      verPausa(atual, aoClique || !conhecido);
     }
     acertar();
   };
@@ -355,7 +383,10 @@ export function useLembrete(aoClicar: () => void): Lembrete {
 
   const b = bloco.current;
   const fim = b && fimDe(b);
-  useRelogio(ver, fim && agora < fim ? fim : undefined);
+  // O fim ou, em Pomodoro, a próxima troca: o título muda na hora, sem esperar o servidor.
+  const mudanca = b?.cronometro ? proximaMudanca(b.cronometro, b, agora) : fim && agora < fim ? fim : null;
+  troca.current = mudanca && fim && mudanca < fim ? mudanca.getTime() : null;
+  useRelogio(ver, mudanca ?? undefined);
   useRelogio(
     () => {
       if (bloco.current?.cronometro || naTela.current) void reler();
