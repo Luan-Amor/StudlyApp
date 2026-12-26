@@ -799,3 +799,110 @@ Nenhuma decisão muda o esquema do banco nem a API: a leitura roda no navegador,
 - Descartadas: deixar nos testes unitários — o contrato fica incompleto; manter nos dois lugares — repetição sem ganho.
 - Fontes: exemplos-de-edital.md; app/shared/importar.test.ts (`CASOS`); D205, D236 a D240; em cópia descartável, os 101 casos passam com a D242.
 - Para trocar: tirar as linhas da tabela e ajustar a contagem.
+
+## D245 — Matéria numerada depois de linha comprida sem ponto
+- Data: 2026-12-26 · Marcação: revisar · Ticket: história 3
+- Pergunta: Matéria numerada precisa que a linha anterior termine frase ou seja curta (D232, pela D205, parte 2(d))?
+- Decisão: **Não.** Na matéria numerada da segunda leitura, basta continuar o número. A linha que termina aberta (preposição, "e", vírgula, traço ou parêntese) continua impedindo. "Nome:" sem número segue a D205, sem mudança. Corrige a D232 nesse ponto.
+- Motivo: Lista sem ponto no fim das linhas é comum, e o texto inteiro virava uma matéria só, com tudo colado num assunto. O número já faz o papel do ponto. Nos específicos, a mesma recusa era tomada por sinal de itens (D237).
+- Casos (numeração sugerida para o contrato; D250):
+
+  | # | Entrada | Saída |
+  | --- | --- | --- |
+  | 102 | `1. Língua Portuguesa: interpretação de textos, crase, pontuação, regência verbal e nominal⏎2. Informática: redes, planilhas, editores de texto e segurança da informação⏎3. Direito Penal: crimes contra a pessoa, contra o patrimônio e contra a fé pública` | **Língua Portuguesa** (Base): Interpretação de textos, crase, pontuação, regência verbal e nominal *(=)*<br>**Informática**: Redes, planilhas, editores de texto e segurança da informação *(=)*<br>**Direito Penal**: Crimes contra a pessoa, contra o patrimônio e contra a fé pública *(=)* |
+  | 103 | `CONHECIMENTOS GERAIS⏎1. Língua Portuguesa: Crase.⏎CONHECIMENTOS ESPECÍFICOS⏎1. Direito Penal: crimes contra a pessoa, contra o patrimônio e contra a fé pública⏎2. Direito Civil: bens, posse, contratos e responsabilidade civil` | **Língua Portuguesa** (Base): Crase *(=)*<br>**Direito Penal**: Crimes contra a pessoa, contra o patrimônio e contra a fé pública *(=)*<br>**Direito Civil**: Bens, posse, contratos e responsabilidade civil *(=)*<br>Fora: CONHECIMENTOS GERAIS / CONHECIMENTOS ESPECÍFICOS |
+  | 104 | `1. Língua Portuguesa: interpretação de textos, crase, pontuação, regência e o Acordo de⏎2 Portugal: países.⏎2. Informática: redes.` | **Língua Portuguesa** (Base): Interpretação de textos, crase, pontuação, regência e o Acordo de 2 Portugal: países *(=)*<br>**Informática**: Redes *(=)* |
+
+- Limite aceito: numa matéria com itens próprios ("1. Língua Portuguesa: itens abaixo.⏎1. <item comprido sem ponto>⏎2. Ortografia: acentuação"), o item 2 vira matéria falsa, e a matéria 2 de verdade pode virar assunto dela. Já era assim com item curto; nada vai para "Fora".
+- Descartadas: manter — cola matérias inteiras; aumentar o limite de 50 caracteres — só adia o erro; não aceitar o número enquanto a matéria tem numeração própria — perde "1. Língua Portuguesa: 1. Crase.⏎2. Informática: …".
+- Fontes: app/shared/importar.ts (`lerTitulo`, `lerNumerada`); D205, D232, D237; cópia descartável com a D245 a D249: os 5 trechos, os casos 1 a 112 e os testes unitários da leitura passam, e os 52 recortes dos 12 atos ficam iguais aos de antes da história 3.
+- Para trocar: uma condição em `lerTitulo`.
+
+## D246 — A conta anda pelas linhas que ficam em "Fora"
+- Data: 2026-12-26 · Marcação: revisar · Ticket: história 3
+- Pergunta: A conta da D238 vale para linha numerada sem matéria aberta ("1. Atualidades." no começo) ou dentro de "Observação:"?
+- Decisão: **Sim**, na segunda leitura. A linha fica em "Fora", e a conta passa a valer dela, com as condições da D238.
+  - Sem matéria aberta, uma linha "1. …" que não serve de matéria **recomeça** a conta em 1, também depois de título de seção.
+  - Sem matéria aberta não há "numeração própria": o item 1 em "Fora" não para a conta. A decisão sobre haver matéria aberta vem depois de resolver o título que esperava conteúdo.
+  - Enquanto nenhuma matéria que autoriza (D236) abriu, "1. Nome: …" com nome que autoriza é matéria, mesmo com outra aberta. Sem isso, uma lista numerada na introdução faria recusar um texto lido hoje (caso 107).
+- Motivo: Uma linha sem "Nome:" recusava o texto todo ou mandava para "Fora" as matérias seguintes.
+- Casos (numeração sugerida para o contrato; D250):
+
+  | # | Entrada | Saída |
+  | --- | --- | --- |
+  | 105 | `CONTEÚDO PROGRAMÁTICO⏎1. Atualidades.⏎2. Língua Portuguesa: Crase.⏎3. Informática: Redes.` | **Língua Portuguesa** (Base): Crase *(=)*<br>**Informática**: Redes *(=)*<br>Fora: CONTEÚDO PROGRAMÁTICO / 1. Atualidades. |
+  | 106 | `1. Língua Portuguesa: Crase.⏎Observação: conforme o novo acordo.⏎2. Atualidades.⏎3. Informática: Redes.⏎4. Direito Penal: Crime.` | **Língua Portuguesa** (Base): Crase *(=)*<br>**Informática**: Redes *(=)*<br>**Direito Penal**: Crime *(=)*<br>Fora: Observação: conforme o novo acordo. / 2. Atualidades. |
+  | 107 | `1. Das inscrições.⏎2. Das provas: objetiva e discursiva.⏎1. Língua Portuguesa: Crase.⏎2. Informática: Redes.` | **Das provas**: Objetiva e discursiva *(=)*<br>**Língua Portuguesa** (Base): Crase *(=)*<br>**Informática**: Redes *(=)*<br>Fora: 1. Das inscrições. |
+  | 112 | `NÍVEL MÉDIO⏎1. Língua Portuguesa: Crase.⏎2. Informática: Redes.⏎NÍVEL SUPERIOR⏎1. Atualidades.⏎2. Raciocínio Lógico: Conjuntos.⏎3. Direito Penal: Crime.` | **Língua Portuguesa** (Base): Crase *(=)*<br>**Informática**: Redes *(=)*<br>**Raciocínio Lógico** (Base): Conjuntos *(=)*<br>**Direito Penal**: Crime *(=)*<br>Fora: NÍVEL MÉDIO / NÍVEL SUPERIOR / 1. Atualidades. |
+
+- Limite aceito: um item "Nome: …" numerado da introdução pode virar matéria falsa, à vista (caso 107).
+- Descartadas: criar a matéria "Atualidades" sem conteúdo — contraria a D205, parte 3; manter — recusa texto comum; andar a conta antes de resolver o título pendente — "CONTEÚDO PROGRAMÁTICO" acima da lista continua recusado (caso 105).
+- Fontes: app/shared/importar.ts (`separarMaterias`, `lerNumerada`); D236, D238; cópia descartável com a D245 a D249: os 5 trechos, os casos 1 a 112 e os testes unitários da leitura passam, e os 52 recortes dos 12 atos ficam iguais aos de antes da história 3.
+- Para trocar: a conta volta a andar só com matéria aberta.
+
+## D247 — "2. Conhecimentos Específicos" sozinho na linha
+- Data: 2026-12-26 · Marcação: revisar · Ticket: história 3
+- Pergunta: Numerado, em minúsculas e sem dois-pontos, é título de seção ou item?
+- Decisão: **Título de seção**, na segunda leitura, se a primeira matéria do texto não veio em maiúsculas e a linha tem só o número de um nível e um dos nomes "Conhecimentos…" da D205, parte 3, sem pontuação no fim. Vale o mesmo que com dois-pontos. Com mais palavras ("3. Conhecimentos básicos de redes") ou com ponto no fim, continua item.
+- Motivo: Hoje o título e a primeira matéria específica viram assuntos de Língua Portuguesa.
+- Casos (numeração sugerida para o contrato; D250):
+
+  | # | Entrada | Saída |
+  | --- | --- | --- |
+  | 108 | `1. Conhecimentos Gerais⏎1. Língua Portuguesa: Crase.⏎2. Conhecimentos Específicos⏎1. Direito Penal: Crime.⏎2. Direito Civil: Bens.` | **Língua Portuguesa** (Base): Crase *(=)*<br>**Direito Penal**: Crime *(=)*<br>**Direito Civil**: Bens *(=)*<br>Fora: 1. Conhecimentos Gerais / 2. Conhecimentos Específicos |
+  | 109 | `1. Língua Portuguesa: Crase.⏎2. Conhecimentos Específicos⏎Redes. Dados.⏎3. Informática: Word.` | **Língua Portuguesa** (Base): Crase *(=)*<br>**Conhecimentos Específicos**: Redes / Dados *(=)*<br>**Informática**: Word *(=)* |
+
+- Limite aceito: "2. Conhecimentos Específicos.", com ponto, continua assunto da matéria anterior, à vista.
+- Descartadas: manter — a primeira matéria específica some dentro de outra; aceitar com ponto — é a forma de um item, e não há exemplo real.
+- Fontes: app/shared/importar.ts (`lerTitulo`, `lerNumerada`); D205, D232; cópia descartável com a D245 a D249: os 5 trechos, os casos 1 a 112 e os testes unitários da leitura passam, e os 52 recortes dos 12 atos ficam iguais aos de antes da história 3.
+- Para trocar: uma condição em `lerTitulo`.
+
+## D248 — Módulo com a conta seguindo a das matérias anteriores
+- Data: 2026-12-26 · Marcação: revisar · Ticket: história 3
+- Pergunta: Em "MÓDULO II – DIREITO PENAL⏎3. Crime: tipos.", depois das matérias 1 e 2, o módulo é a matéria, pela letra da D240?
+- Decisão: **Não. O código fica como está**, e a letra da D240 ganha esta exceção: se o número logo abaixo do módulo **continua o das matérias numeradas anteriores**, o módulo é seção, e as numeradas são matérias. O 1 logo abaixo continua sendo conteúdo do módulo, salvo o módulo genérico da D240.
+- Motivo: Só há conta a continuar quando as matérias de cima já são numeradas. Nesse texto, o 3 é mais provavelmente a terceira matéria do que o primeiro item de uma nova. Pela letra, "FORMAÇÃO ESPECÍFICA" juntaria duas matérias certas numa só (caso 110).
+- Casos (numeração sugerida para o contrato; D250):
+
+  | # | Entrada | Saída |
+  | --- | --- | --- |
+  | 110 | `MÓDULO I – FORMAÇÃO GERAL⏎1. Língua Portuguesa: Crase.⏎2. Informática: Redes.⏎MÓDULO II – FORMAÇÃO ESPECÍFICA⏎3. Direito Penal: Crime.⏎4. Direito Civil: Bens.` | **Língua Portuguesa** (Base): Crase *(=)*<br>**Informática**: Redes *(=)*<br>**Direito Penal**: Crime *(=)*<br>**Direito Civil**: Bens *(=)*<br>Fora: MÓDULO I – FORMAÇÃO GERAL / MÓDULO II – FORMAÇÃO ESPECÍFICA |
+
+- Limite aceito: em "MÓDULO II – DIREITO PENAL⏎3. Crime: tipos.⏎4. Penas: espécies.", Crime e Penas viram matérias falsas, à vista, e o nome do módulo aparece em "Fora".
+- Descartadas: a letra da D240 — piora o caso 110; separar por nomes genéricos ("formação") — lista que cresce, já descartada na D240.
+- Fontes: app/shared/importar.ts (`lerNumerada`); D240; casos 91 e 94 a 96; cópia descartável com a D245 a D249: os 5 trechos, os casos 1 a 112 e os testes unitários da leitura passam, e os 52 recortes dos 12 atos ficam iguais aos de antes da história 3.
+- Para trocar: em `lerNumerada`, recusar qualquer número logo depois do título do módulo.
+
+## D249 — O 1 recomeça depois de título de seção, mesmo com linha no meio
+- Data: 2026-12-26 · Marcação: revisar · Ticket: história 3
+- Pergunta: Depois de "NÍVEL SUPERIOR⏎Para todos os cargos.", o 1 pode recomeçar?
+- Decisão: **Sim**, enquanto nenhuma matéria abriu depois do título de seção. É a leitura de "depois de título de seção", da D232. As linhas do meio ficam em "Fora".
+- Motivo: Hoje as primeiras matérias do nível vão para "Fora", e só entra a que por acaso continua a conta antiga.
+- Casos (numeração sugerida para o contrato; D250):
+
+  | # | Entrada | Saída |
+  | --- | --- | --- |
+  | 111 | `NÍVEL MÉDIO⏎1. Língua Portuguesa: Crase.⏎2. Informática: Redes.⏎NÍVEL SUPERIOR⏎Para todos os cargos.⏎1. Língua Portuguesa: Vírgula.⏎2. Raciocínio Lógico: Conjuntos.⏎3. Direito Penal: Crime.` | **Língua Portuguesa** (Base): Crase / Vírgula *(=)*<br>**Informática**: Redes *(=)*<br>**Raciocínio Lógico** (Base): Conjuntos *(=)*<br>**Direito Penal**: Crime *(=)*<br>Fora: NÍVEL MÉDIO / NÍVEL SUPERIOR / Para todos os cargos. |
+
+- Descartadas: exigir a linha logo abaixo do título — perde matérias; recomeçar em qualquer ponto — o item 1 de uma matéria viraria matéria.
+- Fontes: app/shared/importar.ts (`separarMaterias`, `lerNumerada`); D232; cópia descartável com a D245 a D249: os 5 trechos, os casos 1 a 112 e os testes unitários da leitura passam, e os 52 recortes dos 12 atos ficam iguais aos de antes da história 3.
+- Para trocar: uma condição em `lerNumerada`.
+
+## D250 — Casos 102 a 112 e o que fica adiado
+- Data: 2026-12-26 · Marcação: segura · Ticket: história 3
+- Pergunta: Os casos das D245 a D249 entram no contrato? As outras formas achadas pela revisão são corrigidas agora?
+- Decisão:
+  - **Casos 102 a 112: devem entrar em `exemplos-de-edital.md`**, pelo motivo da D244, quando o coordenador autorizar passar do 101. Até lá, ficam em app/shared/importar.test.ts, com a mesma entrada e saída. Ao entrar, saem as cópias unitárias, e a contagem vai a 112. Os casos 104 e 110 já passam no código do commit 4725d80 e servem de proteção; os outros nove o reprovam.
+  - **Adiado, sem mudar código**, para `deferred-work.md`. Em todas, o conteúdo fica numa matéria ou em "Fora":
+    - item da numeração própria que coincide com o número seguinte das matérias;
+    - matéria fora da forma no meio de matérias com numeração própria: a conta não anda, e as seguintes entram na anterior;
+    - "1.1" no meio da linha, nos específicos, não serve de sinal da D237;
+    - módulo genérico com parêntese embaixo é lido como matéria;
+    - "BLOCO II – CONHECIMENTOS ESPECÍFICOS" não abre trecho específico;
+    - "CONHECIMENTOS GERAIS⏎1. Atualidades.⏎2. Língua Portuguesa: …" fica como matéria "Conhecimentos Gerais";
+    - "2. Conhecimentos Específicos.", com ponto (D247);
+    - "Todos os cargos", sem ponto, logo acima de "1. …", vira matéria com título próprio, impede a segunda leitura e deixa em "Fora" as matérias numeradas de antes. É a de maior efeito.
+- Motivo: Nenhuma apaga conteúdo em silêncio, e cada correção pediria mais uma exceção.
+- Descartadas: corrigir agora — mais regras sem edital real que as peça; deixar os casos só nos testes unitários — o contrato fica incompleto.
+- Fontes: exemplos-de-edital.md; D237, D238, D240, D244; formas adiadas conferidas na cópia descartável, com leitura igual à do commit 4725d80.
+- Para trocar: cada forma adiada vira uma decisão própria, com edital real que a mostre.
