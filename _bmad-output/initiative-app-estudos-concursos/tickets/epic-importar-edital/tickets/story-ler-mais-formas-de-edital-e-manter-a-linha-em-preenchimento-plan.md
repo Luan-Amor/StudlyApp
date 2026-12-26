@@ -3,7 +3,7 @@ title: 'Ler mais formas de edital e manter a linha em preenchimento'
 type: feature
 ticket: 3
 created: '2026-12-26'
-status: in-review
+status: built
 baseline_revision: '03d8a377a5c608c2547ac25c5b13a27325949d7c'
 route: 'full'
 route_source: 'auto'
@@ -12,7 +12,7 @@ review: thorough
 review_source: pinned
 lenses_ran: [blind-hunter, edge-case-hunter, verification-gap, intent-alignment]
 review_loop_iteration: 0
-followup_review_recommended: true
+followup_review_recommended: false
 context:
   - .claude/skills/epico-auto/regras.md
   - _bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/tickets/story-ler-mais-formas-de-edital-e-manter-a-linha-em-preenchimento.md
@@ -24,7 +24,63 @@ context:
   - _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/DESIGN.md
   - _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/EXPERIENCE.md
 warnings: [oversized]
-deferred: []
+deferred:
+  - summary: >-
+      Reconhecer "Todos os cargos", sem ponto, logo acima de "1. …", como linha solta, e não como matéria.
+    evidence: |-
+      Rodado: "NÍVEL MÉDIO" com duas matérias numeradas e, depois, "NÍVEL SUPERIOR", "Todos os cargos" e "1. …": a linha vira matéria com título próprio, a segunda leitura não acontece e as matérias do primeiro nível ficam em "Fora", à vista. É a regra da D205, anterior à história. É a de maior efeito das adiadas (D250).
+    location: >-
+      app/shared/importar.ts (lerTitulo)
+    severity: medium
+  - summary: >-
+      Decidir o que fazer com a linha de uma matéria que não traz conta própria no meio de matérias que trazem.
+    evidence: |-
+      Rodado: "1. Língua Portuguesa: 1. Crase. 2. Vírgula.", "2. Atualidades: fatos.", "3. Informática: 1. Redes.": a conta não anda, pela letra da D238, e as matérias seguintes entram na primeira (D250).
+    location: >-
+      app/shared/importar.ts (separarMaterias e lerNumerada)
+    severity: medium
+  - summary: >-
+      Separar o item próprio de uma matéria do número seguinte das matérias quando os dois coincidem.
+    evidence: |-
+      Rodado: em "2. Informática:" com os itens 1 e 2 e "3. Banco de dados: conceitos.", o item vira matéria falsa, e "3. Direito Penal: …" vira assunto dela. É ambíguo até aparecer o segundo 3. Também é o limite escrito na D245.
+    location: >-
+      app/shared/importar.ts (lerNumerada)
+    severity: medium
+  - summary: >-
+      Tratar "BLOCO II – CONHECIMENTOS ESPECÍFICOS" como título que abre o trecho específico da D237.
+    evidence: |-
+      Os itens numerados dele viram matérias falsas, à vista (D250).
+    location: >-
+      app/shared/importar.ts (separarMaterias)
+    severity: low
+  - summary: >-
+      Aceitar "1.1" no meio da linha como sinal de que o trecho específico é de itens.
+    evidence: |-
+      "1. Gestão de pessoas: conceitos. 1.1 Liderança: tipos." na mesma linha dá matérias falsas, à vista (D250).
+    location: >-
+      app/shared/importar.ts (separarMaterias)
+    severity: low
+  - summary: >-
+      Pular a linha entre parênteses entre o módulo genérico e as matérias numeradas dele.
+    evidence: |-
+      "MÓDULO I – FORMAÇÃO GERAL", "(Para todos os cargos)", "1. Língua Portuguesa: …": o módulo vira a matéria, e Língua Portuguesa, assunto dela, como antes da história (D250).
+    location: >-
+      app/shared/importar.ts (lerTitulo)
+    severity: low
+  - summary: >-
+      Ler as matérias de "CONHECIMENTOS GERAIS" quando a primeira linha numerada não serve de matéria.
+    evidence: |-
+      "1. Atualidades." logo abaixo do título faz a seção virar matéria, e as outras viram assuntos dela, como antes da história (D250).
+    location: >-
+      app/shared/importar.ts (separarMaterias)
+    severity: low
+  - summary: >-
+      Aceitar "2. Conhecimentos Específicos.", com ponto no fim, como título de seção.
+    evidence: |-
+      Continua assunto da matéria anterior, e a primeira matéria específica também; limite escrito na D247.
+    location: >-
+      app/shared/importar.ts (lerTitulo)
+    severity: low
 ---
 
 <intent-contract>
@@ -91,6 +147,7 @@ Caminhos a partir de `app/`.
 - [x] Acompanhamento: `exemplos-de-edital.md`, contagem e linhas `Decision:` da história -- casos 75 a 101 (D244).
 - [x] Acompanhamento: `app/shared/importar.ts` (`crescerCabecalho`) -- D242: a linha vizinha só sai se disser de quem é o edital.
 - [x] Acompanhamento: `app/shared/importar.test.ts` -- contagem 101, sem as cópias dos casos 75 a 96, e nomes de linha da D230 como a D242 pede.
+- [x] Acompanhamento, revisão: `app/shared/importar.ts` e `app/shared/importar.test.ts` -- D245 a D249, com os casos 102 a 112 nos testes unitários (D250).
 
 **Acceptance Criteria:**
 - E08-REQ-03: QUANDO os 5 trechos e os 101 casos forem lidos, o app deve dar a saída escrita no contrato.
@@ -116,11 +173,15 @@ Caminhos a partir de `app/`.
   - Escolhas acima que mudaram: o módulo com a conta em 1 já não vale como título próprio (D239); a dispensa do conteúdo numerado depois de título de seção saiu; na primeira leitura, módulo em minúsculas com conteúdo sem "1" na linha segue as regras de antes da história, e a matéria que sair daí conta como vinda de módulo (D239).
   - Escolhas novas: o número de título de seção numerado anda a conta, sem impedir que o 1 recomece nem que a conta de antes siga; módulo genérico (D240) cuja primeira linha numerada não pode ser matéria, porque a primeira do texto veio em maiúsculas, continua sendo a matéria, para o conteúdo não ir para "Fora".
 - Acompanhamento, D242 a D244: com os casos 75 a 101 no contrato e o código de 3d96704, falham exatamente os casos 97, 98 e 99.
+- Acompanhamento, revisão: com a D242, os 12 editais voltam a ser lidos exatamente como antes da história (52 leituras).
+- Mutações numa cópia descartável: 18 condições das D230, D236, D238, D242 e D245 a D249, uma por vez; todas reprovam ao menos um teste.
+- A linha "quinta linha" e as de pontuação e número da D230 mudaram de nome nos testes, para cada teste voltar a depender da regra que nomeia (a D242 as segurava antes).
 
 ## Plan Change Log
 
 - 2026-12-26, revisão: a sonda e as lentes mostraram editais comuns que as D230 a D232, ao pé da letra, estragavam (itens de "Conhecimentos específicos" virando matérias; módulo II em "Fora"). O `epico-decisor` respondeu com as D236 a D241, que completam as D230 a D232 sem mudar os 74 casos. Onde as Design Notes divergirem das D236 a D240, valem as decisões. KEEP: D229, D233, cabeçalho, origem da matéria por bloco, segunda leitura sobre as linhas já preparadas.
 - 2026-12-26, acompanhamento: a D242 restringe a D230 (a linha vizinha só sai se disser de quem é o edital) e resolve o item adiado da primeira revisão; a D243 confirma o módulo genérico; a D244 leva os casos 75 a 101 ao contrato. O `<intent-contract>` mudou só nisso, com autorização de quem coordena.
+- 2026-12-26, revisão do acompanhamento: as lentes acharam formas comuns de lista numerada lidas errado (sem ponto no fim das linhas; "1. Atualidades." no começo; "2. Conhecimentos Específicos" sem dois-pontos). O `epico-decisor` respondeu com as D245 a D250, que completam as D232, D238 e D240. Os casos 102 a 112 ficam nos testes unitários: a autorização para mudar o contrato ia até o 101.
 
 ## Review Triage Log
 
@@ -164,6 +225,51 @@ Caminhos a partir de `app/`.
   - `[false]` `[reject]` IA5 — folga de tempo maior que "cerca de metade" — sem defeito no código: medido, a metade leva de 0,35 a 0,55 do tempo na maioria; o teste foi apertado
   - `[false]` `[reject]` IA6 — D229 não exercitada na história 2 — fora desta história
 
+### 2026-12-26 — Review pass (acompanhamento)
+- verdicts: 41 findings — high 0, medium 13, low 24, false 4, maybe-false 0
+- findings (o objeto foi o código das D236 a D244; a numeração recomeça, com o prefixo A):
+  - `[low]` `[patch]` A-VG1 — limite de quatro linhas sem teste que o prenda — a "quinta linha" ficava pela D242; agora é "Universidade V", e a mutação reprova
+  - `[low]` `[patch]` A-VG2 — guardas de pontuação e de número do cabeçalho testadas por outro motivo — linhas trocadas por "Conselho Tutelar" e "II – EDITAL DE LICITAÇÃO"
+  - `[low]` `[patch]` A-VG3 — "Concurso de crimes" sem teste — acrescentado
+  - `[low]` `[patch]` A-VG4 — linha com cara de cabeçalho ("TRE-SP – CONCURSO PÚBLICO") sem teste — acrescentado
+  - `[low]` `[patch]` A-VG5 — numeração própria que começa na linha do título sem teste — acrescentado
+  - `[low]` `[patch]` A-VG6 — "Raciocínio Lógico-Matemático" e "Noções Básicas de…" sozinhos sem teste — acrescentados
+  - `[medium]` `[patch]` A-VG7 — matéria numerada depois de linha comprida sem ponto vira texto da anterior; nos específicos, desfaz o trecho — rodado: três matérias viravam um assunto só; D245
+  - `[medium]` `[patch]` A-VG8 — linha numerada dentro de "Observação:" para a conta, e o resto vai para "Fora" — rodado; D246
+  - `[low]` `[patch]` A-VG9 — `conferir([])` vazio e comentário falso no teste — retirados
+  - `[low]` `[reject]` A-IA1 — "viraria matéria" é lido pelo tipo do título, e não pela linha de baixo — forma rara ("Leia tudo." entre "Conhecimentos específicos" e o 1), sem perda; corrigir pede mais estado
+  - `[medium]` `[patch]` A-IA2 — sinal da D237 mais largo que a lista dela — o motivo plausível (linha comprida) saiu com a D245; nome de mais de 80 caracteres e falta da conta "1" ainda contam, e aí o trecho volta à leitura anterior, à vista
+  - `[low]` `[reject]` A-IA3 — "2. CONHECIMENTOS ESPECÍFICOS: 1. Atos…" na mesma linha não abre trecho — só dá matéria falsa à vista; forma rara
+  - `[false]` `[reject]` A-IA4 — título de seção numerado também anda a conta — escolha já registrada na primeira revisão, com teste; sem defeito mostrado
+  - `[low]` `[reject]` A-IA5 — módulo ou cargo de nome recusado, em minúsculas, conta como título próprio — duas condições raras juntas
+  - `[low]` `[reject]` A-IA6 — módulo genérico depois de primeira matéria com conteúdo numerado — segue a D232; forma rara
+  - `[low]` `[patch]` A-IA7 — `concurso(?! de)` pega "CONCURSO DETRAN" — a D242 fala em palavras inteiras: `de\b`, com teste
+  - `[low]` `[patch]` A-IA8 — testes da D230 esvaziados pela D242 — mesma correção das duas primeiras linhas
+  - `[false]` `[reject]` A-IA9 — D236 a D243 quase só testadas na função — a função é a leitura inteira, e a tela tem o e2e das numeradas e do cabeçalho; sem defeito
+  - `[medium]` `[patch]` A-BH1 — "1. Atualidades." no começo recusa o edital inteiro — rodado; D246
+  - `[medium]` `[patch]` A-BH2 — linha comprida sem ponto desfaz o trecho específico — mesma causa; D245
+  - `[medium]` `[defer]` A-BH3 — item próprio que coincide com o número seguinte das matérias — ambíguo; D250
+  - `[low]` `[reject]` A-BH4 — "2. Conhecimentos Específicos:" solta itens como matérias a partir do 3 — matéria falsa à vista, aceitável nesta rodada
+  - `[false]` `[reject]` A-BH5 — "NÍVEL MÉDIO" não encerra os específicos — "CONHECIMENTOS ESPECÍFICOS / NÍVEL SUPERIOR / CARGO 1" é a ordem comum, e nela o cargo é dos específicos; encerrar erraria nela
+  - `[low]` `[defer]` A-BH6 — módulo genérico com parêntese embaixo — visível, e igual a antes da história; D250
+  - `[low]` `[reject]` A-BH7 — módulo com a conta seguindo a do anterior vai para "Fora" — a D248 decidiu manter: a outra leitura junta matérias certas; caso 110
+  - `[medium]` `[patch]` A-BH8 — "Observação:" para a conta — mesma causa; D246
+  - `[medium]` `[patch]` A-BH9 — linha solta depois do título de seção impede o 1 de recomeçar — rodado: as primeiras matérias do nível iam para "Fora"; D249
+  - `[low]` `[defer]` A-BH10 — "BLOCO II – CONHECIMENTOS ESPECÍFICOS" não abre trecho — matéria falsa à vista; D250
+  - `[low]` `[patch]` A-BH11 — sobras nos testes e no comentário do topo — retiradas; "Ministério Público" fora da lista é limite escrito na D242
+  - `[medium]` `[patch]` A-EC1 — linha comprida sem ponto como sinal da D237 — D245
+  - `[medium]` `[patch]` A-EC2 — linha comprida sem ponto fora dos específicos — D245
+  - `[low]` `[defer]` A-EC3 — "1.1" no meio da linha dos específicos — matéria falsa à vista; D250
+  - `[medium]` `[patch]` A-EC4 — "2. Conhecimentos Específicos" sem dois-pontos vira assunto, e a matéria seguinte também — rodado; D247
+  - `[medium]` `[defer]` A-EC5 — matéria sem conta própria no meio de matérias que a têm — letra da D238; formato misto; D250
+  - `[medium]` `[defer]` A-EC6 — item próprio que coincide com o número seguinte — ambíguo; D250
+  - `[low]` `[reject]` A-EC7 — recusa por falta da conta "1" marca o trecho específico — sem o sinal, a matéria recusada entraria na anterior, o que é pior
+  - `[low]` `[defer]` A-EC8 — módulo genérico com parêntese embaixo — D250
+  - `[low]` `[reject]` A-EC9 — módulo com "Observação:", linha vazia e "1. Nome:" — o próprio revisor o dá como raro
+  - `[false]` `[reject]` A-EC10 — "3. LIBRAS: …" conta como título próprio — é a letra da D232 e do E08-REQ-02, como o revisor diz
+  - `[low]` `[reject]` A-EC11 — depois de "CONHECIMENTOS COMPLEMENTARES", matéria sem conta própria vai para "Fora" — letra da D232, formato misto, à vista
+  - `[low]` `[patch]` A-EC12 — bloco vazio e comentário falso no teste — retirados
+
 ## Design Notes
 
 **D229.** "Todo o resto continua virando espaço" e a D202 não conta espaços: "C++11" e "C++ 11" são iguais hoje e devem continuar; mas diferentes de "C11". Na cópia de referência ficam diferentes. Uma saída: o símbolo guardado engole a pontuação que o segue e deixa um espaço. "+++…a" não pode custar mais que linear.
@@ -199,28 +305,29 @@ Em `app/`. Nunca duas suítes completas de e2e ao mesmo tempo; rode juntos os co
 
 Status: built
 
-**Resumo:** a leitura separa "C", "C++" e "C#", tira o cabeçalho de até quatro linhas, aceita matéria em título de módulo ou bloco e matéria numerada em minúsculas. A linha nova sem nome fica enquanto o foco estiver em qualquer controle dela, na conferência e na tela do edital.
+**Resumo:** a leitura separa "C", "C++" e "C#", tira o cabeçalho de até quatro linhas que diz de quem é o edital, aceita matéria em título de módulo ou bloco e matéria numerada em minúsculas, também em lista sem ponto no fim das linhas. A linha nova sem nome fica enquanto o foco estiver em qualquer controle dela, na conferência e na tela do edital.
 
 **Arquivos:**
-- `app/shared/importar.ts` — D229 a D232 e D236 a D240
-- `app/shared/importar.test.ts` — 74 casos do contrato, casos 75 a 96 das decisões, limites e tempo
+- `app/shared/importar.ts` — D229 a D232, D236 a D240, D242 e D245 a D249
+- `app/shared/importar.test.ts` — 101 casos do contrato, casos 102 a 112 das D245 a D249, limites e tempo
 - `app/web/src/Edital.tsx`, `app/web/src/itens.ts` — D233
 - `app/e2e/importar.spec.ts` — E08-REQ-37 com mouse e teclado; as leituras novas na tela
-- `decisoes-autonomas.md` — D236 a D241, do `epico-decisor`, a pedido da revisão
+- `exemplos-de-edital.md` e a história — casos 75 a 101, contagem e linhas `Decision:` (D244)
+- `decisoes-autonomas.md` — D236 a D250, do `epico-decisor`
 
-**Revisão:** 36 achados. Corrigidos, por causa: 6 médios (portão da Base; itens dos específicos; conta interrompida; módulo como título próprio; módulo em lista; conteúdo numerado depois de seção) e 8 baixos. Adiado: 1 médio (D230 com título ou item repetido em todas as páginas). Recusados, com o motivo no registro acima: BH1, BH5, BH6, BH7, BH12, EC3, EC7, EC9, EC10, IA2 a IA6.
+**Revisão de acompanhamento:** 41 achados, nenhum `high`. Corrigidos, por causa: 5 médios (linha comprida sem ponto; "1. Atualidades." no começo; "Observação:" que parava a conta; linha solta depois do título de seção; "2. Conhecimentos Específicos" sem dois-pontos) e 8 baixos ("CONCURSO DETRAN", seis lacunas de teste e sobras de comentário). Adiados: 8 itens em `deferred`, os da D250; nenhum apaga conteúdo em silêncio. Recusados: 13, com o motivo no registro acima.
 
-**Nova revisão recomendada: sim.** Risco concreto: o código das D236 a D240 (trecho específico, conta que anda e módulo genérico) foi escrito depois da revisão, e nenhuma lente o leu.
+**Nova revisão recomendada: não.** Nenhum achado `high` foi corrigido. O código das D245 a D249 não foi lido por lente independente; cada condição dele tem teste que falha sem ela, conferido por mutação.
 
 **Verificação:**
-- `npm test`: 621 de 621. `npm run typecheck`: sem erro.
-- e2e completo, um build e três partes: 247 de 247 (148, 42 e 57).
-- D233: com a tela de 03d8a37 numa cópia descartável, 12 dos 13 testes de linha vazia falham. O que passa, "o nome que chega com o botão do mouse apertado", guarda um comportamento que já existia.
-- 12 editais inteiros, em duas extrações: a lista de matérias é a mesma em todos; só mudam linhas de tabelas fora do conteúdo programático (CPNU, Paulínia e TRT-2), pela D230.
-- CPU em 300.000 caracteres: maior tempo, 784 ms (`modUm`; antes, 199), com 385 na metade. Sem segunda leitura, perto de antes (`marcadores` 476 → 558; `materias` 340 → 369).
+- `npm test`: 646 de 646. `npm run typecheck`: sem erro.
+- e2e completo, um build e três partes, sobre o código final: 247 de 247 (148, 42 e 57). Depois dele, só entrou um teste unitário.
+- 12 editais inteiros e em recortes, em duas extrações: as 52 leituras são iguais às de antes da história, matérias e "Fora".
+- CPU em 300.000 caracteres: maior tempo, 840 ms (`modUm`; antes, 192), com 414 na metade. Sem segunda leitura, perto de antes (`marcadores` 509 → 500; `materias` 391 → 435). Cabeçalho de quatro linhas, 242 → 127.
 - `git diff --stat 03d8a37 -- app/server app/web/src/lembrete.ts app/e2e/app.ts`: vazio.
 
 **Riscos que ficam:**
-- As D230 a D232 e as D236 a D240 têm evidência fraca: nenhum dos 12 editais traz matéria em título de módulo ou numerada em minúsculas.
+- As D230 a D232, D236 a D240, D242, D243 e D245 a D249 têm evidência fraca: nenhum dos 12 editais traz matéria em título de módulo ou numerada em minúsculas.
+- "Todos os cargos", sem ponto, logo acima de "1. …", ainda deixa em "Fora" as matérias numeradas de antes (primeiro item de `deferred`).
+- Os casos 102 a 112 não estão no contrato, nem as D245 a D250 nas Notes da história: a autorização desta rodada ia até o 101 e a D244.
 - A troca de janela é simulada no e2e, porque o navegador de teste não perde o foco.
-- O módulo genérico em texto cuja primeira matéria veio em maiúsculas continua matéria, e não seção: desvio pequeno da letra da D240, para o conteúdo não ir para "Fora"; sem teste próprio.
