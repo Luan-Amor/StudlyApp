@@ -2,7 +2,7 @@
 
 Decisões do agente, por delegação do usuário. A numeração começa em D201 porque o épico 7 cria decisões ao mesmo tempo. Caminhos sem prefixo partem de `_bmad-output/initiative-app-estudos-concursos/`; `app/` parte da raiz do projeto. O contrato dos testes da leitura é [exemplos-de-edital.md](exemplos-de-edital.md).
 
-Para o usuário rever: D201 (acrescentar ou trocar), D202 (itens de mesmo nome), D206 (assunto sem subitem), D208 (Base já marcada), D214 com D223 (nome da matéria em maiúsculas), D230 a D232 com D236 a D240 (cabeçalho de várias linhas, título de módulo e matéria numerada) e D234 (nomes do que sai).
+Para o usuário rever: D201 (acrescentar ou trocar), D202 (itens de mesmo nome), D206 (assunto sem subitem), D208 (Base já marcada), D214 com D223 (nome da matéria em maiúsculas), D230 a D232 com D236 a D240 (cabeçalho de várias linhas, título de módulo e matéria numerada) D234 (nomes do que sai), D251 com D257 (o que saiu e volta antes de salvar, e as frases da conta), D255 ("Conhecimentos Específicos" numerado) e D259 (o que muda durante o salvamento).
 
 Nenhuma decisão muda o esquema do banco nem a API: a leitura roda no navegador, e a gravação usa `salvarEdital` como está.
 
@@ -36,7 +36,7 @@ Nenhuma decisão muda o esquema do banco nem a API: a leitura roda no navegador,
 - Pergunta: Quando um item do texto é o mesmo que já está no edital? O que ele mantém? E os nomes repetidos no texto?
 - Decisão:
   - **Comparação:** iguais depois de tirar acentos, passar a minúsculas, trocar tudo o que não é letra ou número por espaço e juntar espaços. "LÍNGUA PORTUGUESA" = "Língua portuguesa."; "Português" ≠ "Língua Portuguesa"; "Lei 8.112/90" ≠ "Lei nº 8.112/1990". Sem semelhança nem sinônimo. ("+" e "#" colados a uma letra contam: D229.)
-  - **Onde procura:** matéria com matéria; assunto só dentro da matéria casada; tópico só dentro do assunto casado. Só no edital que está na tela: item retirado nunca volta por nome (D18, D25). Com nomes repetidos no edital, casa com o primeiro. (E os outros iguais também ficam: D226.)
+  - **Onde procura:** matéria com matéria; assunto só dentro da matéria casada; tópico só dentro do assunto casado. Só no edital que está na tela: item retirado nunca volta por nome (D18, D25). (Na edição, procura também no que está salvo e saiu da tela sem salvar: D251.) Com nomes repetidos no edital, casa com o primeiro. (E os outros iguais também ficam: D226.)
   - **Quem casa** mantém id, registros, peso, Base e **o nome como já está no cadastro**.
   - **Acrescentar:** a matéria casada recebe no fim só os assuntos que faltam, e o assunto casado, só os tópicos que faltam. Matéria nova entra no fim. A ordem do que já existia não muda.
   - **Trocar:** a ordem é a do texto. Sai o que não casou. (Item sem nome fica: D225.) Exceção: se o texto traz o assunto casado sem subitem, os tópicos que ele já tinha ficam.
@@ -217,7 +217,7 @@ Nenhuma decisão muda o esquema do banco nem a API: a leitura roda no navegador,
 - Decisão: Nos dois modos, depois de "Usar este edital" aparece a barra que já existe: "Edital importado: 12 matérias, 140 assuntos e 90 tópicos." com "Desfazer". Os números são os do edital como ficou.
   - "Desfazer" devolve o edital **inteiro** de antes da importação, com os mesmos ids; no primeiro acesso, grava de novo.
   - (Foco depois de "Desfazer" e barra de uma exclusão anterior à importação: D219.) A barra some na **primeira mudança no edital** depois da importação, ao excluir outro item, ao trocar de passo ou aba e ao salvar.
-  - Depois de salvar na edição não há volta pela tela (D25); o aviso da D201 diz isso antes.
+  - Depois de salvar na edição não há volta pela tela (D25); o aviso da D201 diz isso antes. (Barra e salvamento em andamento: D259.)
   - Na conferência, excluir mostra a mesma barra de hoje, só para a lista em memória. Ela some ao sair da conferência.
 - Motivo: No primeiro acesso a troca grava na hora, e refazer um edital digitado custaria horas. A barra some na primeira mudança porque devolver o edital inteiro apagaria os pesos digitados depois.
 - Descartadas: sem volta no primeiro acesso — perda grande por um clique; barra até a próxima exclusão — apagaria o que veio depois; confirmação antes de gravar — a conferência já é a confirmação.
@@ -354,7 +354,7 @@ Nenhuma decisão muda o esquema do banco nem a API: a leitura roda no navegador,
 ## D220 — Resumo quando nada entra nem sai
 - Data: 2026-12-25 · Marcação: segura · Ticket: história 2
 - Pergunta: Que resumo vale quando só mudam a ordem, um nome, um peso ou a Base?
-- Decisão: O resumo compara a lista em conferência com o edital de antes, igual nos dois modos:
+- Decisão: O resumo compara a lista em conferência com o edital de antes, igual nos dois modos: (Na edição, conta também o que está salvo e já tinha saído da tela: D257.)
 
   | Caso | Resumo |
   | --- | --- |
@@ -375,7 +375,7 @@ Nenhuma decisão muda o esquema do banco nem a API: a leitura roda no navegador,
 
 ## D221 — Quando cada aviso de saída aparece
 - Data: 2026-12-25 · Marcação: segura · Ticket: história 2
-- (Condições e textos trocados pelas D227, D228 e D235.)
+- (Condições e textos trocados pelas D227, D228 e D235; valem também para o que já tinha saído da tela sem salvar: D257.)
 - Pergunta: "Se alguma só mudou de nome…" aparece quando só saem assuntos ou tópicos? Os avisos de registros e de blocos aparecem para item que nunca foi salvo?
 - Decisão:
 
@@ -461,7 +461,7 @@ Nenhuma decisão muda o esquema do banco nem a API: a leitura roda no navegador,
 - Data: 2026-12-26 · Marcação: segura · Ticket: história 2
 - Pergunta: Matéria, assunto ou tópico sem nome, com algo dentro, conta para a pergunta e o resumo? Sai em "Trocar"? "Entra" se ganhar nome?
 - Decisão: **Item sem nome não participa da importação: ela não o tira, não o casa e não o conta.**
-  - **Pergunta e resumo novo** só aparecem com pelo menos uma matéria **com nome** em tela. Se só há matéria sem nome, vale o resumo da história 1 ("Encontrei …"), e o texto entra como em "Acrescentar": os dois modos dariam a mesma lista.
+  - **Pergunta e resumo novo** só aparecem com pelo menos uma matéria **com nome** em tela. Se só há matéria sem nome, vale o resumo da história 1 ("Encontrei …"), e o texto entra como em "Acrescentar": os dois modos dariam a mesma lista. (Na edição, com matérias salvas excluídas, somam-se a frase e os avisos do que sai: D258.)
   - **"Acrescentar":** o item sem nome fica onde está. **"Trocar":** fica no fim da lista do pai (matéria no fim do edital; assunto no fim da matéria), com tudo o que tem dentro.
   - Assunto sem nome dentro de matéria que sai vai com ela. Tópico sem nome é sempre vazio, e assunto ou matéria sem nome e sem nada sai ao abrir (D224).
   - **Ganhou nome na conferência:** entra na conta, com o que tem nome dentro dele. **Foi excluído sem nome:** não conta como saída; o resumo é o de "Nada entra nem sai…".
@@ -612,7 +612,7 @@ Nenhuma decisão muda o esquema do banco nem a API: a leitura roda no navegador,
 - Pergunta: Que outros textos da história 2 não são verdadeiros em todos os casos?
 - Decisão:
   - **Nome renomeado e não salvo.** O texto casa com o nome em tela, e não com o do cadastro. A frase da D221 passa a ser: "Se alguma só mudou de nome, volte ao texto e ponha o nome acima no lugar do novo, em maiúsculas se os outros títulos vierem assim. Assim ela continua a mesma." O cuidado com as maiúsculas evita que o título deixe de ser lido como matéria. Aparece se sai pelo menos uma matéria sem outra de mesmo nome na lista (D226).
-  - **Tópicos que ficam em "Trocar".** "O que não estiver no texto sai" não vale para os tópicos do E08-REQ-33. A conferência avisa: "Onde o texto não traz os tópicos de um assunto, ficaram os que ele já tinha." Só em "Trocar", se ficou assim algum tópico de nome diferente do nome do assunto. É fixo desde a montagem, junto dos avisos da D217.
+  - **Tópicos que ficam em "Trocar".** "O que não estiver no texto sai" não vale para os tópicos do E08-REQ-33. A conferência avisa: "Onde o texto não traz os tópicos de um assunto, ficaram os que ele já tinha." Só em "Trocar", se ficou assim algum tópico de nome diferente do nome do assunto. (Também em "Acrescentar", se o assunto voltou com esses tópicos: D251.) É fixo desde a montagem, junto dos avisos da D217.
   - **Nome sem letra nem número** ("…") não casa com nada: em "Trocar" sai, conta e aparece em "O que sai". Ele não é tratado como repetido.
 - Motivo: Quem segue a instrução precisa conseguir o que ela promete, e quem escolhe "Trocar" precisa saber por que restaram tópicos que o texto não traz.
 - Descartadas: mudar a descrição de "Trocar" — ficaria longa, e a exceção é de alguns editais; avisar a cada assunto — dezenas de linhas.
@@ -802,6 +802,7 @@ Nenhuma decisão muda o esquema do banco nem a API: a leitura roda no navegador,
 
 ## D245 — Matéria numerada depois de linha comprida sem ponto
 - Data: 2026-12-26 · Marcação: revisar · Ticket: história 3
+- (Exceção, número que é da palavra de cima: D253.)
 - Pergunta: Matéria numerada precisa que a linha anterior termine frase ou seja curta (D232, pela D205, parte 2(d))?
 - Decisão: **Não.** Na matéria numerada da segunda leitura, basta continuar o número. A linha que termina aberta (preposição, "e", vírgula, traço ou parêntese) continua impedindo. "Nome:" sem número segue a D205, sem mudança. Corrige a D232 nesse ponto.
 - Motivo: Lista sem ponto no fim das linhas é comum, e o texto inteiro virava uma matéria só, com tudo colado num assunto. O número já faz o papel do ponto. Nos específicos, a mesma recusa era tomada por sinal de itens (D237).
@@ -820,6 +821,7 @@ Nenhuma decisão muda o esquema do banco nem a API: a leitura roda no navegador,
 
 ## D246 — A conta anda pelas linhas que ficam em "Fora"
 - Data: 2026-12-26 · Marcação: revisar · Ticket: história 3
+- (Logo abaixo de título, o 1 não recomeça: D254. Condições sem uso retiradas: D261.)
 - Pergunta: A conta da D238 vale para linha numerada sem matéria aberta ("1. Atualidades." no começo) ou dentro de "Observação:"?
 - Decisão: **Sim**, na segunda leitura. A linha fica em "Fora", e a conta passa a valer dela, com as condições da D238.
   - Sem matéria aberta, uma linha "1. …" que não serve de matéria **recomeça** a conta em 1, também depois de título de seção.
@@ -842,6 +844,7 @@ Nenhuma decisão muda o esquema do banco nem a API: a leitura roda no navegador,
 
 ## D247 — "2. Conhecimentos Específicos" sozinho na linha
 - Data: 2026-12-26 · Marcação: revisar · Ticket: história 3
+- (Estreitada pela D255: só "Conhecimentos Específicos", e só com matéria aberta.)
 - Pergunta: Numerado, em minúsculas e sem dois-pontos, é título de seção ou item?
 - Decisão: **Título de seção**, na segunda leitura, se a primeira matéria do texto não veio em maiúsculas e a linha tem só o número de um nível e um dos nomes "Conhecimentos…" da D205, parte 3, sem pontuação no fim. Vale o mesmo que com dois-pontos. Com mais palavras ("3. Conhecimentos básicos de redes") ou com ponto no fim, continua item.
 - Motivo: Hoje o título e a primeira matéria específica viram assuntos de Língua Portuguesa.
@@ -890,6 +893,7 @@ Nenhuma decisão muda o esquema do banco nem a API: a leitura roda no navegador,
 
 ## D250 — Casos 102 a 112 e o que fica adiado
 - Data: 2026-12-26 · Marcação: segura · Ticket: história 3
+- ("Todos os cargos" sem ponto: resolvido pela D252.)
 - Pergunta: Os casos das D245 a D249 entram no contrato? As outras formas achadas pela revisão são corrigidas agora?
 - Decisão:
   - **Casos 102 a 112: devem entrar em `exemplos-de-edital.md`**, pelo motivo da D244, quando o coordenador autorizar passar do 101. Até lá, ficam em app/shared/importar.test.ts, com a mesma entrada e saída. Ao entrar, saem as cópias unitárias, e a contagem vai a 112. Os casos 104 e 110 já passam no código do commit 4725d80 e servem de proteção; os outros nove o reprovam.
@@ -906,3 +910,187 @@ Nenhuma decisão muda o esquema do banco nem a API: a leitura roda no navegador,
 - Descartadas: corrigir agora — mais regras sem edital real que as peça; deixar os casos só nos testes unitários — o contrato fica incompleto.
 - Fontes: exemplos-de-edital.md; D237, D238, D240, D244; formas adiadas conferidas na cópia descartável, com leitura igual à do commit 4725d80.
 - Para trocar: cada forma adiada vira uma decisão própria, com edital real que a mostre.
+
+## D251 — O que saiu da tela e volta antes de salvar
+- Data: 2026-12-26 · Marcação: revisar · Ticket: correção A (R1)
+- Pergunta: Na edição, uma importação ou exclusão tira um item, e outra o traz de volta antes de "Salvar edital". Ele é o mesmo?
+- Decisão: **Sim.** Importar em duas partes dá os mesmos vínculos que importar tudo de uma vez. A importação recebe também o edital salvo.
+  - **Guardado** é o item salvo cujo id não está em lugar nenhum da tela. Ele é procurado dentro dos mesmos pais; o pai é o mesmo pelo id, ainda que renomeado na tela.
+  - **Ordem:** o texto casa primeiro com a tela, pelo nome em tela (D235). Só procura entre os guardados se a tela não tem igual, ou se todos os iguais dela já são salvos (repetidos: D226).
+  - **O que volta** é o próprio item: id, nome, peso, Base, registros e, na matéria, os blocos. Entra no fim da lista do pai em "Acrescentar" e na ordem do texto em "Trocar".
+  - **Volta só em parte:** dentro da matéria que volta, voltam só os assuntos e tópicos que o texto traz. Os outros continuam fora e contam como saída. Assunto que volta sem subitem no texto traz todos os tópicos salvos, com o aviso da D235, agora também em "Acrescentar".
+  - **Assunto ou tópico** que saiu sozinho de um pai que ficou volta pela mesma regra. Se o assunto está na tela e o texto o traz sem subitem, o tópico excluído continua fora.
+  - **Repetidos (D226):** voltam todos os guardados iguais que o texto cobre; de matéria repetida sem assunto coberto, só a primeira.
+  - **Renomeado na tela:** o id dele está na tela, então ele não é guardado e nunca se duplica. O texto com o nome antigo cria item novo, como hoje.
+  - **Tópico de mesmo nome (D206):** se já existe um guardado, volta ele.
+  - **Matéria excluída à mão, com ou sem a barra "Desfazer" à espera:** vale o mesmo.
+  - **Digitar à mão** o nome de um item excluído continua a criar item novo (D18), e o texto casa com esse digitado. O salvo aparece em "O que sai", com "(há outra com esse nome na lista)".
+  - **Depois de "Desfazer" ou "Descartar alterações":** a tela volta, e a referência continua a ser o último salvo.
+  - **Primeiro acesso:** sem mudança. Cada importação já grava, então o que saiu já saiu do edital salvo; ainda não há registros nem blocos, e "Desfazer" devolve o anterior. Peso e Base da matéria que volta depois são informados de novo.
+  - O non-goal do épico passa a ser lido como "trazer de volta, pelo nome, item que já saiu do edital **salvo**".
+- Motivo: Quem cola por partes não vê diferença entre as duas ordens, e perder registros e blocos por causa da ordem é o pior erro desta tela. Até salvar, nada saiu do banco.
+- Teste que muda: em app/e2e/juntar.spec.ts, "não volta pelo nome: a importada é nova" passa a esperar o mesmo id, o peso 25 já preenchido e "Voltam …".
+- Descartadas: guardar em tela uma lista do que saiu — outro estado para manter em dia; casar só com o salvo — um nome corrigido na tela viraria item novo; casar também ao digitar — muda a exclusão do épico 4, e a letra digitada pela metade casaria; procurar nos retirados do banco — pede API nova e contraria o non-goal.
+- Fontes: app/shared/juntar.ts; app/server/cadastro.ts (`salvarEdital`); D18, D25, D202, D226. Protótipo em cópia descartável: 41 testes de juntar passam; sorteio de 1.200 editais, com até 3 importações e exclusões entre elas, sem id repetido e sem item novo no lugar de um guardado; o código atual reprova o mesmo sorteio.
+- Para trocar: não passar o edital salvo à importação volta à regra anterior.
+
+## D252 — Título em minúsculas logo acima das matérias numeradas
+- Data: 2026-12-26 · Marcação: segura · Ticket: correção B (R3)
+- Pergunta: "Conteúdo Programático", "Disciplinas:" ou "Todos os cargos" acima de "1. Língua Portuguesa: …" é matéria?
+- Decisão: **Não: é o título das matérias numeradas e fica em "Fora"**, se está sozinho na linha, não é nome que autoriza (D236) e a linha de baixo é "1. Nome: …" com nome que autoriza. É a regra que a D240 já dá ao módulo genérico.
+- Motivo: Hoje ele vira a única matéria, com todas as outras como assuntos.
+- Casos (entram no contrato):
+
+  | # | Entrada | Saída |
+  | --- | --- | --- |
+  | 113 | `Conteúdo Programático⏎1. Língua Portuguesa: Crase.⏎2. Informática: Redes. Dados.` | **Língua Portuguesa** (Base): Crase *(=)*<br>**Informática**: Redes / Dados *(=)*<br>Fora: Conteúdo Programático |
+  | 114 | `Disciplinas:⏎1. Língua Portuguesa: Crase.⏎2. Informática: Redes.` | **Língua Portuguesa** (Base): Crase *(=)*<br>**Informática**: Redes *(=)*<br>Fora: Disciplinas: |
+  | 115 | `NÍVEL MÉDIO⏎1. Língua Portuguesa: Crase.⏎2. Informática: Redes.⏎NÍVEL SUPERIOR⏎Todos os cargos⏎1. Língua Portuguesa: Vírgula.⏎2. Raciocínio Lógico: Conjuntos.` | **Língua Portuguesa** (Base): Crase / Vírgula *(=)*<br>**Informática**: Redes *(=)*<br>**Raciocínio Lógico** (Base): Conjuntos *(=)*<br>Fora: NÍVEL MÉDIO / NÍVEL SUPERIOR / Todos os cargos |
+  | 116 | `Língua Portuguesa⏎1. Português: variação.⏎2. Crase: uso.` | **Língua Portuguesa** (Base): Português: variação / Crase: uso *(=)* |
+  | 117 | `Conteúdo Programático⏎1. Informática: Redes.⏎2. Língua Portuguesa: Crase.` | **Conteúdo Programático**: Informática: Redes / Língua Portuguesa: Crase *(=)* |
+  | 118 | `Informática: 1 Redes.⏎Comunicação⏎1. Língua Portuguesa: Crase.⏎2. Redação: Coesão.` | **Informática**: Redes *(=)*<br>**Comunicação**: Língua Portuguesa: Crase / Redação: Coesão *(=)* |
+- Limites aceitos: com outra matéria em primeiro lugar (caso 117), continua como hoje. "TODOS OS CARGOS" em maiúsculas não muda. Só com matérias numeradas embaixo, "Comunicação" também vai para "Fora".
+- Descartadas: lista de títulos conhecidos — cada edital usa o seu; tratar toda linha solta em minúsculas como título — perde matérias.
+- Fontes: app/shared/importar.ts (`lerTitulo`, `comecaMateriasNumeradas`); D232, D236, D240; 12 atos, 52 recortes, sem mudança.
+- Para trocar: uma condição em `lerTitulo`.
+
+## D253 — Número que é da palavra que acabou a linha de cima
+- Data: 2026-12-26 · Marcação: segura · Ticket: correção B (R5)
+- Pergunta: Em "…, Título⏎3 Municípios: competências.", o 3 é de matéria?
+- Decisão: **Não**, se a linha de cima acaba em palavra que pede número ("Título", "nº", "Lei"; a lista `REFERENCIA`, que já existe) e o número vem **sem** ponto, parêntese ou traço. A linha também não anda a conta. Logo abaixo de título de seção, a regra não vale. Fora isso, a D245 fica.
+- Motivo: Hoje nasce a matéria "Municípios", e a verdadeira número 3 se perde.
+- Casos (entram no contrato):
+
+  | # | Entrada | Saída |
+  | --- | --- | --- |
+  | 119 | `1. Língua Portuguesa: Crase.⏎2. Direito Constitucional: direitos fundamentais, organização do Estado, Título⏎3 Municípios: competências.⏎3. Informática: Redes.⏎4. Ética: Valores.` | **Língua Portuguesa** (Base): Crase *(=)*<br>**Direito Constitucional**: Direitos fundamentais, organização do Estado, Título 3 Municípios: competências *(=)*<br>**Informática**: Redes *(=)*<br>**Ética**: Valores *(=)* |
+  | 120 | `CONHECIMENTOS GERAIS⏎1 Língua Portuguesa: Crase.⏎CONHECIMENTOS ESPECÍFICOS⏎1 Direito Constitucional: direitos fundamentais, organização do Estado, Título⏎2 Municípios: competências.⏎2 Direito Civil: Bens.` | **Língua Portuguesa** (Base): Crase *(=)*<br>**Direito Constitucional**: Direitos fundamentais, organização do Estado, Título 2 Municípios: competências *(=)*<br>**Direito Civil**: Bens *(=)*<br>Fora: CONHECIMENTOS GERAIS / CONHECIMENTOS ESPECÍFICOS |
+  | 121 | `1. Língua Portuguesa: interpretação de textos, hierarquia das normas, constituição, decreto e lei⏎2. Informática: Redes.` | **Língua Portuguesa** (Base): Interpretação de textos, hierarquia das normas, constituição, decreto e lei *(=)*<br>**Informática**: Redes *(=)* |
+- Descartadas: recusar qualquer número depois dessas palavras — estraga o caso 121, hoje certo; voltar atrás na D245 — perde matérias de editais reais.
+- Fontes: app/shared/importar.ts (`REFERENCIA`, `lerNumerada`, `separarMaterias`); D238, D245.
+- Para trocar: a função que decide se o número é da palavra de cima.
+
+## D254 — O 1 logo abaixo de um título
+- Data: 2026-12-26 · Marcação: segura · Ticket: correção B (R4)
+- Pergunta: Em "1. Língua Portuguesa:⏎1. Português: variação.", o segundo 1 recomeça as matérias?
+- Decisão: **Não.** Logo abaixo de um título, o 1 é conteúdo dele.
+- Motivo: Hoje "Língua Portuguesa" vai para "Fora", e o conteúdo dela vira outra matéria.
+- Casos (entram no contrato):
+
+  | # | Entrada | Saída |
+  | --- | --- | --- |
+  | 122 | `1. Língua Portuguesa:⏎1. Português: variação.⏎2. Crase: uso.` | **Língua Portuguesa** (Base): Português: variação / Crase: uso *(=)* |
+- Limite aceito: "1. Matemática:⏎1. Raciocínio Lógico: x.⏎2. Língua Portuguesa: Crase." é recusado, como antes da história 3.
+- Descartadas: esperar o fim do texto para decidir — mais um estado na leitura.
+- Fontes: app/shared/importar.ts (`lerNumerada`); D246.
+- Para trocar: uma condição em `lerNumerada`.
+
+## D255 — "2. Conhecimentos…" sozinho na linha: só os específicos
+- Data: 2026-12-26 · Marcação: revisar · Ticket: correção B (R8, R9)
+- Pergunta: Que nomes "Conhecimentos…", numerados e sem dois-pontos, são título de seção?
+- Decisão: Só **"Conhecimentos Específicos"**, e só depois de uma matéria aberta. "Básicos" e "Gerais" numerados e sem dois-pontos voltam a ser item. No alto do texto, a linha segue a regra comum e fica em "Fora". Estreita a D247.
+- Motivo: A regra larga estragava textos comuns, e a forma protegida pela D247 é a dos específicos. Resolve R8 e R9 com uma exceção menor.
+- Casos (entram no contrato):
+
+  | # | Entrada | Saída |
+  | --- | --- | --- |
+  | 123 | `1. Conhecimentos Específicos⏎1. Língua Portuguesa: Crase.⏎2. Informática: Redes.` | **Língua Portuguesa** (Base): Crase *(=)*<br>**Informática**: Redes *(=)*<br>Fora: 1. Conhecimentos Específicos |
+  | 124 | `1. Língua Portuguesa: itens abaixo.⏎1. Crase.⏎2. Conhecimentos básicos⏎3. Regência.⏎2. Informática: Redes.` | **Língua Portuguesa** (Base): Itens abaixo / Crase / Conhecimentos básicos / Regência *(=)*<br>**Informática**: Redes *(=)* |
+  | 125 | `1. Conhecimentos Básicos⏎1. Língua Portuguesa: Crase.⏎2. Conhecimentos Específicos⏎1. Direito Penal: Crime.⏎2. Direito Civil: Bens.` | **Língua Portuguesa** (Base): Crase *(=)*<br>**Direito Penal**: Crime *(=)*<br>**Direito Civil**: Bens *(=)*<br>Fora: 1. Conhecimentos Básicos / 2. Conhecimentos Específicos |
+  | 126 | `1. Conhecimentos Específicos⏎1. Direito Penal: Crime.⏎2. Conhecimentos Gerais⏎1. Língua Portuguesa: Crase.` | **Direito Penal**: Crime / Conhecimentos Gerais *(=)*<br>**Língua Portuguesa** (Base): Crase *(=)*<br>Fora: 1. Conhecimentos Específicos |
+- Limite aceito: específicos antes de gerais (caso 126): o título vira um item de Direito Penal, à vista, e nenhuma matéria se perde.
+- Descartadas: tirar a D247 inteira — reprova o caso 108; somar condições para básicos e gerais — mais exceções sem edital real.
+- Fontes: app/shared/importar.ts (`lerTitulo`); D205, D236, D247.
+- Para trocar: o nome aceito em `lerTitulo`.
+
+## D256 — Assunto sem nome com subitens
+- Data: 2026-12-26 · Marcação: segura · Ticket: correção B (R7)
+- Pergunta: Em "...: reticências; supressão.", o nome do assunto é só símbolo. O que ocorre com os subitens?
+- Decisão: **Cada subitem com nome vira assunto.** Hoje eles somem, sem aparecer em "Fora", contra a D216.
+- Casos (entram no contrato):
+
+  | # | Entrada | Saída |
+  | --- | --- | --- |
+  | 127 | `PORTUGUÊS⏎Sinais de pontuação⏎...: reticências; supressão.` | **Português** (Base): Sinais de pontuação / Reticências / Supressão *(=)* |
+- Descartadas: mandar para "Fora" — tira conteúdo lido certo; criar assunto sem nome — não é salvo.
+- Fontes: app/shared/importar.ts (`Assuntos.juntar`); D216, D218.
+- Para trocar: uma linha em `Assuntos.juntar`.
+
+## D257 — O que entra, volta e sai, contra a tela e contra o salvo
+- Data: 2026-12-26 · Marcação: revisar · Ticket: correção A (R1)
+- Pergunta: Contra o que a conferência conta, se parte do edital salvo já saiu da tela?
+- Decisão: Na edição, contra a **tela e o salvo juntos**. Cada item com nome cai em um grupo só:
+
+  | Grupo | Condição | Texto |
+  | --- | --- | --- |
+  | Entra | na lista; não estava na tela nem no salvo | "Entram 1 matéria, 1 assunto e 1 tópico." |
+  | Volta | na lista e no salvo; não estava na tela | "Voltam 1 matéria, 1 assunto e 1 tópico." / "Volta 1 tópico." |
+  | Sai | estava na tela; não está na lista | "Saem 1 matéria, 1 assunto e 1 tópico." / "Sai 1 tópico." |
+  | Já tinha saído | está no salvo; não estava na tela nem está na lista | "Antes desta importação, já tinham saído 1 matéria, 1 assunto e 1 tópico, que saem ao salvar." / "Antes desta importação, já tinha saído 1 tópico, que sai ao salvar." |
+
+  - As frases vêm nessa ordem, e grupo com zero não aparece. "O que já estava no edital continua." só fecha o resumo se os dois últimos grupos estão em zero e algo entra ou volta.
+  - Se só o último grupo tem itens, o começo é "Esta importação não muda nada." (lista igual à tela) ou "Esta importação só muda a ordem ou o que você corrigiu aqui."
+  - "Nada muda: …" e "Nada entra nem sai do edital. …" só aparecem com os quatro grupos em zero.
+  - **"O que sai (n)"** e os avisos 1 a 7 valem para "Sai" e "Já tinha saído" juntos; n é a soma dos dois, sem repetir item. O item que já tinha saído aparece dentro do pai dele, com o nome salvo. O aviso 2 vale: pôr o nome no texto traz a matéria de volta.
+  - No primeiro acesso, nada muda: só há "Entra" e "Sai".
+- Motivo: Na segunda parte, a tela dizia "O que já estava no edital continua." com uma matéria inteira para sair. Separar "já tinha saído" evita parecer que a segunda importação tira algo de novo.
+- Descartadas: contar só contra o salvo — uma matéria digitada e não salva sairia sem aviso; somar tudo em "Saem" — assusta quem só acrescentou; avisar só ao salvar — tarde para voltar ao texto.
+- Fontes: app/shared/juntar.ts (`diferenca`, `textoResumo`, `avisosDeSaida`); D220, D221, D227, D234. No sorteio da D251, todo item salvo que o salvamento tira estava em "O que sai", e nenhuma frase disse que tudo continua.
+- Para trocar: só textos, na função do resumo.
+
+## D258 — Todas as matérias excluídas e não salvas
+- Data: 2026-12-26 · Marcação: segura · Ticket: correção A (R1)
+- Pergunta: Na edição, com todas as matérias salvas excluídas da tela, a importação pergunta e avisa?
+- Decisão: **Não pergunta, mas avisa.** Os dois modos dariam a mesma lista (D225). O resumo é "Encontrei 1 matéria, 1 assunto e 1 tópico. Confira e corrija o que for preciso.", seguido, se for o caso, da frase "Antes desta importação, já tinham saído …, que saem ao salvar.". "O que sai (n)" e os avisos aparecem. O item de mesmo nome volta com o vínculo (D251).
+- Motivo: É o caminho de quem apaga tudo para colar o edital de novo, o que mais perde registros. O texto da história 1 fica.
+- Teste que muda: em app/e2e/importar.spec.ts, o resumo exato de três testes (linhas 142, 185 e 235 no commit 38c6ebc) ganha, na edição, a frase do que já tinha saído. Nenhuma outra asserção desse arquivo muda.
+- Descartadas: perguntar — escolha sem efeito; trocar "Encontrei" por "Entram" e "Voltam" — muda a história 1 sem ganho.
+- Fontes: app/web/src/Importar.tsx (`temEdital`, `dif`); D225.
+- Para trocar: a condição de `dif`.
+
+## D259 — O que muda na tela durante "Salvar edital"
+- Data: 2026-12-26 · Marcação: revisar · Ticket: correção A (R2)
+- Pergunta: O que ocorre com o que o usuário muda entre o clique em salvar e a resposta?
+- Decisão: **Fica na tela, como não salvo.** A resposta vale só para o que foi enviado no clique. Vale para "Edital", "Data da prova", "Semana-tipo" e o que "Meu ciclo" pede.
+  - O **salvo** passa a ser a resposta, só na seção enviada, com as mesmas chaves dos itens enviados.
+  - **Nada mudou depois do clique:** a tela recebe a resposta, como hoje, com "Alterações salvas.". Campo, foco e matéria escolhida ficam no lugar.
+  - **Algo mudou:** a tela fica como está e só recebe os ids novos. O texto é "Alterações salvas. O que você mudou depois ainda não foi salvo.", e a aba mostra "(não salvo)".
+  - Peso, nome, item novo e item excluído depois do clique ficam como o usuário deixou; o excluído fica no salvo e sai só no salvamento seguinte.
+  - **"Descartar alterações"** depois do clique conta como mudança: a tela fica com o edital de antes, "(não salvo)". Descartar de novo leva ao que foi salvo.
+  - **Barra "Desfazer"** que já existia no clique some, como hoje. A que nasceu depois fica, e o item guardado nela recebe os ids da resposta.
+  - **"Desfazer"** acionado depois do clique, de exclusão ou de importação: a tela fica com o devolvido, "(não salvo)". Ao salvar, o que o servidor tirou volta com o mesmo id e os registros. Os blocos da matéria que chegou a sair não voltam; o ciclo refeito cria outros.
+  - **Falha ou recusa:** a tela e as mudanças ficam, com o aviso de hoje.
+- Motivo: Hoje a resposta apaga o que foi digitado e diz que salvou.
+- Descartadas: travar a tela durante o pedido — tira o foco e interrompe quem digita; salvar de novo sozinho — a edição só grava com clique; juntar a resposta com a tela campo a campo — mais regras para o mesmo fim.
+- Fontes: app/web/src/App.tsx (`salvarAba`); app/web/src/api.ts (`mapaIds`, `aplicarIds`); app/server/cadastro.ts; D25, D210. Protótipo com o servidor: 800 sequências sorteadas de 4 salvamentos, sem id trocado nem repetido. Os e2e existentes passam na cópia, menos os citados como "Teste que muda" nas D251, D258 e D260. Em "Meu ciclo", a mudança durante o pedido não foi exercitada.
+- Para trocar: o texto é uma frase; a regra, uma condição no fim do salvamento.
+
+## D260 — Segundo clique, troca de aba e saída durante o salvamento
+- Data: 2026-12-26 · Marcação: segura · Ticket: correção A (R2)
+- Pergunta: E se o usuário salva de novo, troca de aba, sai ou abre a importação antes da resposta?
+- Decisão:
+  - **Segundo clique em salvar:** espera a resposta e então salva a mesma aba como estiver na tela. Fica no máximo um à espera; sair da edição o cancela.
+  - **Trocar de aba:** a resposta mexe só na seção enviada. A outra aba não mostra "Alterações salvas."; o nome da aba salva perde "(não salvo)". Falha ou recusa aparece onde o usuário estiver, e "Tentar de novo" salva a aba que falhou.
+  - **Sair:** a resposta atualiza só o salvo e não traz o usuário de volta, nem em "Meu ciclo". "Editar cadastro" espera a resposta para abrir com o que foi salvo.
+  - **"Meu ciclo":** sem mudança depois do clique, abre o ciclo, como hoje. Com mudança, fica nos campos, com a frase da D259.
+  - **"Colar o texto do edital":** continua a esperar. A importação congela a tela e o salvo, e aberta antes compararia com um salvo velho.
+- Motivo: Dois pedidos em paralelo mandam o item novo sem id duas vezes, e o segundo tira o primeiro do edital. Uma fila resolve sem API nova.
+- Teste que muda: em app/e2e/juntar.spec.ts, "com dois "Salvar edital" à espera" passa a ver um pedido por vez.
+- Descartadas: ignorar o segundo clique — o usuário acharia que salvou; desativar o botão — tira o foco do teclado; deixar abrir a edição antes da resposta — salvar de novo desfaria o que acabou de ser gravado.
+- Fontes: app/web/src/App.tsx (`salvarAba`, `acompanhar`, `abrirImportacao`, `entrarEdicao`, `tentarDeNovo`); D219.
+- Para trocar: a fila fica em volta de `salvarAba`.
+
+## D261 — Condições da leitura que ficam, e o que continua adiado
+- Data: 2026-12-26 · Marcação: segura · Ticket: correção B (R6, R10)
+- Pergunta: Quais condições das D246 e D247 têm um texto que as exige? R8, R9 e R10 entram?
+- Decisão:
+  - **Saem, sem mudar a leitura:** em `lerTitulo`, "não veio marcada" e "sem dois-pontos"; em `separarMaterias`, a guarda da matéria aberta no recomeço da conta e na numeração própria, e as duas guardas de número vazio; em `seguido`, a de conta em zero.
+  - **Fica só a condição com um texto que a protege.** Além dos casos do contrato, 15 testes unitários em app/shared/importar.test.ts, um por condição. Tirar cada condição reprova ao menos um caso ou teste.
+  - **R8 e R9:** resolvidos pela D255 (casos 123 e 124).
+  - **R10:** adiado. "Conhecimentos Específicos⏎Para todos os cargos.⏎1. Língua Portuguesa: …" vem do trecho específico da D236, e não das regras mudadas aqui.
+  - **Adiado também:** "TODOS OS CARGOS" em maiúsculas acima das numeradas, e as formas da D250 que restam.
+  - **Contrato:** de 112 a 127 casos. O código do commit 38c6ebc reprova 113, 114, 115, 119, 120, 122, 123, 124, 126 e 127; os outros cinco são de proteção.
+- Motivo: Condição sem texto que a exija esconde erro e dificulta a próxima mudança.
+- Descartadas: manter as condições "por segurança" — nenhuma entrada testada muda sem elas; corrigir R10 agora — mexe numa regra que protege casos do contrato.
+- Fontes: cópia descartável com a D252 a D256: 5 trechos, 127 casos e 363 testes da leitura passam; 52 recortes dos 12 atos iguais; cada condição retirada, uma de cada vez.
+- Para trocar: cada adiado vira decisão própria, com edital real que o mostre.
