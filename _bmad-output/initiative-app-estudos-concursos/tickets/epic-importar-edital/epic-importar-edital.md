@@ -78,17 +78,18 @@ Tela do edital:
 - **E08-REQ-25 — Clique que vale:** QUANDO o usuário clicar em um botão após um peso inválido ou um item novo sem nome, o app deve agir no primeiro clique.
 - **E08-REQ-26 — Janela estreita:** Em 375 px, o app não deve rolar a página para o lado na importação, no edital e em "Meu ciclo".
 - **E08-REQ-27 — Foco e anúncio:** QUANDO a etapa da importação mudar ou recusar algo, o app deve mover o foco e anunciar o resultado.
+- **E08-REQ-37 — Linha em preenchimento:** ENQUANTO o foco estiver na linha de um item novo sem nome, o app deve mantê-la.
 
 Importar com um edital já cadastrado:
 
-- **E08-REQ-28 — Escolha:** ONDE já houver matéria no edital, o app deve perguntar se acrescenta ou troca, com "Acrescentar" marcado.
+- **E08-REQ-28 — Escolha:** ONDE já houver matéria com nome no edital, o app deve perguntar se acrescenta ou troca, com "Acrescentar" marcado.
 - **E08-REQ-29 — Acrescentar:** QUANDO o usuário acrescentar, o app deve incluir só o que falta e manter tudo o que já estava no edital.
 - **E08-REQ-30 — Trocar:** QUANDO o usuário trocar, o app deve deixar o edital com o conteúdo e a ordem do texto.
-- **E08-REQ-31 — Mesmo nome:** O app deve tratar como o mesmo item os nomes iguais dentro do mesmo pai, sem contar maiúsculas, acentos, pontuação e espaços.
+- **E08-REQ-31 — Mesmo nome:** O app deve tratar como o mesmo item os nomes iguais dentro do mesmo pai, sem contar maiúsculas, acentos, pontuação e espaços. (Regra dos símbolos, como em "C++": D229.)
 - **E08-REQ-32 — O que fica:** QUANDO um item for o mesmo, o app deve manter o nome, os registros, o peso e a Base que ele já tem.
 - **E08-REQ-33 — Tópicos que ficam:** SE o texto trocado trouxer sem subitem um assunto que já tem tópicos, ENTÃO o app deve manter esses tópicos.
 - **E08-REQ-34 — O que muda:** A conferência deve mostrar o edital como vai ficar e contar o que entra e o que sai.
-- **E08-REQ-35 — Aviso de saída:** SE algo for sair do edital, ENTÃO a conferência deve dizer quais matérias saem e o que acontece com registros e blocos.
+- **E08-REQ-35 — Aviso de saída:** SE algo for sair do edital, ENTÃO a conferência deve listar os nomes do que sai e dizer o efeito em registros e blocos.
 - **E08-REQ-36 — Registros guardados:** O app deve manter no banco todos os registros de estudo dos itens que saírem na importação.
 
 ## Story Coverage Matrix
@@ -96,7 +97,8 @@ Importar com um edital já cadastrado:
 | Story | Chunky Vertical Slice | Requirements Covered | Binding Invariants | OKRs Moved |
 | --- | --- | --- | --- | --- |
 | **1** | Colar, conferir e usar o edital com a lista de matérias vazia, no primeiro acesso e na edição | E08-REQ-01 a E08-REQ-27 | INV-11, INV-12 | — |
-| **2** | Acrescentar ou trocar com um edital já cadastrado, sem perder registros | E08-REQ-01, 06, 10, 23, 28 a 36 | INV-11, INV-12 | — |
+| **3** | Ler mais formas de edital e manter a linha em preenchimento; construída antes da 2 | E08-REQ-02, 03, 09, 12, 37 | — | — |
+| **2** | Acrescentar ou trocar com um edital já cadastrado, sem perder registros | E08-REQ-01, 06, 10, 16, 17, 23, 28 a 36 | INV-11, INV-12 | — |
 
 ## Done when
 
@@ -153,5 +155,17 @@ Importar com um edital já cadastrado:
 - Decision: 2026-12-25 (agente, D222) — número de item sozinho na linha fica quando faz conta; o cabeçalho com "edital" segue critério mais estreito, e todo cabeçalho retirado aparece uma vez em "Fora".
 - Decision: 2026-12-25 (agente, D223) — palavra de até 3 letras só fica em maiúsculas se não tem acento nem está na lista curta; "CARGO A" mantém a letra e não se junta ao título de baixo. O usuário deve conferir.
 - Decision: 2026-12-25 (agente, D224) — o item novo sem nome só sai depois do clique; usar, salvar ou deixar a lista conclui antes a retirada.
+- Decision: 2026-12-26 (agente, D225) — item sem nome não participa da importação: ela não o tira, não o casa e não o conta.
+- Decision: 2026-12-26 (agente, D226) — item cujo nome, com os dos pais, está no texto fica, mesmo repetido; só a matéria repetida que fica sem assunto sai.
+- Decision: 2026-12-26 (agente, D227) — o aviso de registros é montado por frases, cada uma com a sua condição: tópico que sai não muda o acerto da matéria.
+- Decision: 2026-12-26 (agente, D228) — o aviso dos blocos cita sempre o que estiver em andamento.
+- Decision: 2026-12-26 (agente, D229) — "+" e "#" colados à direita de uma letra, sem letra depois, fazem parte do nome: "C", "C++" e "C#" são diferentes.
+- Decision: 2026-12-26 (agente, D230) — cabeçalho de até quatro linhas sai inteiro se repetido em três ou mais páginas. O usuário deve conferir.
+- Decision: 2026-12-26 (agente, D231) — título de módulo ou bloco traz o nome da matéria se a conta começa em 1; anexo, nunca. O usuário deve conferir.
+- Decision: 2026-12-26 (agente, D232) — "1. Língua Portuguesa: Crase." só é matéria numa segunda leitura, quando nenhuma tem título próprio, e se houver matéria de Base. O usuário deve conferir.
+- Decision: 2026-12-26 (agente, D233) — a linha nova sem nome fica enquanto o foco estiver em qualquer controle dela.
+- Decision: 2026-12-26 (agente, D234) — a conferência lista, fechado, o nome de tudo o que sai, sem marcar o que tem registro e sem mudar a API. O usuário deve conferir.
+- Decision: 2026-12-26 (agente, D235) — o aviso de nome mudado fala do nome em tela, e a conferência diz quando ficaram tópicos que o texto não traz.
+- Decision: 2026-12-26 (agente) — a história 3 ajusta a leitura e a tela entregues pela 1, sem reabri-la; a ordem é 1, 3, 2, e a 2 espera também a 3.
 - Decision: 2026-12-25 (agente) — a história 1 espera a 1.2, que fez a tela do edital, a 2.2, que refaz o ciclo ao salvar, e a 4.4, do lembrete; a 2 espera a 1 e a 4.1, que guarda os registros do que sai. O épico inteiro não espera ninguém.
 - Decision: 2026-12-25 (agente) — nada depende do épico 7, em construção ao mesmo tempo, e o esquema do banco e a API não mudam.
