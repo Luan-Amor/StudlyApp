@@ -17,7 +17,9 @@ import {
 import {
   api,
   aplicarIds,
+  aplicarResposta,
   assinatura,
+  barraComIds,
   copia,
   deCadastro,
   editalParaEnvio,
@@ -31,8 +33,6 @@ import {
   type FaixaT,
   type Resposta,
   type MateriaT,
-  type AssuntoT,
-  type TopicoT,
 } from './api.ts';
 import { BarraDesfazer } from './BarraDesfazer.tsx';
 import type { Ctx } from './ctx.ts';
@@ -72,17 +72,19 @@ const VAZIO: Dados = {
 };
 
 /** Um item excluído ou, depois de importar, o edital inteiro de antes e o que ficou no lugar dele. */
-type Desfazer = Excluido | { tipo: 'importacao'; msg: string; antes: MateriaT[]; importado: string };
+type Desfazer = (Excluido | { tipo: 'importacao'; msg: string; antes: MateriaT[]; importado: string }) & {
+  /** Qual barra é: a que existia ao salvar some com a resposta; a que veio depois fica. */
+  barra: string;
+};
+
+/** A lista de faltas: as da aba, ou de todas no primeiro acesso, e as recusas do servidor. */
+interface Lista {
+  aba: Aba | 'todas';
+  erros: string[];
+}
 
 /** O mesmo passo ou a mesma aba. */
 const mesmaTela = (a: Vista, b: Vista): boolean => JSON.stringify(a) === JSON.stringify(b);
-
-/** Aplica ids devolvidos pelo servidor num item solto (matéria, assunto ou tópico) e nos filhos. */
-function idsNoItem(item: { chave: string; id?: number; assuntos?: AssuntoT[]; topicos?: TopicoT[] }, mapa: Map<string, number>) {
-  item.id = mapa.get(item.chave) ?? item.id;
-  for (const a of item.assuntos ?? []) idsNoItem(a, mapa);
-  for (const t of item.topicos ?? []) idsNoItem(t, mapa);
-}
 
 /** chave → id dos itens que já foram gravados. */
 function idsPorChave(edital: MateriaT[]): Map<string, number> {
@@ -103,28 +105,64 @@ function idsPorChave(edital: MateriaT[]): Map<string, number> {
 export function App() {
   const [vista, setVistaNaTela] = useState<Vista>({ t: 'abrindo' });
   const vistaRef = useRef<Vista>(vista);
-  /** O clique em "Colar o texto do edital" que espera um salvamento. Um clique novo o troca; sair da tela o esquece. */
-  const pedidoImportar = useRef<object | null>(null);
+  /** O clique que espera um salvamento para abrir a importação, a edição ou o ciclo. Um novo o troca; sair da tela o esquece. */
+  const pedidoAbrir = useRef<object | null>(null);
+  /** Muda a cada troca de tela: a resposta de um salvamento pedido em outra só atualiza o que está salvo (D260). */
+  const sessao = useRef({});
+  /** Salvamentos da edição e de "Meu ciclo": um por vez, e no máximo um à espera por aba (D262). */
+  const filaEdicao = useRef<Fila | null>(null);
+  const salvarSecaoRef = useRef<(aba: Aba) => Promise<void>>(async () => {});
+  if (!filaEdicao.current) {
+    filaEdicao.current = new Fila(
+      (aba) => salvarSecaoRef.current(aba),
+      () => setFalhaSalvar(filaEdicao.current!.falhas.size > 0),
+    );
+  }
   const setVista = useCallback((v: Vista) => {
-    if (!mesmaTela(vistaRef.current, v)) pedidoImportar.current = null;
+    if (!mesmaTela(vistaRef.current, v)) pedidoAbrir.current = null;
+    if (vistaRef.current.t !== v.t) {
+      sessao.current = {};
+      filaEdicao.current!.tirarPendentes();
+      filaEdicao.current!.falhas.clear();
+    }
     vistaRef.current = v;
     setVistaNaTela(v);
   }, []);
-  /** Salvamentos e conclusão à espera de resposta, que troca o edital da tela. Podem se sobrepor. */
+  /** Salvamentos e conclusão à espera de resposta. Podem se sobrepor. */
   const emVoo = useRef(new Set<Promise<void>>());
   const acompanhar = (fn: () => Promise<void>) => (): Promise<void> => {
     const p = fn().finally(() => emVoo.current.delete(p));
     emVoo.current.add(p);
     return p;
   };
+  /** Faz já ou, com algo sem resposta, depois dela, se até lá o usuário não sair da tela nem pedir outra coisa. */
+  const semNadaEmVoo = (fn: () => void) => {
+    pedidoAbrir.current = null;
+    if (!emVoo.current.size) return fn();
+    const pedido = {};
+    pedidoAbrir.current = pedido;
+    void (async () => {
+      while (emVoo.current.size) await Promise.allSettled(emVoo.current);
+      if (pedidoAbrir.current !== pedido) return;
+      pedidoAbrir.current = null;
+      fn();
+    })();
+  };
   const [dados, setDados] = useState<Dados>(VAZIO);
   const dadosRef = useRef<Dados>(VAZIO);
-  const [salvo, setSalvo] = useState<Dados>(VAZIO);
+  const [salvo, setSalvoNaTela] = useState<Dados>(VAZIO);
+  /** O mesmo, já na hora da resposta: "Editar cadastro" à espera lê antes de a tela redesenhar. */
+  const salvoRef = useRef<Dados>(VAZIO);
+  const setSalvo = useCallback((d: Dados) => {
+    salvoRef.current = d;
+    setSalvoNaTela(d);
+  }, []);
   const [sel, setSel] = useState<string | null>(null);
   const { tocados, tocar, aposClique, concluir: concluirEspera, limpar: limparTocados } = useTocados();
-  const [mostrarFaltas, setMostrarFaltas] = useState(false);
-  const [errosServidor, setErrosServidor] = useState<string[]>([]);
+  const [lista, setLista] = useState<Lista | null>(null);
   const [desfazer, setDesfazer] = useState<Desfazer | null>(null);
+  /** Por aba, a barra "Desfazer" que estava na tela no clique em salvar. */
+  const barraNoClique = useRef(new Map<Aba, string | undefined>());
   /** A importação está aberta, no lugar do passo ou das abas. Não é uma vista: a gravação e os avisos seguem o modo de baixo. */
   const [importando, setImportando] = useState(false);
   /** O texto do campo da importação: fica depois de cancelar, enquanto a página estiver aberta. */
@@ -152,7 +190,7 @@ export function App() {
 
   // "Meu ciclo" aberto quando o dia vira: busca de novo. A tela inicial cuida da dela.
   useRelogio(() => {
-    if (vista.t === 'ciclo' && ciclo.t === 'pronto' && diaDoCiclo.current !== hojeLocal()) void abrirCiclo();
+    if (vista.t === 'ciclo' && ciclo.t === 'pronto' && diaDoCiclo.current !== hojeLocal()) abrirCiclo();
   });
 
   const editar = useCallback((fn: (d: Dados) => void) => {
@@ -212,13 +250,7 @@ export function App() {
           aplicarIds(n.edital, mapa);
           dadosRef.current = n;
           setDados(n);
-          setDesfazer((u) => {
-            if (!u) return u;
-            const n = copia(u);
-            if (n.tipo === 'importacao') aplicarIds(n.antes, mapa);
-            else idsNoItem(n.item, mapa);
-            return n;
-          });
+          setDesfazer((u) => u && barraComIds(u, mapa));
         } else if (aba === 'prova') {
           if (ultimo.current.prova === JSON.stringify(d.provaValida)) return;
           const c = aceito(await api.prova(d.provaValida, 'rascunho'));
@@ -272,8 +304,8 @@ export function App() {
   }, [abrir]);
 
   const limparAvisos = () => {
-    setMostrarFaltas(false);
-    setErrosServidor([]);
+    setLista(null);
+    filaEdicao.current!.falhas.clear();
     setDesfazer(null);
     setMsg('');
     setFalhaSalvar(false);
@@ -289,15 +321,22 @@ export function App() {
     void abrir();
   };
 
-  /** Troca de passo (primeiro acesso) ou de aba (edição). */
-  const ir = (i: number) => {
+  /** Tira só os avisos da aba: a lista e a falha de outra continuam à vista (D263). */
+  const limparAvisosDa = (aba: Aba) => {
+    setLista((l) => (l?.aba === aba ? null : l));
+    filaEdicao.current!.falhas.delete(aba);
+    setFalhaSalvar(filaEdicao.current!.falhas.size > 0);
+  };
+
+  /** Troca de passo (primeiro acesso) ou de aba (edição). `comLista`: a lista de faltas, que levou à aba, continua à vista. */
+  const ir = (i: number, comLista = false) => {
     concluirEspera();
     setDesfazer(null);
     setForm(() => formVazio());
     if (vista.t === 'edicao') {
-      setMostrarFaltas(false);
-      setErrosServidor([]);
+      if (!comLista) setLista(null);
       setMsg('');
+      filaEdicao.current!.falhas.clear();
       setFalhaSalvar(false);
       setVista({ t: 'edicao', aba: i });
     } else if (vista.t === 'onboarding') {
@@ -312,7 +351,7 @@ export function App() {
     // Na edição, uma falta da aba já aberta só leva ao campo: a lista e os erros continuam à vista.
     // "Meu ciclo" só tem os campos que está pedindo, então também não sai do lugar.
     const mesmaAba = vista.t === 'ciclo' || (vista.t === 'edicao' && vista.aba === ABAS.indexOf(alvo.aba));
-    if (!mesmaAba) ir(ABAS.indexOf(alvo.aba));
+    if (!mesmaAba) ir(ABAS.indexOf(alvo.aba), true);
     if (alvo.aba === 'edital') {
       const m = dadosRef.current.edital.find((x) => x.chave === materia);
       if (!m) return focar('add-materia');
@@ -335,7 +374,7 @@ export function App() {
     if (!r) return focar('add-materia'); // era o item vazio que esperava o clique para sair
     editar((d) => tirarItem(d.edital, chave));
     gravar('edital');
-    if (r.excluido) setDesfazer(r.excluido);
+    if (r.excluido) setDesfazer({ ...r.excluido, barra: novaChave() });
     focar(r.excluido ? 'desfazer' : 'add-materia');
   };
 
@@ -357,19 +396,13 @@ export function App() {
   };
 
   // Importação: o edital só muda, e só é gravado, em "Usar este edital".
-  const abrirImportacao = async () => {
-    // A resposta de um salvamento troca o edital da tela, com chaves novas: aberta antes dela, a importação o perderia.
-    if (emVoo.current.size) {
-      const pedido = {};
-      pedidoImportar.current = pedido;
-      while (emVoo.current.size) await Promise.allSettled(emVoo.current);
-      if (pedidoImportar.current !== pedido) return;
-      pedidoImportar.current = null;
-    }
-    concluirEspera();
-    setImportando(true);
-    focar('imp-texto');
-  };
+  // A importação congela a tela e o salvo: aberta antes da resposta, compararia com um salvo velho (D260).
+  const abrirImportacao = () =>
+    semNadaEmVoo(() => {
+      concluirEspera();
+      setImportando(true);
+      focar('imp-texto');
+    });
   const cancelarImportacao = () => {
     setImportando(false);
     focar('colar-edital');
@@ -382,7 +415,8 @@ export function App() {
     editar((d) => {
       d.edital = edital;
     });
-    setDesfazer({ tipo: 'importacao', msg: `Edital importado: ${textoContagem(edital)}.`, antes, importado: conteudo(edital) });
+    const msg = `Edital importado: ${textoContagem(edital)}.`;
+    setDesfazer({ tipo: 'importacao', msg, antes, importado: conteudo(edital), barra: novaChave() });
     setImportando(false);
     setTextoImportar('');
     const falta = semPeso(edital)[0];
@@ -462,12 +496,12 @@ export function App() {
     if (avisou()) return;
     if (temHorario(formRef.current) && !adicionarFaixa()) return;
     const f = faltas(regra(dadosRef.current), hoje);
-    setErrosServidor([]);
     if (f.length) {
-      setMostrarFaltas(true);
+      setLista({ aba: 'todas', erros: [] });
       focar('faltas');
       return;
     }
+    setLista((l) => l && { ...l, erros: [] });
     const q = fila.current!;
     await q.ocioso();
     if (saiu() || avisou()) return;
@@ -480,8 +514,7 @@ export function App() {
       const r = await api.concluir();
       if (saiu() || avisou()) return;
       if (!r.ok) {
-        setErrosServidor(r.erros);
-        setMostrarFaltas(true);
+        setLista({ aba: 'todas', erros: r.erros });
         focar('faltas');
         return;
       }
@@ -511,72 +544,115 @@ export function App() {
     }
   });
 
-  /** Abre "Meu ciclo" com o que está gravado. */
-  const abrirCiclo = async () => {
+  const buscarCiclo = async () => {
     diaDoCiclo.current = hojeLocal();
-    limparAvisos();
-    limparTocados();
-    setForm(() => formVazio());
-    setCiclo({ t: 'abrindo' });
-    setVista({ t: 'ciclo' });
     try {
       setCiclo({ t: 'pronto', ciclo: await api.ciclo() });
     } catch {
       setCiclo({ t: 'falha' });
     }
   };
+  const mostrarCiclo = () => {
+    limparAvisos();
+    limparTocados();
+    setForm(() => formVazio());
+    setCiclo({ t: 'abrindo' });
+    setVista({ t: 'ciclo' });
+  };
+  /** Abre "Meu ciclo" com o que está gravado: à espera de um salvamento, só busca o ciclo depois da resposta (D264). */
+  const abrirCiclo = () => {
+    mostrarCiclo();
+    semNadaEmVoo(() => void buscarCiclo());
+  };
 
   /** O que "Meu ciclo" está pedindo: os limites que faltavam (vão com a semana já salva) ou a nova data da prova. */
   const abaDoCiclo: Aba = ciclo.t === 'pronto' && !ciclo.ciclo.faltamLimites ? 'prova' : 'semana';
 
-  // Edição: salvar só a aba aberta; em "Meu ciclo", o que ele está pedindo.
-  const salvarAba = acompanhar(async () => {
-    if (vista.t !== 'edicao' && vista.t !== 'ciclo') return;
-    const aba = vista.t === 'ciclo' ? abaDoCiclo : ABAS[vista.aba];
+  /** O usuário está vendo os campos desta aba. "Meu ciclo" só salva a que ele pede. */
+  const estaAberta = (aba: Aba) => {
+    const v = vistaRef.current;
+    return v.t === 'ciclo' || (v.t === 'edicao' && ABAS[v.aba] === aba);
+  };
+
+  /** Recusa: a lista é a da aba recusada, e o foco só vai a ela se a aba está aberta (D263). */
+  const recusar = (aba: Aba, erros: string[]) => {
+    setLista({ aba, erros });
+    if (!estaAberta(aba)) return;
+    setMsg('');
+    focar('faltas');
+  };
+
+  /** Chegou a vez da aba na fila: salva como ela está na tela. Falha de rede é lançada, para a fila guardar a aba. */
+  const salvarSecao = async (aba: Aba) => {
+    const s = sessao.current;
+    const barra = barraNoClique.current.get(aba);
+    const enviado = dadosRef.current;
+    if (faltas(regra(enviado), hojeLocal(), aba).length) return recusar(aba, []);
+    setLista((l) => (l?.aba === aba ? { aba, erros: [] } : l));
+    const { edital, chaves } = editalParaEnvio(enviado.edital, 'aba');
+    let r: Resposta;
+    try {
+      r =
+        aba === 'edital'
+          ? await api.edital(edital, 'aba')
+          : aba === 'prova'
+            ? await api.prova(enviado.prova || null, 'aba')
+            : await api.semana(semanaParaEnvio(enviado, 'aba'), 'aba');
+    } catch (e) {
+      if (sessao.current !== s) return;
+      if (estaAberta(aba)) setMsg('');
+      throw e;
+    }
+    const saiu = sessao.current !== s;
+    if (!r.ok) {
+      if (!saiu) recusar(aba, r.erros);
+      return;
+    }
+
+    const f = aplicarResposta(dadosRef.current, enviado, chaves, r.cadastro, aba);
+    const novoSalvo = copia(salvoRef.current);
+    trocarSecao(novoSalvo, f.salvo, aba);
+    setSalvo(novoSalvo);
+    // Quem já saiu deixou para trás o que mudou: a seção fica com o que foi salvo.
+    if (saiu) trocarSecao(f.tela, f.salvo, aba);
+    dadosRef.current = f.tela;
+    setDados(f.tela);
+    if (aba === 'edital') void lembrete.conferirEdital();
+    if (saiu) return;
+
+    if (vistaRef.current.t === 'ciclo' && !f.mudou) {
+      // Outro salvamento à espera levaria o mesmo. Aqui não se espera a fila: este ainda está nela.
+      filaEdicao.current!.tirarPendentes();
+      mostrarCiclo();
+      void buscarCiclo();
+      return;
+    }
+    limparAvisosDa(aba);
+    setDesfazer((u) => (u && u.barra !== barra ? barraComIds(u, f.ids) : null));
+    if (estaAberta(aba)) setMsg(f.mudou ? 'Alterações salvas. O que você mudou depois ainda não foi salvo.' : 'Alterações salvas.');
+  };
+  salvarSecaoRef.current = salvarSecao;
+
+  /** O clique em salvar: arruma a tela e põe a aba na fila. */
+  const pedirSalvar = (aba: Aba) => {
     concluirEspera();
     setMsg('');
     if (aba === 'semana' && temHorario(formRef.current) && !adicionarFaixa()) return;
-    const d = dadosRef.current;
-    setErrosServidor([]);
-    if (faltas(regra(d), hoje, aba).length) {
-      setMostrarFaltas(true);
-      focar('faltas');
-      return;
-    }
-    try {
-      const r =
-        aba === 'edital'
-          ? await api.edital(editalParaEnvio(d.edital, 'aba').edital, 'aba')
-          : aba === 'prova'
-            ? await api.prova(d.prova || null, 'aba')
-            : await api.semana(semanaParaEnvio(d, 'aba'), 'aba');
-      if (!r.ok) {
-        setErrosServidor(r.erros);
-        setMostrarFaltas(true);
-        focar('faltas');
-        return;
-      }
-      const novo = deCadastro(r.cadastro);
-      const iSel = d.edital.findIndex((m) => m.chave === sel);
-      editar((x) => trocarSecao(x, novo, aba));
-      if (aba === 'edital') setSel(novo.edital[Math.max(0, iSel)]?.chave ?? null);
-      setSalvo(novo);
-      if (aba === 'edital') void lembrete.conferirEdital();
-      if (vista.t === 'ciclo') {
-        await abrirCiclo();
-        return;
-      }
-      limparAvisos();
-      setMsg('Alterações salvas.');
-    } catch {
-      setFalhaSalvar(true);
-    }
-  });
+    barraNoClique.current.set(aba, desfazer?.barra);
+    filaEdicao.current!.pedir(aba);
+    void acompanhar(() => filaEdicao.current!.ocioso())();
+  };
+
+  // Edição: salvar só a aba aberta; em "Meu ciclo", o que ele está pedindo.
+  const salvarAba = () => {
+    if (vista.t === 'ciclo') pedirSalvar(abaDoCiclo);
+    else if (vista.t === 'edicao') pedirSalvar(ABAS[vista.aba]);
+  };
 
   const pendente = (i: number, d = dados) => assinatura(d, ABAS[i]) !== assinatura(salvo, ABAS[i]);
 
   const voltarAoInicio = () => {
-    pedidoImportar.current = null;
+    pedidoAbrir.current = null;
     concluirEspera();
     if (ABAS.some((_, j) => pendente(j, dadosRef.current))) setSairAberto(true);
     else sairEdicao();
@@ -586,27 +662,31 @@ export function App() {
     if (vista.t !== 'edicao') return;
     const aba = ABAS[vista.aba];
     concluirEspera();
-    editar((x) => trocarSecao(x, salvo, aba));
-    limparAvisos();
+    filaEdicao.current!.cancelar(aba);
+    editar((x) => trocarSecao(x, salvoRef.current, aba));
+    limparAvisosDa(aba);
+    setDesfazer(null);
     limparTocados();
     setForm(() => formVazio());
   };
 
-  const entrarEdicao = () => {
-    const d = copia(salvo);
-    dadosRef.current = d;
-    setDados(d);
-    setSel(d.edital[0]?.chave ?? null);
-    limparTocados();
-    limparAvisos();
-    setImportando(false);
-    setForm(() => formVazio());
-    setVista({ t: 'edicao', aba: 0 });
-  };
+  // Aberta antes da resposta, a edição partiria de um cadastro velho, e salvar de novo desfaria o que acabou de ser gravado.
+  const entrarEdicao = () =>
+    semNadaEmVoo(() => {
+      const d = copia(salvoRef.current);
+      dadosRef.current = d;
+      setDados(d);
+      setSel(d.edital[0]?.chave ?? null);
+      limparTocados();
+      limparAvisos();
+      setImportando(false);
+      setForm(() => formVazio());
+      setVista({ t: 'edicao', aba: 0 });
+    });
 
   const sairEdicao = () => {
     setSairAberto(false);
-    const d = copia(salvo);
+    const d = copia(salvoRef.current);
     dadosRef.current = d;
     setDados(d);
     limparAvisos();
@@ -631,11 +711,15 @@ export function App() {
   });
 
   const tentarDeNovo = () => {
-    setFalhaSalvar(false);
     if (vista.t !== 'onboarding') {
-      void salvarAba();
+      // Todas as abas da falha à vista, e não a que está aberta (D263).
+      const abas = [...filaEdicao.current!.falhas];
+      filaEdicao.current!.falhas.clear();
+      setFalhaSalvar(false);
+      abas.forEach(pedirSalvar);
       return;
     }
+    setFalhaSalvar(false);
     fila.current!.refazer();
     if (refazerConcluir.current) void concluirCadastro();
   };
@@ -667,7 +751,7 @@ export function App() {
       <Inicio
         lembrete={lembrete}
         aoEditar={entrarEdicao}
-        aoCiclo={() => void abrirCiclo()}
+        aoCiclo={abrirCiclo}
         aoEntregas={() => setVista({ t: 'entregas' })}
         aoCaderno={() => setVista({ t: 'caderno' })}
       />
@@ -685,20 +769,20 @@ export function App() {
     editar,
     gravar,
     focar,
-    mostrarErros: mostrarFaltas,
+    mostrarErros: !!lista && (lista.aba === 'todas' || lista.aba === ABAS[i]),
     tocados,
     tocar,
     aposClique,
   };
 
   const itens: ItemFalta[] = [];
-  if (mostrarFaltas) {
+  if (lista) {
     const vistos = new Set<string>();
-    for (const f of faltas(regra(dados), hoje, vista.t === 'onboarding' ? undefined : ABAS[i])) {
+    for (const f of faltas(regra(dados), hoje, lista.aba === 'todas' ? undefined : lista.aba)) {
       vistos.add(f.texto);
       itens.push(f);
     }
-    for (const t of errosServidor) if (!vistos.has(t)) itens.push({ texto: t });
+    for (const t of lista.erros) if (!vistos.has(t)) itens.push({ texto: t });
   }
 
   const avisos = (
@@ -737,9 +821,10 @@ export function App() {
       <MeuCiclo
         estado={ciclo}
         hoje={hoje}
+        msg={msg}
         aoVoltar={sairCiclo}
-        aoTentar={() => void abrirCiclo()}
-        aoSalvar={() => void salvarAba()}
+        aoTentar={abrirCiclo}
+        aoSalvar={salvarAba}
         limites={
           <>
             {avisos}
@@ -763,6 +848,7 @@ export function App() {
         modo={ctx.modo}
         hoje={hoje}
         emTela={dados.edital}
+        salvo={ctx.modo === 'edicao' ? salvo.edital : []}
         texto={textoImportar}
         setTexto={setTextoImportar}
         focar={focar}
@@ -774,7 +860,7 @@ export function App() {
 
   const corpo =
     i === 0 ? (
-      <Edital ctx={ctx} sel={sel} setSel={setSel} excluir={excluir} aoColar={() => void abrirImportacao()} />
+      <Edital ctx={ctx} sel={sel} setSel={setSel} excluir={excluir} aoColar={abrirImportacao} />
     ) : i === 1 ? (
       <Data ctx={ctx} />
     ) : (
@@ -796,7 +882,7 @@ export function App() {
         msg={msg}
         aoAba={ir}
         aoVoltar={voltarAoInicio}
-        aoSalvar={() => void salvarAba()}
+        aoSalvar={salvarAba}
         aoDescartar={descartar}
         sairAberto={sairAberto}
         aoFicar={() => setSairAberto(false)}

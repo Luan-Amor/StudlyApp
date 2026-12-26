@@ -1,5 +1,7 @@
 // Juntar o edital em tela com o texto lido, ao acrescentar ou trocar (história 8.2), e dizer o que entra e o que sai.
-// Funções puras. Regras nas D201, D202, D206, D220, D225 a D228, D234 e D235.
+// Funções puras. Regras nas D201, D202, D206, D220, D225 a D228, D234, D235, D251, D257 e D258.
+//
+// Na edição entra também o edital salvo: "guardado" é o item salvo cujo id não está em lugar nenhum da tela.
 //
 // Casar é por nome (`chaveNome`), sempre dentro do mesmo pai; contar é por `chave`, nunca por nome nem id. O item casado
 // é o próprio item da tela: mantém chave, id, nome, peso e Base, e com eles os registros. Um casamento errado não apaga
@@ -40,11 +42,33 @@ export interface Juncao {
   edital: MateriaTela[];
   /** Matérias novas que entraram com Base marcada, na ordem da lista. */
   base: string[];
-  /** Algum assunto ganhou o tópico de mesmo nome (D206). */
+  /** Algum assunto ganhou um tópico novo de mesmo nome (D206). */
   mesmoNome: boolean;
-  /** Ao trocar, ficou algum tópico que o texto não traz, de nome diferente do assunto (D235). */
+  /** Ao trocar, ficou ou, nos dois modos, voltou algum tópico que o texto não traz, de nome diferente do assunto (D235, D251). */
   ficaramTopicos: boolean;
 }
+
+/** Une à tela o que está salvo e saiu dela, no fim da lista do próprio pai. O mesmo item é o de mesmo id. Não modifica nada. */
+function comGuardados(tela: MateriaTela[], salvo: MateriaTela[]): MateriaTela[] {
+  const tudo = structuredClone(tela);
+  const porId = <T extends { id?: number }>(l: T[]) => new Map(l.map((x) => [x.id, x]));
+  const materias = porId(tudo);
+  const assuntos = porId(tudo.flatMap((m) => m.assuntos));
+  const topicos = porId(tudo.flatMap((m) => m.assuntos.flatMap((a) => a.topicos)));
+  for (const sm of salvo) {
+    let m = materias.get(sm.id);
+    if (!m) tudo.push((m = { ...sm, assuntos: [] }));
+    for (const sa of sm.assuntos) {
+      let a = assuntos.get(sa.id);
+      if (!a) m.assuntos.push((a = { ...sa, topicos: [] }));
+      for (const st of sa.topicos) if (!topicos.has(st.id)) a.topicos.push({ ...st });
+    }
+  }
+  return tudo;
+}
+
+const chavesDe = (edital: MateriaTela[]): Set<string> =>
+  new Set(edital.flatMap((m) => [m, ...m.assuntos.flatMap((a) => [a, ...a.topicos])]).map((x) => x.chave));
 
 /** Os itens de mesmo nome, na ordem da lista. Nome sem letra nem número não é igual a nenhum outro. */
 function agrupar<T extends { nome: string }>(itens: T[]): Map<string, T[]> {
@@ -57,6 +81,61 @@ function agrupar<T extends { nome: string }>(itens: T[]): Map<string, T[]> {
     else grupos.set(k, [x]);
   }
   return grupos;
+}
+
+/**
+ * A tela com os guardados que o texto traz de volta (D251), procurados por nome dentro dos pais iguais. Volta o próprio
+ * item, com chave, id, nome, peso e Base, e só com o que o texto tem dentro dele. `ficaram`: voltou, de assunto que o
+ * texto não subdivide, tópico de nome diferente do dele.
+ */
+function trazerDeVolta(tela: MateriaTela[], tudo: MateriaTela[], lidas: MateriaLida[]): { edital: MateriaTela[]; ficaram: boolean } {
+  const naTela = chavesDe(tela);
+  const fica = new Set(naTela);
+  let ficaram = false;
+
+  /** Dos iguais, os que estão em tela e os guardados. A tela vem primeiro: com um igual não salvo nela, os guardados não contam. */
+  const procurar = <T extends { chave: string; id?: number; nome: string }>(itens: T[]) => {
+    const grupos = agrupar(itens);
+    return (nome: string): { daTela: T[]; guardados: T[]; iguais: T[] } => {
+      const todos = grupos.get(chaveNome(nome)) ?? [];
+      const daTela = todos.filter((x) => naTela.has(x.chave));
+      const guardados = daTela.every((x) => x.id !== undefined) ? todos.filter((x) => !naTela.has(x.chave)) : [];
+      return { daTela, guardados, iguais: [...daTela, ...guardados] };
+    };
+  };
+
+  const materias = procurar(tudo);
+  for (const lida of lidas) {
+    const ms = materias(lida.nome);
+    // Das repetidas guardadas, as que não tiverem assunto no texto ficam fora, menos a primeira.
+    if (!ms.daTela.length && ms.guardados.length) fica.add(ms.guardados[0].chave);
+    const assuntos = procurar(ms.iguais.flatMap((m) => m.assuntos));
+    for (const lido of lida.assuntos) {
+      const as = assuntos(lido.nome);
+      for (const a of as.guardados) fica.add(a.chave);
+      if (lida.mesmoNome || !lido.topicos.length) {
+        // O texto não o subdivide: o assunto que volta traz todos os tópicos; o que está em tela não recebe nada.
+        for (const a of as.guardados) {
+          for (const x of a.topicos) {
+            fica.add(x.chave);
+            ficaram ||= chaveNome(x.nome) !== chaveNome(a.nome);
+          }
+        }
+        continue;
+      }
+      const topicos = procurar(as.iguais.flatMap((a) => a.topicos));
+      for (const nome of lido.topicos) for (const x of topicos(nome).guardados) fica.add(x.chave);
+    }
+  }
+
+  const edital: MateriaTela[] = [];
+  for (const m of structuredClone(tudo)) {
+    m.assuntos = m.assuntos.filter((a) => fica.has(a.chave));
+    for (const a of m.assuntos) a.topicos = a.topicos.filter((x) => fica.has(x.chave));
+    // A matéria guardada volta também pelo assunto que volta dentro dela.
+    if (fica.has(m.chave) || m.assuntos.length) edital.push(m);
+  }
+  return { edital, ficaram };
 }
 
 interface Nivel<T, L> {
@@ -93,11 +172,18 @@ function juntarNivel<T extends { nome: string }, L extends { nome: string }>(lis
   });
 }
 
-/** O edital em tela com o texto lido dentro. Não modifica `antes`. */
-export function juntar(antes: MateriaTela[], lidas: MateriaLida[], jeito: Jeito, novaChave: () => string): Juncao {
+/** O edital em tela com o texto lido dentro. `salvo`: o último salvo, só na edição. Não modifica `antes` nem `salvo`. */
+export function juntar(
+  antes: MateriaTela[],
+  lidas: MateriaLida[],
+  jeito: Jeito,
+  novaChave: () => string,
+  salvo: MateriaTela[] = [],
+): Juncao {
   const trocar = jeito === 'trocar';
-  const edital = structuredClone(antes);
-  const r: Juncao = { edital, base: [], mesmoNome: false, ficaramTopicos: false };
+  const tudo = comGuardados(antes, salvo);
+  const { edital, ficaram } = trazerDeVolta(antes, tudo, lidas);
+  const r: Juncao = { edital, base: [], mesmoNome: false, ficaramTopicos: ficaram };
 
   const criarTopico = (nome: string): TopicoTela => ({ chave: novaChave(), nome });
   const criarAssunto = (a: AssuntoLido): AssuntoTela => ({ chave: novaChave(), nome: a.nome, topicos: a.topicos.map(criarTopico) });
@@ -136,16 +222,29 @@ export function juntar(antes: MateriaTela[], lidas: MateriaLida[], jeito: Jeito,
   });
   if (vazias.size) r.edital = edital.filter((m) => !vazias.has(m));
 
+  const naLista = chavesDe(r.edital);
   const materias = agrupar(r.edital);
+  /** Por assunto, os tópicos salvos que ficaram fora da lista. */
+  const guardados = new Map(tudo.flatMap((m) => m.assuntos).map((a) => [a.chave, a.topicos.filter((x) => !naLista.has(x.chave))]));
   for (const lida of lidas) {
     const assuntos = (materias.get(chaveNome(lida.nome)) ?? []).flatMap((m) => m.assuntos.filter(temNome));
     if (assuntos.some((a) => a.topicos.some(temNome))) continue;
     const grupos = agrupar(assuntos);
     for (const a of lida.assuntos) {
+      const iguais = grupos.get(chaveNome(a.nome));
+      if (!iguais) continue;
+      // O que está salvo volta, no próprio pai, em vez de nascer outro (D251).
+      let voltou = false;
+      for (const x of iguais) {
+        for (const g of guardados.get(x.chave) ?? []) {
+          if (chaveNome(g.nome) !== chaveNome(x.nome)) continue;
+          x.topicos.push({ ...g });
+          voltou = true;
+        }
+      }
+      if (voltou) continue;
       // Um só por assunto lido, no primeiro dos iguais, como todo item novo.
-      const primeiro = grupos.get(chaveNome(a.nome))?.[0];
-      if (!primeiro) continue;
-      primeiro.topicos.push(criarTopico(primeiro.nome));
+      iguais[0].topicos.push(criarTopico(iguais[0].nome));
       r.mesmoNome = true;
     }
   }
@@ -168,17 +267,25 @@ export interface Saida {
   dentro: Saida[];
 }
 
+/** Cada item com nome conta em um grupo só (D257). */
 export interface Diferenca {
+  /** Na lista; não estava na tela nem no salvo. */
   entram: Contagem;
+  /** Na lista e no salvo; não estava na tela. */
+  voltam: Contagem;
+  /** Estava na tela; não está na lista. */
   saem: Contagem;
+  /** No salvo; não estava na tela nem está na lista: sai ao salvar. */
+  jaSairam: Contagem;
   /** Mesmos itens, ordem, nomes, pesos e Base, inclusive nos itens sem nome. */
   igual: boolean;
   /** `outra`: há na lista outra matéria com esse nome. */
   materiasQueSaem: { nome: string; outra: boolean }[];
-  /** Se sai item já salvo (com id), por tipo. `topicoSalvo` só conta o de assunto que fica. */
+  /** Se sai, ou já tinha saído, item salvo (com id), por tipo. `topicoSalvo` só conta o de assunto que fica. */
   materiaSalva: boolean;
   assuntoSalvo: boolean;
   topicoSalvo: boolean;
+  /** O que sai e o que já tinha saído. */
   arvore: Saida[];
 }
 
@@ -204,29 +311,27 @@ const forma = (edital: MateriaTela[]): string =>
     ]),
   );
 
-/** O que muda do edital de antes para a lista. */
-export function diferenca(antes: MateriaTela[], depois: MateriaTela[]): Diferenca {
-  const [a, d] = [contados(antes), contados(depois)];
-  /** Quantos de `de` não estão em `em`. */
-  const fora = (de: typeof a, em: typeof a): Contagem => {
-    const contar = (tipo: keyof Contagem) => {
-      let n = 0;
-      for (const chave of de[tipo]) if (!em[tipo].has(chave)) n++;
-      return n;
-    };
-    return { materias: contar('materias'), assuntos: contar('assuntos'), topicos: contar('topicos') };
+/** O que muda do edital em tela para a lista. `salvo`: o último salvo, só na edição. */
+export function diferenca(tela: MateriaTela[], depois: MateriaTela[], salvo: MateriaTela[] = []): Diferenca {
+  const antes = comGuardados(tela, salvo);
+  const [a, t, d] = [contados(antes), contados(tela), contados(depois)];
+  const contar = (de: typeof a, vale: (tipo: keyof Contagem, chave: string) => boolean): Contagem => {
+    const quantos = (tipo: keyof Contagem) => [...de[tipo]].filter((chave) => vale(tipo, chave)).length;
+    return { materias: quantos('materias'), assuntos: quantos('assuntos'), topicos: quantos('topicos') };
   };
   const r: Diferenca = {
-    entram: fora(d, a),
-    saem: fora(a, d),
-    igual: forma(antes) === forma(depois),
+    entram: contar(d, (tipo, k) => !a[tipo].has(k)),
+    voltam: contar(d, (tipo, k) => a[tipo].has(k) && !t[tipo].has(k)),
+    saem: contar(t, (tipo, k) => !d[tipo].has(k)),
+    jaSairam: contar(a, (tipo, k) => !t[tipo].has(k) && !d[tipo].has(k)),
+    igual: forma(tela) === forma(depois),
     materiasQueSaem: [],
     materiaSalva: false,
     assuntoSalvo: false,
     topicoSalvo: false,
     arvore: [],
   };
-  if (!total(r.saem)) return r;
+  if (!total(r.saem) && !total(r.jaSairam)) return r;
 
   const nomes = agrupar(depois);
   for (const m of antes.filter(temNome)) {
@@ -256,22 +361,33 @@ export function diferenca(antes: MateriaTela[], depois: MateriaTela[]): Diferenc
 export const emLista = (nomes: string[]): string =>
   nomes.length < 2 ? nomes.join('') : `${nomes.slice(0, -1).join(', ')} e ${nomes.at(-1)}`;
 
-function frase(um: string, varios: string, c: Contagem): string {
-  const partes = [
-    c.materias && plural(c.materias, 'matéria', 'matérias'),
-    c.assuntos && plural(c.assuntos, 'assunto', 'assuntos'),
-    c.topicos && plural(c.topicos, 'tópico', 'tópicos'),
-  ].filter((p) => p !== 0);
-  return `${total(c) === 1 ? um : varios} ${emLista(partes)}.`;
-}
+/** "1 matéria, 1 assunto e 1 tópico", sem as partes com zero. */
+const escrever = (c: Contagem): string =>
+  emLista(
+    [
+      c.materias && plural(c.materias, 'matéria', 'matérias'),
+      c.assuntos && plural(c.assuntos, 'assunto', 'assuntos'),
+      c.topicos && plural(c.topicos, 'tópico', 'tópicos'),
+    ].filter((p) => p !== 0),
+  );
 
-export function textoResumo(d: Diferenca): string {
-  const entra = total(d.entram) > 0;
-  if (total(d.saem)) return `${entra ? `${frase('Entra', 'Entram', d.entram)} ` : ''}${frase('Sai', 'Saem', d.saem)}`;
-  if (entra) return `${frase('Entra', 'Entram', d.entram)} O que já estava no edital continua.`;
-  return d.igual
-    ? 'Nada muda: a lista está igual ao edital de antes.'
-    : 'Nada entra nem sai do edital. Muda só a ordem ou o que você corrigiu aqui.';
+const frase = (um: string, varios: string, c: Contagem): string[] => (total(c) ? [`${total(c) === 1 ? um : varios} ${escrever(c)}.`] : []);
+
+/** `encontrei`: a frase da história 1, no lugar da conta, se nenhuma matéria em tela tinha nome (D258). */
+export function textoResumo(d: Diferenca, encontrei?: string): string {
+  const conta = encontrei
+    ? [encontrei]
+    : [...frase('Entra', 'Entram', d.entram), ...frase('Volta', 'Voltam', d.voltam), ...frase('Sai', 'Saem', d.saem)];
+  if (total(d.jaSairam)) {
+    if (!conta.length) conta.push(d.igual ? 'Esta importação não muda nada.' : 'Esta importação só muda a ordem ou o que você corrigiu aqui.');
+    const [ja, ao] = total(d.jaSairam) === 1 ? ['tinha saído', 'sai'] : ['tinham saído', 'saem'];
+    conta.push(`Antes desta importação, já ${ja} ${escrever(d.jaSairam)}, que ${ao} ao salvar.`);
+  } else if (!conta.length) {
+    return d.igual
+      ? 'Nada muda: a lista está igual ao edital de antes.'
+      : 'Nada entra nem sai do edital. Muda só a ordem ou o que você corrigiu aqui.';
+  } else if (!encontrei && !total(d.saem)) conta.push('O que já estava no edital continua.');
+  return conta.join(' ');
 }
 
 /** Os avisos 1 a 7 da conferência, um por parágrafo. Os de registros e de blocos, só na edição e só do que já foi salvo. */

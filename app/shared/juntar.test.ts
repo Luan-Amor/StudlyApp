@@ -448,3 +448,199 @@ test('E08-REQ-31: seguir o aviso 2, com o nome em tela em maiúsculas, mantém a
   assert.deepEqual(junta(antes, texto, 'trocar').dif.materiasQueSaem, [{ nome: 'Direito do Trabalho', outra: false }]);
   assert.equal(junta(antes, texto.replace('DIREITO TRABALHISTA', 'DIREITO DO TRABALHO'), 'trocar').edital[0].id, antes[0].id);
 });
+
+// O que está salvo e saiu da tela (correção 8.4) --------------------------------------------
+
+const SO_LP = 'LÍNGUA PORTUGUESA: 1 Sintaxe. 1.1 Concordância. 1.2 Regência.';
+const SO_DA = 'DIREITO ADMINISTRATIVO: 1 Atos. 1.1 Atributos.';
+const CONTINUA = 'O que já estava no edital continua.';
+
+/** Junta contra a tela e o salvo, conferindo o que vale sempre: nada é modificado, nada se repete, e quem volta é o próprio item. */
+function comSalvo(tela: MateriaTela[], salvo: MateriaTela[], texto: string, jeito: Jeito = 'acrescentar') {
+  const copias = structuredClone([tela, salvo]);
+  const lidas = lerEdital(texto).materias;
+  assert.ok(lidas.length, 'o texto foi lido');
+  const r = juntar(tela, lidas, jeito, nova, salvo);
+  const dif = diferenca(tela, r.edital, salvo);
+  assert.deepEqual([tela, salvo], copias);
+  const depois = itens(r.edital);
+  assert.equal(new Set(depois.map((x) => x.chave)).size, depois.length);
+  const ids = depois.filter((x) => x.id !== undefined).map((x) => x.id);
+  assert.equal(new Set(ids).size, ids.length);
+  // A tela vence o salvo: é nela que está o nome mudado.
+  const velhos = new Map([...itens(salvo), ...itens(tela)].map((x) => [x.chave, x]));
+  for (const x of depois) {
+    const velho = velhos.get(x.chave);
+    if (velho) assert.deepEqual(semFilhos(x), semFilhos(velho));
+    else assert.equal('id' in x, false);
+  }
+  assert.equal(quantosSaem(dif.arvore), total(dif.saem) + total(dif.jaSairam));
+  return { ...r, dif, resumo: textoResumo(dif) };
+}
+/** O salvo e a tela, igual a ele a não ser pelo que `mudar` faz. */
+function partindo(salvo: MateriaTela[], mudar: (tela: MateriaTela[]) => void): [MateriaTela[], MateriaTela[]] {
+  const tela = structuredClone(salvo);
+  mudar(tela);
+  return [tela, salvo];
+}
+
+test('BUG-01/02/08/09 (E08-REQ-31/32/34): trocar por uma parte e acrescentar a outra devolve o edital salvo', () => {
+  const salvo = partida();
+  const parte = comSalvo(salvo, salvo, SO_LP, 'trocar');
+  assert.equal(parte.resumo, 'Saem 1 matéria, 1 assunto e 1 tópico.');
+  const r = comSalvo(parte.edital, salvo, SO_DA);
+  assert.deepEqual(r.edital, salvo);
+  assert.equal(r.resumo, `Voltam 1 matéria, 1 assunto e 1 tópico. ${CONTINUA}`);
+  assert.deepEqual([avisosDeSaida(r.dif, true), r.dif.arvore, r.mesmoNome, r.ficaramTopicos], [[], [], false, false]);
+  // Trocar com o texto inteiro dá o mesmo, na ordem do texto.
+  assert.deepEqual(comSalvo(parte.edital, salvo, `${SO_DA}\n${SO_LP}`, 'trocar').edital, [salvo[1], salvo[0]]);
+});
+
+test('BUG-09/10 (E08-REQ-34/35): o que já tinha saído conta à parte, e entra nos avisos e em "O que sai"', () => {
+  const salvo = partida();
+  const { edital: tela } = comSalvo(salvo, salvo, SO_LP, 'trocar');
+  const JA = 'Antes desta importação, já tinham saído 1 matéria, 1 assunto e 1 tópico, que saem ao salvar.';
+  const r = comSalvo(tela, salvo, 'INFORMÁTICA: 1 Redes.');
+  assert.equal(r.resumo, `Entram 1 matéria, 1 assunto e 1 tópico. ${JA}`);
+  assert.deepEqual(avisosDeSaida(r.dif, true), ['Matérias que saem: Direito Administrativo.', A2, `${A3} ${A4}`, A6, A7]);
+  assert.deepEqual(linhas(r.dif.arvore), ['Direito Administrativo', '  Atos', '    Atributos']);
+  assert.equal(comSalvo(tela, salvo, SO_LP, 'trocar').resumo, `Esta importação não muda nada. ${JA}`);
+  const peso = structuredClone(tela);
+  peso[0].pesoTexto = '21';
+  assert.equal(textoResumo(diferenca(tela, peso, salvo)), `Esta importação só muda a ordem ou o que você corrigiu aqui. ${JA}`);
+});
+
+test('BUG-08 (E08-REQ-34): trocar por uma parte e depois pela outra: volta uma, sai a outra', () => {
+  const salvo = partida();
+  const { edital: tela } = comSalvo(salvo, salvo, SO_LP, 'trocar');
+  const r = comSalvo(tela, salvo, SO_DA, 'trocar');
+  assert.deepEqual(r.edital, [salvo[1]]);
+  assert.equal(r.resumo, 'Voltam 1 matéria, 1 assunto e 1 tópico. Saem 1 matéria, 1 assunto e 2 tópicos.');
+});
+
+test('BUG-04/08 (E08-REQ-31): a matéria volta com o que o texto tem; o resto entra ou já tinha saído', () => {
+  const [tela, salvo] = partindo(partida(), (e) => e.pop());
+  const mais = comSalvo(tela, salvo, 'DIREITO ADMINISTRATIVO: 1 Atos. 1.1 Atributos. 1.2 Espécies. 2 Poderes.');
+  assert.equal(mais.resumo, `Entram 1 assunto e 1 tópico. Voltam 1 matéria, 1 assunto e 1 tópico. ${CONTINUA}`);
+  const menos = comSalvo(tela, salvo, 'DIREITO ADMINISTRATIVO: 1 Poderes. 1.1 Polícia.');
+  assert.deepEqual(ver(menos.edital)[1], 'Direito Administrativo: Poderes [Polícia]');
+  assert.equal(
+    menos.resumo,
+    'Entram 1 assunto e 1 tópico. Volta 1 matéria. Antes desta importação, já tinham saído 1 assunto e 1 tópico, que saem ao salvar.',
+  );
+  assert.deepEqual(linhas(menos.dif.arvore), ['Direito Administrativo (fica)', '  Atos', '    Atributos']);
+});
+
+test('BUG-05 (E08-REQ-31): assunto que volta sem subitem no texto traz os tópicos salvos, com o aviso 9, nos dois modos', () => {
+  const [tela, salvo] = partindo(partida(), (e) => e.pop());
+  for (const jeito of JEITOS) {
+    const r = comSalvo(tela, salvo, 'DIREITO ADMINISTRATIVO: 1 Atos. 2 Poderes.', jeito);
+    assert.deepEqual(ver(r.edital).at(-1), 'Direito Administrativo: Atos [Atributos] / Poderes');
+    assert.ok(r.resumo.startsWith('Entra 1 assunto. Voltam 1 matéria, 1 assunto e 1 tópico.'), r.resumo);
+    assert.deepEqual([r.ficaramTopicos, r.mesmoNome], [true, false]);
+  }
+  // Se só volta o tópico de mesmo nome, não há o que avisar.
+  const redes = [m('Ética', a('Valores', 'Uso')), m('Informática', a('Redes', 'Redes'))];
+  assert.equal(comSalvo(redes.slice(0, 1), redes, 'INFORMÁTICA: 1 Redes.').ficaramTopicos, false);
+});
+
+test('BUG-01/09/10 (E08-REQ-31): só o tópico saiu: volta com o texto que o traz, e continua fora com o que não o traz', () => {
+  const [tela, salvo] = partindo(partida(), (e) => e[0].assuntos[0].topicos.pop());
+  const r = comSalvo(tela, salvo, 'LÍNGUA PORTUGUESA: 1 Sintaxe. 1.1 Regência.');
+  assert.equal(r.resumo, `Volta 1 tópico. ${CONTINUA}`);
+  assert.deepEqual(r.edital, salvo);
+  const s = comSalvo(tela, salvo, 'LÍNGUA PORTUGUESA: 1 Sintaxe.');
+  assert.equal(s.resumo, 'Esta importação não muda nada. Antes desta importação, já tinha saído 1 tópico, que sai ao salvar.');
+  assert.deepEqual(avisosDeSaida(s.dif, true), [`${A3} ${A5}`, A7]);
+  assert.equal(s.ficaramTopicos, false);
+});
+
+test('BUG-03/06 (E08-REQ-31): a matéria renomeada na tela não é guardada: o nome antigo cria outra, sem o id', () => {
+  const [tela, salvo] = partindo(partida(), (e) => (e[1].nome = 'Direito Público'));
+  const r = comSalvo(tela, salvo, SO_DA);
+  assert.deepEqual(r.edital.map((x) => [x.nome, x.id]), [
+    ['Língua Portuguesa', salvo[0].id],
+    ['Direito Público', salvo[1].id],
+    ['Direito Administrativo', undefined],
+  ]);
+  assert.equal(r.resumo, `Entram 1 matéria, 1 assunto e 1 tópico. ${CONTINUA}`);
+  // O assunto excluído de uma matéria renomeada é achado pelo nome em tela dela.
+  const [sem, com] = partindo(partida(), (e) => Object.assign(e[1], { nome: 'Direito Público', assuntos: [] }));
+  assert.equal(comSalvo(sem, com, 'DIREITO PÚBLICO: 1 Atos. 1.1 Atributos.').edital[1].assuntos[0].id, com[1].assuntos[0].id);
+});
+
+test('BUG-07 (E08-REQ-31): o texto casa com a matéria digitada à mão, e a salva continua a sair', () => {
+  const [tela, salvo] = partindo(partida(), (e) => e.splice(1, 1, novo(m('Direito Administrativo'))));
+  const r = comSalvo(tela, salvo, SO_DA);
+  assert.deepEqual(r.edital.map((x) => x.id), [salvo[0].id, undefined]);
+  assert.equal(r.edital[1].chave, tela[1].chave);
+  assert.equal(avisosDeSaida(r.dif, true)[0], 'Matérias que saem: Direito Administrativo (há outra com esse nome na lista).');
+  assert.ok(!avisosDeSaida(r.dif, true).includes(A2));
+});
+
+test('BUG-11 (E08-REQ-35, D258): com tudo excluído, "Encontrei …" e a frase do que já tinha saído', () => {
+  const salvo = partida();
+  const { dif } = comSalvo([], salvo, SO_DA);
+  assert.equal(
+    textoResumo(dif, 'Encontrei 1 matéria.'),
+    'Encontrei 1 matéria. Antes desta importação, já tinham saído 1 matéria, 1 assunto e 2 tópicos, que saem ao salvar.',
+  );
+  assert.equal(total(dif.saem) + total(dif.jaSairam), 4);
+  assert.equal(textoResumo(comSalvo([], salvo, `${SO_LP}\n${SO_DA}`).dif, 'Encontrei tudo.'), 'Encontrei tudo.');
+});
+
+test('E08-REQ-31 (D226, D251): repetidos guardados voltam todos, mesmo com um igual já salvo em tela', () => {
+  const salvo = [m('Direito', a('Atos', 'Forma'), a('Penas', 'Multa'), a('Atos', 'Forma', 'Prazo'))];
+  const [tela] = partindo(salvo, (e) => e[0].assuntos.pop());
+  for (const jeito of JEITOS) {
+    const r = comSalvo(tela, salvo, 'DIREITO: 1 Atos. 1.1 Forma. 2 Penas. 2.1 Multa.', jeito);
+    const atos = r.edital[0].assuntos.filter((x) => x.nome === 'Atos');
+    assert.deepEqual(atos.map((x) => x.id), [salvo[0].assuntos[0].id, salvo[0].assuntos[2].id]);
+    assert.deepEqual(atos[1].topicos.map((x) => x.nome), ['Forma']);
+    assert.equal(r.resumo, 'Voltam 1 assunto e 1 tópico. Antes desta importação, já tinha saído 1 tópico, que sai ao salvar.');
+  }
+  // Tópico: idem.
+  const topicos = [m('Direito', a('Atos', 'Forma', 'Forma'))];
+  const [um] = partindo(topicos, (e) => e[0].assuntos[0].topicos.pop());
+  assert.deepEqual(comSalvo(um, topicos, 'DIREITO: 1 Atos. 1.1 Forma.').edital, topicos);
+  // Com um igual não salvo em tela, o texto casa com ele, e o guardado continua fora.
+  const [comNovo] = partindo(topicos, (e) => (e[0].assuntos[0].topicos = [novo(t('Forma'))]));
+  assert.deepEqual(comSalvo(comNovo, topicos, 'DIREITO: 1 Atos. 1.1 Forma.').edital, comNovo);
+});
+
+test('E08-REQ-31 (D251): de matérias repetidas guardadas, volta a que tem assunto no texto e, se nenhuma está em tela, a primeira', () => {
+  const salvo = [m('Direito', a('Atos', 'Forma')), m('Direito', a('Penas', 'Multa')), m('Direito', a('Bens', 'Posse')), m('Ética', a('Valores', 'Uso'))];
+  const [d1, d2, , etica] = salvo.map((x) => x.id);
+  assert.deepEqual(comSalvo(salvo.slice(3), salvo, 'DIREITO: 1 Penas. 1.1 Multa.').edital.map((x) => x.id), [etica, d1, d2]);
+  // Com uma igual já salva em tela, só a do assunto.
+  const [tela] = partindo(salvo, (e) => e.splice(1, 2));
+  assert.deepEqual(comSalvo(tela, salvo, 'DIREITO: 1 Penas. 1.1 Multa.').edital.map((x) => x.id), [d1, etica, d2]);
+});
+
+test('E08-REQ-31 (D206, D251): o tópico de mesmo nome guardado volta, no próprio pai, e não nasce outro', () => {
+  const salvo = [m('Informática', a('Redes', 'Redes'))];
+  const [tela] = partindo(salvo, (e) => e[0].assuntos[0].topicos.pop());
+  for (const jeito of JEITOS) {
+    const r = comSalvo(tela, salvo, 'INFORMÁTICA: 1 Redes.', jeito);
+    assert.deepEqual(r.edital, salvo);
+    assert.equal(r.resumo, `Volta 1 tópico. ${CONTINUA}`);
+    assert.equal(r.mesmoNome, false);
+  }
+  // Em qualquer um dos assuntos iguais.
+  const dois = [m('Informática', a('Redes'), a('Redes', 'Redes'))];
+  const [semTopico] = partindo(dois, (e) => e[0].assuntos[1].topicos.pop());
+  assert.deepEqual(comSalvo(semTopico, dois, 'INFORMÁTICA: 1 Redes.').edital, dois);
+  // Outro tópico guardado não serve: nasce o de mesmo nome.
+  const lan = [m('Informática', a('Redes', 'LAN'))];
+  const [semLan] = partindo(lan, (e) => e[0].assuntos[0].topicos.pop());
+  const r = comSalvo(semLan, lan, 'INFORMÁTICA: 1 Redes.');
+  assert.deepEqual([ver(r.edital), r.mesmoNome], [['Informática: Redes [Redes]'], true]);
+});
+
+test('BUG-12: sem o salvo, como no primeiro acesso, só há o que entra e o que sai', () => {
+  const [tela] = partindo(partida(), (e) => e.pop());
+  const r = junta(tela, SO_DA, 'acrescentar');
+  assert.deepEqual([total(r.dif.voltam), total(r.dif.jaSairam)], [0, 0]);
+  assert.equal(textoResumo(r.dif), `Entram 1 matéria, 1 assunto e 1 tópico. ${CONTINUA}`);
+  assert.equal(r.edital[1].id, undefined);
+});

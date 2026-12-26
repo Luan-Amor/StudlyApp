@@ -85,6 +85,7 @@
 - source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/tickets/story-acrescentar-ou-trocar-um-edital-ja-cadastrado-plan.md`
   summary: Manter na tela o que se digita na edição entre "Salvar edital" e a resposta.
   evidence: A resposta troca a seção da tela sem olhar o que mudou durante o pedido. Entra na correção 4 do épico 8 (D259; app/web/src/App.tsx, `salvarAba`; revisão da história 8.2 e R2 da retrospectiva do épico 8, 2026-12-26).
+  resolved: 2026-12-26, épico 8 (D259, D260 e D262 a D264, correção 8.4) — o que muda depois do clique fica na tela, como não salvo, e a resposta só põe os ids; os salvamentos da edição saem um por vez.
 - source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/tickets/story-acrescentar-ou-trocar-um-edital-ja-cadastrado-plan.md`
   summary: Tornar o teste de tempo da segunda leitura estável com a máquina carregada.
   evidence: Com carga perto de 15, "metade do texto leva cerca de metade do tempo" mediu 676 ms e 2401 ms e falhou; sozinho, passa (app/shared/importar.test.ts; revisão da história 8.2, 2026-12-26).

@@ -8,9 +8,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Materia, Modo } from '../shared/cadastro.ts';
-import { lerEdital } from '../shared/importar.ts';
-import { avisosDeSaida, diferenca, juntar, type Jeito, type Saida } from '../shared/juntar.ts';
+import { chaveNome, lerEdital } from '../shared/importar.ts';
+import { avisosDeSaida, diferenca, juntar, textoResumo, type Contagem, type Jeito, type Saida } from '../shared/juntar.ts';
 import { deCadastro, editalParaEnvio, novaChave, type MateriaT } from '../web/src/api.ts';
+import { tirarItem } from '../web/src/itens.ts';
 import { concluir, lerCadastro, salvarEdital, salvarProva, salvarSemana } from './cadastro.ts';
 import { openDb } from './db/open.ts';
 import { lerEntregas } from './entregas.ts';
@@ -253,6 +254,24 @@ test('E08-REQ-35/36: sai a matéria com bloco feito e em andamento: os blocos sa
     assert.deepEqual(dias(db), estudados);
   }));
 
+test('BUG-01/02 (E08-REQ-31/32): trocar em duas partes e salvar: edital, ids, registros e blocos iguais', () => {
+  for (const segundo of JEITOS) {
+    com(PARTIDA, (db) => {
+      const salvo = emTela(db);
+      registrar(db, salvo[0].assuntos[0].id!, { topico: salvo[0].assuntos[0].topicos[0].id });
+      registrar(db, salvo[1].assuntos[0].id!, { bloco: bloco(db, salvo[1].assuntos[0].id!, 'feito'), em: '2026-12-21T08:00:00' });
+      const estado = () => [lerCadastro(db).edital, registros(db), blocos(db)];
+      const antes = estado();
+      const [lp, da] = ['LÍNGUA PORTUGUESA: 1 Sintaxe. 1.1 Concordância. 1.2 Regência.', 'DIREITO ADMINISTRATIVO: 1 Atos. 1.1 Atributos.'];
+      const parte = juntar(salvo, lerEdital(lp).materias, 'trocar', novaChave, salvo).edital;
+      assert.equal(parte.length, 1);
+      const tudo = juntar(parte, lerEdital(segundo === 'trocar' ? `${lp}\n${da}` : da).materias, segundo, novaChave, salvo).edital;
+      assert.ok(salvarEdital(db, { modo: 'aba', edital: editalParaEnvio(tudo, 'aba').edital }, HOJE, AGORA).ok);
+      assert.deepEqual(estado(), antes);
+    });
+  }
+});
+
 // Sorteio ---------------------------------------------------------------------
 
 /** mulberry32: a mesma semente dá sempre os mesmos casos. */
@@ -351,4 +370,95 @@ test('E08-REQ-29/30/35/36: editais e textos sorteados: nenhum registro muda, e t
   // O sorteio passou pelos casos que importam.
   assert.equal(casos, 160);
   assert.ok(comSaida > 40 && comBlocoSolto > 10 && repetidos > 20, `${comSaida} ${comBlocoSolto} ${repetidos}`);
+});
+
+test('BUG-01/06/09/10 (E08-REQ-31/34/35): até 3 importações, com exclusões no meio, e salvar no fim: nada perde o vínculo sem aparecer', () => {
+  const r = sorteador(84);
+  const vezes = <T>(quantos: number, fn: () => T): T[] => Array.from({ length: quantos }, fn);
+  const nome = (tipo: string) => `${['Alfa', 'Beta', 'Gama', 'Delta'][r(4)]} ${tipo}`;
+  const sortear = () => vezes(1 + r(4), () => materia(nome('Geral'), ...vezes(r(4), () => assunto(nome('assunto'), ...vezes(r(3), () => nome('tópico'))))));
+  const comoTexto = (e: Materia[]) =>
+    e
+      .map((m) => {
+        const assuntos = m.assuntos.map((a, i) => `${i + 1} ${a.nome}. ${a.topicos.map((t, j) => `${i + 1}.${j + 1} ${t.nome}.`).join(' ')}`);
+        return `${m.nome.toUpperCase()}: ${assuntos.join(' ')}`;
+      })
+      .join('\n');
+  /** Todos os itens, com o nível e o caminho de nomes. */
+  const itens = (e: MateriaT[]) =>
+    e.flatMap((m) => [
+      { x: m, id: `materia${m.id}`, caminho: chaveNome(m.nome) },
+      ...m.assuntos.flatMap((a) => [
+        { x: a, id: `assunto${a.id}`, caminho: `${chaveNome(m.nome)}>${chaveNome(a.nome)}` },
+        ...a.topicos.map((t) => ({ x: t, id: `topico${t.id}`, caminho: `${chaveNome(m.nome)}>${chaveNome(a.nome)}>${chaveNome(t.nome)}` })),
+      ]),
+    ]);
+  const saidas = (l: Saida[]): string[] => l.flatMap((x) => [...(x.fica ? [] : [x.chave]), ...saidas(x.dentro)]);
+  const soma = (c: Contagem) => c.materias + c.assuntos + c.topicos;
+  const semRepetir = (l: unknown[], o: string) => assert.equal(new Set(l).size, l.length, o);
+
+  const passou = { importacoes: 0, exclusoes: 0, comVolta: 0, comJaSaiu: 0, repetidos: 0 };
+  for (let i = 0; i < 200; i++) {
+    const db = openDb(join(tmp, `p${++n}.db`));
+    try {
+      const inicial = sortear();
+      assert.ok(salvarEdital(db, { modo: 'rascunho', edital: inicial }, HOJE, AGORA).ok);
+      if (new Set(inicial.map((m) => m.nome)).size < inicial.length) passou.repetidos++;
+      const salvo = emTela(db);
+      for (const a of salvo.flatMap((m) => m.assuntos)) {
+        if (r(2)) registrar(db, a.id!);
+        for (const t of a.topicos) if (r(3) === 0) registrar(db, a.id!, { topico: t.id });
+      }
+      const reg = registros(db);
+
+      let tela = structuredClone(salvo);
+      /** O que a última conferência disse que sai. */
+      let dito = new Set<string>();
+      for (let vez = 1 + r(3); vez > 0; vez--) {
+        const todos = itens(tela);
+        if (todos.length && r(3) === 0) {
+          tirarItem(tela, todos[r(todos.length)].x.chave);
+          passou.exclusoes++;
+        }
+        const partes = r(2) ? inicial.filter(() => r(2)) : [];
+        // "Final" tem sempre assunto: o texto nunca é recusado.
+        const texto = comoTexto([...partes, ...(partes.length && r(2) ? [] : sortear()), materia('Final Geral', assunto('Fim'))]);
+        const lidas = lerEdital(texto).materias;
+        const jeito = JEITOS[r(2)];
+        const lista = juntar(tela, lidas, jeito, novaChave, salvo).edital;
+        const dif = diferenca(tela, lista, salvo);
+        const caso = JSON.stringify({ i, inicial: comoTexto(inicial), jeito, texto });
+        passou.importacoes++;
+
+        const naLista = itens(lista);
+        semRepetir(naLista.map((y) => y.x.chave), `chave repetida ${caso}`);
+        const ids = naLista.filter((y) => y.x.id !== undefined).map((y) => y.id);
+        semRepetir(ids, `id repetido ${caso}`);
+        const foraDaLista = itens(salvo).filter((y) => !ids.includes(y.id));
+        const novos = new Set(naLista.filter((y) => y.x.id === undefined).map((y) => y.caminho));
+        for (const y of foraDaLista) assert.ok(!novos.has(y.caminho), `nasceu outro no lugar de ${y.caminho} ${caso}`);
+
+        dito = new Set(saidas(dif.arvore));
+        assert.equal(dito.size, soma(dif.saem) + soma(dif.jaSairam), caso);
+        for (const y of foraDaLista) assert.ok(dito.has(y.x.chave), `${y.caminho} sai sem aparecer ${caso}`);
+        if (foraDaLista.length) assert.doesNotMatch(textoResumo(dif), /continua|Nada/, caso);
+        if (soma(dif.voltam)) passou.comVolta++;
+        if (soma(dif.jaSairam)) passou.comJaSaiu++;
+
+        // Colar de novo o mesmo texto não muda nada, a não ser a ordem.
+        const outra = diferenca(lista, juntar(lista, lidas, jeito, novaChave, salvo).edital, salvo);
+        assert.deepEqual([outra.entram, outra.voltam, outra.saem].map(soma), [0, 0, 0], caso);
+        tela = lista;
+      }
+
+      assert.ok(salvarEdital(db, { modo: 'rascunho', edital: editalParaEnvio(tela, 'rascunho').edital }, HOJE, AGORA).ok);
+      const ficaram = new Set(itens(emTela(db)).map((y) => y.id));
+      for (const y of itens(salvo)) assert.equal(ficaram.has(y.id), !dito.has(y.x.chave), y.caminho);
+      assert.deepEqual(registros(db), reg);
+    } finally {
+      db.close();
+    }
+  }
+  // O sorteio passou pelos casos que importam.
+  assert.ok(Object.values(passou).every((x) => x > 40), JSON.stringify(passou));
 });

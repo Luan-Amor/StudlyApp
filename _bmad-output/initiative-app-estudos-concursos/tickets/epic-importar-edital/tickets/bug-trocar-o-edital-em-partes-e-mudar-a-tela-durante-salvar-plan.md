@@ -3,8 +3,8 @@ title: 'Trocar o edital em partes e mudar a tela durante "Salvar" sem perder ví
 type: bugfix
 ticket: 4
 created: '2026-12-26'
-status: ready-for-dev
-baseline_revision: ''
+status: in-review
+baseline_revision: 'fd380a993db64b6ed6bc4599ff6fa6a6a322d1bf'
 route: 'full'
 route_source: 'auto'
 risk: 'high'
@@ -87,16 +87,16 @@ Caminhos a partir de `app/`, conferidos em e9abecc.
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] Primeiro, os testes de R1 (`server/juntar.test.ts` e e2e) e de R2 (e2e), vistos falhar no código atual -- o conserto só vale se havia o defeito.
-- [ ] `app/shared/juntar.ts` -- guardados, volta, quatro grupos, resumo -- R1.
-- [ ] `app/shared/juntar.test.ts` -- linhas "Teste automático" sem banco, mais as da matriz acima.
-- [ ] `app/web/src/api.ts` -- função pura que aplica a resposta à tela e ao salvo; comentário de `copia`.
-- [ ] `app/web/src/App.tsx`, `app/web/src/MeuCiclo.tsx` -- fila, resposta, saída, esperas, avisos por aba.
-- [ ] `app/web/src/Importar.tsx` -- recebe o salvo; resumo e "O que sai".
-- [ ] `app/server/juntar.test.ts` -- sorteio com até 3 importações nos dois modos, exclusões no meio e salvar no fim, com as cinco garantias do ticket.
-- [ ] `app/server/edicao.test.ts` (novo) -- sorteio com semente fixa de importar, desfazer, excluir, digitar, descartar e salvar, com a resposta de `salvarEdital` chegando em momentos diferentes, usando `juntar`, `itens.ts` e a função pura de `api.ts`, e nunca uma cópia da regra.
-- [ ] `app/e2e/salvar.spec.ts` (novo) -- as linhas BUG-13 a BUG-20; as de R1 em `app/e2e/juntar.spec.ts`; os testes autorizados.
-- [ ] `_bmad-output/initiative-app-estudos-concursos/deferred-work.md` -- `resolved` no item sobre o que se digita entre "Salvar edital" e a resposta, no formato dos outros.
+- [x] Primeiro, os testes de R1 (`server/juntar.test.ts` e e2e) e de R2 (e2e), vistos falhar no código atual -- o conserto só vale se havia o defeito.
+- [x] `app/shared/juntar.ts` -- guardados, volta, quatro grupos, resumo -- R1.
+- [x] `app/shared/juntar.test.ts` -- linhas "Teste automático" sem banco, mais as da matriz acima.
+- [x] `app/web/src/api.ts` -- função pura que aplica a resposta à tela e ao salvo; comentário de `copia`.
+- [x] `app/web/src/App.tsx`, `app/web/src/MeuCiclo.tsx` -- fila, resposta, saída, esperas, avisos por aba.
+- [x] `app/web/src/Importar.tsx` -- recebe o salvo; resumo e "O que sai".
+- [x] `app/server/juntar.test.ts` -- sorteio com até 3 importações nos dois modos, exclusões no meio e salvar no fim, com as cinco garantias do ticket.
+- [x] `app/server/edicao.test.ts` (novo) -- sorteio com semente fixa de importar, desfazer, excluir, digitar, descartar e salvar, com a resposta de `salvarEdital` chegando em momentos diferentes, usando `juntar`, `itens.ts` e a função pura de `api.ts`, e nunca uma cópia da regra.
+- [x] `app/e2e/salvar.spec.ts` (novo) -- as linhas BUG-13 a BUG-20; as de R1 em `app/e2e/juntar.spec.ts`; os testes autorizados.
+- [x] `_bmad-output/initiative-app-estudos-concursos/deferred-work.md` -- `resolved` no item sobre o que se digita entre "Salvar edital" e a resposta, no formato dos outros.
 
 **Acceptance Criteria:**
 - E08-REQ-38: QUANDO a resposta chegar sem mudança na tela, o app deve manter o foco, o campo e a matéria escolhida.
@@ -105,6 +105,19 @@ Caminhos a partir de `app/`, conferidos em e9abecc.
 - E08-REQ-31: O sorteio de `server/edicao.test.ts` deve conferir que cada chave tem um id só e cada id uma chave só, do começo ao fim da sequência, que nenhum id se repete no pedido e que os registros não mudam.
 
 ## Implementation Notes
+
+**Defeitos reproduzidos antes do conserto** (fonte de fd380a9, com os testes novos):
+- R1, `server/juntar.test.ts`: "trocar em duas partes e salvar" falha, porque o salvamento é recusado (a matéria nasce de novo, sem peso). Em `e2e/juntar.spec.ts`: esperado "Voltam 1 matéria, 1 assunto e 1 tópico. …", recebido "Entram 1 matéria, 1 assunto e 1 tópico. …".
+- R2, `e2e/salvar.spec.ts`: 22 testes falham (a frase nova não aparece, saem 3 pedidos em vez de 1, "Meu ciclo" puxa o usuário de volta, a falha aparece depois de sair). Com os 5 de `juntar.spec.ts`, 27 de 59.
+
+**Escolhas:**
+- Tópicos de mesmo nome guardados voltam todos, e não só um, como os outros repetidos (D251). A frase "cada assunto entrou também como tópico" só aparece se algum foi criado.
+- Cada barra "Desfazer" tem uma identificação própria: a cópia que recebe os ids é outro objeto, e comparar objetos não diria qual existia no clique.
+- `Fila` ganhou `cancelar(aba)`, para "Descartar alterações" (D262).
+- "Descartar alterações" só tira os avisos da aba aberta; a falha de outra aba continua à vista (D263).
+- `resumoCaesb`, em `e2e/importar.spec.ts`: o texto da CAESB traz Língua Portuguesa, que volta. Por isso, 1 matéria "já tinha saído", e não 2.
+
+**Provas em cópia descartável** (cada mudança desfeita sozinha faz falhar pelo menos um teste): volta dos guardados; volta do repetido; tela primeiro; tópico de mesmo nome; `mudou` inteiro, contra o enviado e contra o salvo; ids na barra (na função e no App); a barra do clique some; fila; sessão na resposta e na falha; referência do salvo; aba da lista de faltas; cancelar ao descartar; "Meu ciclo" cancela o segundo. As de `mudou` contra cada lado e as de sessão passavam na primeira rodada; os testes que faltavam foram acrescentados.
 
 ## Plan Change Log
 

@@ -39,6 +39,8 @@ interface Props {
   hoje: string;
   /** O edital em tela, com o que ainda não foi salvo. Só vale o de quando a importação abre. */
   emTela: MateriaT[];
+  /** O último edital salvo, na edição: o que saiu da tela antes de salvar pode voltar, e conta como saída (D251, D257). */
+  salvo: MateriaT[];
   /** O texto do campo fica com quem abre a importação: cancelar não o perde. */
   texto: string;
   setTexto(v: string): void;
@@ -48,9 +50,10 @@ interface Props {
 }
 
 /** Colar o texto, conferir a lista numa cópia em memória e usá-la. Nada aqui grava nem pede nada ao servidor. */
-export function Importar({ modo, hoje, emTela, texto, setTexto, focar, aoCancelar, aoUsar }: Props) {
+export function Importar({ modo, hoje, emTela, salvo, texto, setTexto, focar, aoCancelar, aoUsar }: Props) {
   /** O edital de antes, com que a lista é comparada. Os ids que chegarem depois não o mudam. */
   const [antes] = useState(() => copia(emTela));
+  const [guardado] = useState(() => copia(salvo));
   /** Sem matéria com nome não há o que acrescentar nem trocar (D225). */
   const temEdital = materiasComNome(antes).length > 0;
   const [jeito, setJeito] = useState<Jeito>('acrescentar');
@@ -80,7 +83,7 @@ export function Importar({ modo, hoje, emTela, texto, setTexto, focar, aoCancela
     if (texto.length > LIMITE_CARACTERES) return recusar(grandeDemais(texto.length));
     const lido = lerEdital(texto);
     if (!lido.materias.length) return recusar(SEM_MATERIA);
-    const { edital: novo, base, mesmoNome, ficaramTopicos } = juntar(antes, lido.materias, temEdital ? jeito : 'acrescentar', novaChave);
+    const { edital: novo, base, mesmoNome, ficaramTopicos } = juntar(antes, lido.materias, temEdital ? jeito : 'acrescentar', novaChave, guardado);
     trocar(novo);
     setMontagem({ retrato: retrato(novo), base, mesmoNome, ficaramTopicos, fora: lido.fora });
     setSaiAberta(false);
@@ -148,7 +151,11 @@ export function Importar({ modo, hoje, emTela, texto, setTexto, focar, aoCancela
   };
 
   const faltam = semPeso(edital).length;
-  const dif = useMemo(() => (montagem && temEdital ? diferenca(antes, edital) : null), [montagem, temEdital, antes, edital]);
+  // Com tudo excluído e ainda salvo não há pergunta, mas a conferência mostra o que sai (D258).
+  const compara = temEdital || guardado.length > 0;
+  const dif = useMemo(() => (montagem && compara ? diferenca(antes, edital, guardado) : null), [montagem, compara, antes, edital, guardado]);
+  const saem = dif ? total(dif.saem) + total(dif.jaSairam) : 0;
+  const encontrei = `Encontrei ${textoContagem(edital)}. Confira e corrija o que for preciso.`;
   const avisos = dif ? avisosDeSaida(dif, modo === 'edicao') : [];
   const ctx: Ctx = {
     modo,
@@ -170,7 +177,7 @@ export function Importar({ modo, hoje, emTela, texto, setTexto, focar, aoCancela
       </h1>
       {/* A região existe desde a primeira etapa, para o leitor de tela anunciar o resumo quando ele chega. */}
       <p role="status" id="imp-resumo">
-        {dif ? textoResumo(dif) : montagem ? `Encontrei ${textoContagem(edital)}. Confira e corrija o que for preciso.` : ''}
+        {dif ? textoResumo(dif, temEdital ? undefined : encontrei) : montagem ? encontrei : ''}
       </p>
 
       {!montagem ? (
@@ -237,7 +244,7 @@ export function Importar({ modo, hoje, emTela, texto, setTexto, focar, aoCancela
               ))}
             </div>
           )}
-          {dif && total(dif.saem) > 0 && <OQueSai itens={dif.arvore} quantos={total(dif.saem)} aberta={saiAberta} aoAbrir={setSaiAberta} />}
+          {dif && saem > 0 && <OQueSai itens={dif.arvore} quantos={saem} aberta={saiAberta} aoAbrir={setSaiAberta} />}
           {montagem.base.length > 0 && <p>Já marquei Base em {emLista(montagem.base)}. Mude se quiser.</p>}
           {montagem.mesmoNome && <p>Onde o edital não subdivide a matéria, cada assunto entrou também como tópico.</p>}
           {montagem.ficaramTopicos && (

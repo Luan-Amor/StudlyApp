@@ -6,6 +6,7 @@ import { consultar, dia, noBanco, test, type App } from './app.ts';
 const PROPRIO = 'LÍNGUA PORTUGUESA: 1 Sintaxe. 1.1 Concordância. 1.2 Regência.\nDIREITO ADMINISTRATIVO: 1 Atos. 1.1 Atributos.';
 const SO_PORTUGUES = 'LÍNGUA PORTUGUESA: 1 Sintaxe. 1.1 Concordância. 1.2 Regência.';
 const O_TEXTO = 'LINGUA PORTUGUESA: 1 SINTAXE. 1.1 Regencia. 1.2 Crase. 2 Ortografia.\nINFORMÁTICA: 1 Redes.';
+const SO_DIREITO = 'DIREITO ADMINISTRATIVO: 1 Atos. 1.1 Atributos.';
 const LP = 'Língua Portuguesa';
 const DA = 'Direito Administrativo';
 
@@ -244,21 +245,83 @@ test('E08-REQ-33/06: assunto sem subitem mantém os tópicos, com aviso fixo; se
   await expect(page.getByText(MESMO_NOME)).toBeVisible();
 });
 
-test('E08-REQ-31: matéria excluída com a barra "Desfazer" à espera não volta pelo nome: a importada é nova', async ({ page, app }) => {
+test('E08-REQ-31 (BUG-01): matéria excluída com a barra "Desfazer" à espera volta pelo nome: é a mesma, com o peso', async ({ page, app }) => {
   await comEdital(page, app, 'edição');
   const antes = await edital(app);
   await botao(page, `Excluir ${DA}`).click();
   await expect(barra(page)).toContainText(`“${DA}” excluída`);
   await montar(page, PROPRIO);
-  await expect(resumo(page)).toHaveText('Entram 1 matéria, 1 assunto e 1 tópico. O que já estava no edital continua.');
+  await expect(resumo(page)).toHaveText('Voltam 1 matéria, 1 assunto e 1 tópico. O que já estava no edital continua.');
   await usar(page);
-  await page.keyboard.type('25');
+  await expect(peso(page, DA)).toHaveValue('25');
   await salvar(page);
-  const depois = await edital(app);
-  expect(depois.map((m) => m.nome)).toEqual([LP, DA]);
-  expect(depois[0]).toEqual(antes[0]);
-  expect(depois[1].id).not.toBe(antes[1].id);
-  expect(depois[1].assuntos[0].id).not.toBe(antes[1].assuntos[0].id);
+  expect(await edital(app)).toEqual(antes);
+});
+
+// Em partes, antes de salvar (correção 8.4) ---------------------------------------------
+
+/** Com registros em "Concordância" e em "Atos", na edição. */
+async function comRegistros(p: Page, app: App) {
+  await app.semear({ concluir: true });
+  await noBanco(app, registro('Sintaxe', 'Concordância', `${dia(-2)}T08:00:00`) + registro('Atos', null, `${dia(-1)}T08:00:00`));
+  await naTela(p, app, 'edição');
+}
+
+test('BUG-01/02/08/09 (E08-REQ-31/32/34): trocar o edital em duas partes e salvar deixa tudo como estava', async ({ page, app }) => {
+  await comRegistros(page, app);
+  const quantosBlocos = () => consultar(app, 'SELECT COUNT(*) AS n FROM bloco_planejado')[0].n;
+  await expect(porcento(page)).toHaveText(/\d+%/);
+  const [antes, reg, n, fechado] = [await edital(app), registros(app), quantosBlocos(), await porcento(page).textContent()];
+  await montar(page, SO_PORTUGUES, 'Trocar');
+  await usar(page);
+  await montar(page, SO_DIREITO);
+  await expect(resumo(page)).toHaveText('Voltam 1 matéria, 1 assunto e 1 tópico. O que já estava no edital continua.');
+  await expect(avisos(page)).toHaveCount(0);
+  await expect(oQueSai(page)).toHaveCount(0);
+  await expect(peso(page, DA)).toHaveValue('25');
+  await usar(page);
+  await expect(page.getByRole('tab', { name: 'Edital', exact: true })).toBeVisible(); // sem "(não salvo)"
+  await salvar(page);
+  expect(await edital(app)).toEqual(antes);
+  expect(registros(app)).toEqual(reg);
+  expect(quantosBlocos()).toBe(n);
+  await expect(porcento(page)).toHaveText(fechado!);
+});
+
+test('BUG-09/10 (E08-REQ-34/35): o que já tinha saído da tela aparece no resumo, nos avisos e em "O que sai"', async ({ page, app }) => {
+  await comRegistros(page, app);
+  await montar(page, SO_PORTUGUES, 'Trocar');
+  await usar(page);
+  const JA = 'Antes desta importação, já tinham saído 1 matéria, 1 assunto e 1 tópico, que saem ao salvar.';
+  await montar(page, SO_PORTUGUES, 'Trocar');
+  await expect(resumo(page)).toHaveText(`Esta importação não muda nada. ${JA}`);
+  await botao(page, 'Cancelar').click();
+  await montar(page, 'INFORMÁTICA: 1 Redes.');
+  await expect(resumo(page)).toHaveText(`Entram 1 matéria, 1 assunto e 1 tópico. ${JA}`);
+  await expect(avisos(page)).toHaveText([`Matérias que saem: ${DA}.`, A2, `${A3} ${A4}`, A6, A7]);
+  await expect(oQueSai(page).locator('summary')).toHaveText('O que sai (3)');
+  await oQueSai(page).locator('summary').click();
+  await expect(oQueSai(page).locator('li')).toHaveCount(3);
+  await expect(oQueSai(page).locator('li').first()).toContainText(DA);
+});
+
+test('BUG-11 (E08-REQ-35): com as duas matérias excluídas, sem pergunta, e a conferência mostra o que sai', async ({ page, app }) => {
+  await comRegistros(page, app);
+  const antes = await edital(app);
+  await botao(page, `Excluir ${LP}`).click();
+  await botao(page, `Excluir ${DA}`).click();
+  await entrada(page).click();
+  await expect(pergunta(page)).toHaveCount(0);
+  await campo(page).fill(SO_DIREITO);
+  await botao(page, 'Montar a lista').click();
+  await expect(resumo(page)).toHaveText(
+    'Encontrei 1 matéria, 1 assunto e 1 tópico. Confira e corrija o que for preciso. Antes desta importação, já tinham saído 1 matéria, 1 assunto e 2 tópicos, que saem ao salvar.',
+  );
+  await expect(avisos(page).first()).toHaveText(`Matérias que saem: ${LP}.`);
+  await expect(oQueSai(page).locator('summary')).toHaveText('O que sai (4)');
+  await usar(page);
+  await salvar(page);
+  expect(await edital(app)).toEqual([antes[1]]);
 });
 
 test('E08-REQ-30/35: a matéria repetida que fica sem assunto sai, e o aviso diz que há outra', async ({ page, app }) => {
@@ -579,17 +642,19 @@ test('E08-REQ-23: primeiro acesso, a gravação responde depois de "Usar este ed
   expect(await valores(nomeMateria(page))).toEqual(['Direito']);
 });
 
-test('E08-REQ-23: edição, com dois "Salvar edital" à espera: a importação abre depois das respostas, uma vez, e nada some', async ({ page, app }) => {
+test('E08-REQ-23: edição, com dois "Salvar edital" acionados: sai um pedido por vez, a importação abre depois das respostas, uma vez, e nada some', async ({ page, app }) => {
   await comEdital(page, app, 'edição');
   const antes = await edital(app);
   await peso(page, DA).fill('30');
   const pedido = await segurar(page, '/api/cadastro/edital');
   await botao(page, 'Salvar edital').click();
   await botao(page, 'Salvar edital').click();
-  await pedido.chegaram(2);
   await entrada(page).click();
   await entrada(page).click();
+  await page.waitForTimeout(250);
+  await pedido.chegaram(1);
   await pedido.soltar();
+  await pedido.chegaram(1);
   await page.waitForTimeout(250);
   await expect(titulo(page)).toHaveText('Seu cadastro');
   await pedido.soltar();

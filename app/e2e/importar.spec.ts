@@ -17,6 +17,14 @@ const FORA = [
 ];
 const TRES = 'DIREITO CIVIL: Bens. Posse.\nINFORMÁTICA: Redes.\nREDAÇÃO: Coesão.';
 const RESUMO_CAESB = 'Encontrei 3 matérias, 15 assuntos e 33 tópicos. Confira e corrija o que for preciso.';
+/**
+ * Na edição, `comEditalVazio` deixa excluído e ainda salvo o edital de `semear()`: a conferência diz o que sai dele. Língua
+ * Portuguesa está no texto, e volta (D251, D258).
+ */
+const resumoCaesb = (m: Modo) =>
+  naEdicao(m)
+    ? `${RESUMO_CAESB} Antes desta importação, já tinham saído 1 matéria, 2 assuntos e 3 tópicos, que saem ao salvar.`
+    : RESUMO_CAESB;
 
 const botao = (p: Page | Locator, name: string) => p.getByRole('button', { name, exact: true });
 const titulo = (p: Page) => p.getByRole('heading', { level: 1 });
@@ -139,7 +147,7 @@ for (const modo of MODOS) {
     await botao(page, 'Montar a lista').click();
     await expect(titulo(page)).toHaveText('Confira o edital');
     await expect(titulo(page)).toBeFocused();
-    await expect(resumo(page)).toHaveText(RESUMO_CAESB);
+    await expect(resumo(page)).toHaveText(resumoCaesb(modo));
     await soAImportacao();
     await expect(page.locator('.btn.pri:visible')).toHaveText(['Usar este edital']);
     await expect(page.getByText(naEdicao(modo) ? 'Para gravar, use depois “Salvar edital”.' : 'Ao usar, o edital fica salvo.')).toBeVisible();
@@ -182,7 +190,7 @@ for (const modo of MODOS) {
     await campo(page).fill(CAESB);
     await umMinuto();
     await botao(page, 'Montar a lista').click();
-    await expect(resumo(page)).toHaveText(RESUMO_CAESB);
+    await expect(resumo(page)).toHaveText(resumoCaesb(modo));
     await umMinuto();
     await nomeMateria(page).nth(1).fill('Saneamento');
     await peso(page, 'Saneamento').fill('10');
@@ -232,7 +240,7 @@ for (const modo of MODOS) {
     await entrada(page).click();
     await expect(campo(page)).toHaveValue(CAESB);
     await botao(page, 'Montar a lista').click();
-    await expect(resumo(page)).toHaveText(RESUMO_CAESB);
+    await expect(resumo(page)).toHaveText(resumoCaesb(modo));
     await expect(nomeMateria(page).first()).toHaveValue('Língua Portuguesa');
     await botao(page, 'Excluir Direito Civil').click();
     await page.reload();
