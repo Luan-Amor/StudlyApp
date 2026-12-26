@@ -3,14 +3,14 @@ title: 'Acrescentar ou trocar um edital já cadastrado'
 type: feature
 ticket: 2
 created: '2026-12-26'
-status: in-progress
+status: in-review
 baseline_revision: 'b4a4b0857d6aa14f58a55c9eff06482ff0170c31'
 route: 'full'
 route_source: 'auto'
 risk: 'high'
-review: ''
-review_source: ''
-lenses_ran: []
+review: thorough
+review_source: pinned
+lenses_ran: [blind-hunter, edge-case-hunter, verification-gap, intent-alignment]
 review_loop_iteration: 0
 followup_review_recommended: false
 context:
