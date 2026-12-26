@@ -2,14 +2,14 @@
 
 Decisões do agente, por delegação do usuário. A numeração começa em D201 porque o épico 7 cria decisões ao mesmo tempo. Caminhos sem prefixo partem de `_bmad-output/initiative-app-estudos-concursos/`; `app/` parte da raiz do projeto. O contrato dos testes da leitura é [exemplos-de-edital.md](exemplos-de-edital.md).
 
-Para o usuário rever: D201 (acrescentar ou trocar), D202 (itens de mesmo nome), D206 (assunto sem subitem), D208 (Base já marcada) e D214 com D223 (nome da matéria em maiúsculas).
+Para o usuário rever: D201 (acrescentar ou trocar), D202 (itens de mesmo nome), D206 (assunto sem subitem), D208 (Base já marcada), D214 com D223 (nome da matéria em maiúsculas), D230 a D232 (cabeçalho de várias linhas, título de módulo e matéria numerada) e D234 (nomes do que sai).
 
 Nenhuma decisão muda o esquema do banco nem a API: a leitura roda no navegador, e a gravação usa `salvarEdital` como está.
 
 ## D201 — Importar com um edital já cadastrado
 - Data: 2026-12-25 · Marcação: revisar · Ticket: história 2
 - Pergunta: Importar outro texto substitui o edital cadastrado ou acrescenta a ele? O que o app avisa sobre o que vai sair?
-- Decisão: O usuário escolhe na etapa do texto, com **Acrescentar** já marcado. A escolha só aparece se o edital tem alguma matéria.
+- Decisão: O usuário escolhe na etapa do texto, com **Acrescentar** já marcado. A escolha só aparece se o edital tem alguma matéria. (Com nome: D225.)
   - Pergunta do grupo: "O que fazer com o edital que já está no cadastro?"
     - "Acrescentar": "Entra só o que falta. Nada do que já está no edital sai."
     - "Trocar": "O edital passa a ser o do texto. O que não estiver no texto sai."
@@ -20,7 +20,7 @@ Nenhuma decisão muda o esquema do banco nem a API: a leitura roda no navegador,
     - Sem diferença: "Nada muda: tudo o que está no texto já está no edital." (Texto trocado, e novo texto para quando só mudam ordem, nomes, peso ou Base: D220.)
     - A conta soma o que está dentro da matéria que entra ou sai. Com uma parte só, o verbo concorda: "Entra 1 matéria.", "Sai 1 tópico."
     - Se o usuário excluir algo na revisão de "Acrescentar", a segunda frase passa a ser a de "Saem".
-  - Se algo sai, um aviso (`note`) abaixo do resumo traz, nesta ordem e só o que se aplica (quando cada frase aparece: D221):
+  - Se algo sai, um aviso (`note`) abaixo do resumo traz, nesta ordem e só o que se aplica (quando cada frase aparece: D221; textos novos: D227, D228 e D235; nomes de tudo o que sai: D234):
     - "Matérias que saem: Português e Estatística."
     - "Se alguma só mudou de nome, volte ao texto e escreva o nome que está no cadastro: assim ela continua a mesma."
     - Só na edição: "Os registros de estudo do que sair ficam guardados e continuam nos dias estudados, mas deixam de contar no acerto das matérias e no edital fechado. Depois de salvar, o app não traz isso de volta."
@@ -35,11 +35,11 @@ Nenhuma decisão muda o esquema do banco nem a API: a leitura roda no navegador,
 - Data: 2026-12-25 · Marcação: revisar · Ticket: história 2 (repetição dentro do texto: história 1)
 - Pergunta: Quando um item do texto é o mesmo que já está no edital? O que ele mantém? E os nomes repetidos no texto?
 - Decisão:
-  - **Comparação:** iguais depois de tirar acentos, passar a minúsculas, trocar tudo o que não é letra ou número por espaço e juntar espaços. "LÍNGUA PORTUGUESA" = "Língua portuguesa."; "Português" ≠ "Língua Portuguesa"; "Lei 8.112/90" ≠ "Lei nº 8.112/1990". Sem semelhança nem sinônimo.
-  - **Onde procura:** matéria com matéria; assunto só dentro da matéria casada; tópico só dentro do assunto casado. Só no edital que está na tela: item retirado nunca volta por nome (D18, D25). Com nomes repetidos no edital, casa com o primeiro.
+  - **Comparação:** iguais depois de tirar acentos, passar a minúsculas, trocar tudo o que não é letra ou número por espaço e juntar espaços. "LÍNGUA PORTUGUESA" = "Língua portuguesa."; "Português" ≠ "Língua Portuguesa"; "Lei 8.112/90" ≠ "Lei nº 8.112/1990". Sem semelhança nem sinônimo. ("+" e "#" colados a uma letra contam: D229.)
+  - **Onde procura:** matéria com matéria; assunto só dentro da matéria casada; tópico só dentro do assunto casado. Só no edital que está na tela: item retirado nunca volta por nome (D18, D25). Com nomes repetidos no edital, casa com o primeiro. (E os outros iguais também ficam: D226.)
   - **Quem casa** mantém id, registros, peso, Base e **o nome como já está no cadastro**.
   - **Acrescentar:** a matéria casada recebe no fim só os assuntos que faltam, e o assunto casado, só os tópicos que faltam. Matéria nova entra no fim. A ordem do que já existia não muda.
-  - **Trocar:** a ordem é a do texto. Sai o que não casou. Exceção: se o texto traz o assunto casado sem subitem, os tópicos que ele já tinha ficam.
+  - **Trocar:** a ordem é a do texto. Sai o que não casou. (Item sem nome fica: D225.) Exceção: se o texto traz o assunto casado sem subitem, os tópicos que ele já tinha ficam.
   - **Assunto que mudou de matéria:** é item novo na outra matéria. O antigo fica (acrescentar) ou sai e entra na conta (trocar).
   - **Repetidos no texto** (nos dois casos, edital vazio ou não): matéria repetida vira uma só, na primeira posição, com os assuntos das duas; assunto repetido na mesma matéria junta os tópicos; tópico repetido no mesmo assunto entra uma vez. Vale a grafia da primeira.
 - Motivo: Casar por nome igual dentro do mesmo pai é previsível, e a revisão mostra o resultado antes de gravar. Mover assunto entre matérias pelo nome poderia juntar históricos de coisas diferentes: "Disposições gerais" existe em várias matérias. Vários editais repetem a mesma matéria para cada cargo (TJRR, 2024).
@@ -51,7 +51,7 @@ Nenhuma decisão muda o esquema do banco nem a API: a leitura roda no navegador,
 - Data: 2026-12-25 · Marcação: revisar · Ticket: história 1
 - Pergunta: A importação cria sozinha o tópico de mesmo nome?
 - Decisão: Só quando a matéria ficaria **sem nenhum tópico**. Nesse caso, cada assunto dela que veio do texto ganha um tópico com o mesmo nome. Se qualquer assunto da matéria tem subitem, os outros ficam sem tópico, como o edital os traz.
-  - A conta é feita depois de juntar com o que já existe: matéria do cadastro que já tem tópico não ganha tópicos de mesmo nome.
+  - A conta é feita depois de juntar com o que já existe: matéria do cadastro que já tem tópico não ganha tópicos de mesmo nome. (Com matérias repetidas, conta o conjunto: D226.)
   - A revisão avisa, se aconteceu (aviso fixo: D217): "Onde o edital não subdivide a matéria, cada assunto entrou também como tópico."
   - É o mesmo resultado da ação "O edital não subdivide: usar o assunto como tópico", que continua para os outros casos.
 - Motivo: Nos editais FCC e Vunesp conferidos, matérias inteiras não têm subitem, e "Salvar edital" recusaria cada uma ("falta pelo menos um tópico"). Na barra não muda nada: assunto sem tópico já conta como um. No registro também não: o campo "Tópico" só aparece com dois ou mais.
@@ -123,19 +123,19 @@ Nenhuma decisão muda o esquema do banco nem a API: a leitura roda no navegador,
   **1. Limpeza, por linha**
   - Unicode NFC; quebra de página vira quebra de linha; saem hífen invisível e espaço de largura zero; espaços repetidos viram um; caractere de uso privado (marcador do Word) vira "•".
   - Sai a linha sem letra nem número e a de número de página: "12", "- 12 -", "12/40", "Página 3 de 10". (Número de item sozinho na linha fica: D222.)
-  - Sai o cabeçalho ou rodapé: linha vizinha de um número de página (sem contar as vazias) que (a) se repete e está sempre ao lado de um, ou (b) contém "concurso público" ou "edital" e não termina em ponto, ponto e vírgula, dois-pontos ou vírgula. (A parte (b) ficou mais estreita, e o que sai aparece uma vez em "Fora": D222.)
+  - Sai o cabeçalho ou rodapé: linha vizinha de um número de página (sem contar as vazias) que (a) se repete e está sempre ao lado de um, ou (b) contém "concurso público" ou "edital" e não termina em ponto, ponto e vírgula, dois-pontos ou vírgula. (A parte (b) ficou mais estreita, e o que sai aparece uma vez em "Fora": D222. Cabeçalho de várias linhas: D230.)
   - Título em maiúsculas partido em duas linhas é juntado se a primeira termina em preposição, "e", vírgula, traço ou parêntese aberto, ou se a segunda começa por "E", "OU", "DE", "DA", "DO", "DAS", "DOS", "EM", "COM" ou "PARA". ("CARGO A" não termina em preposição: D223.)
 
   **2. Matéria**
   - "Maiúsculas" = todas as palavras em maiúsculas, menos artigos, preposições, "e" e "ou"; pelo menos 5 letras; sem número de 3 algarismos ou mais ("NBR ISO/IEC 27005" não é matéria). O que está entre parênteses não conta. Um número no começo da linha é ignorado ("1. LÍNGUA PORTUGUESA").
   - É matéria a linha que: (a) está toda em maiúsculas, sozinha; (b) começa com maiúsculas e dois-pontos, com o conteúdo na mesma linha; ou (c) começa com maiúsculas e segue com "1", "1." ou "1)".
-  - Também é matéria, mas só se a primeira matéria do texto **não** veio em maiúsculas: (d) "Nome:" no começo da linha, depois de título, de linha curta ou de frase terminada, com inicial maiúscula, até 80 caracteres e sem número, ponto ou vírgula no nome; se a primeira veio com "Nome: 1", as outras também precisam do "1", salvo logo depois de um título de seção; (e) linha sozinha de até 60 caracteres, sem pontuação no fim, seguida de uma linha que começa em 1.
+  - Também é matéria, mas só se a primeira matéria do texto **não** veio em maiúsculas: (d) "Nome:" no começo da linha, depois de título, de linha curta ou de frase terminada, com inicial maiúscula, até 80 caracteres e sem número, ponto ou vírgula no nome; se a primeira veio com "Nome: 1", as outras também precisam do "1", salvo logo depois de um título de seção (com número na frente, "1. Língua Portuguesa: …": D232); (e) linha sozinha de até 60 caracteres, sem pontuação no fim, seguida de uma linha que começa em 1.
   - Linha que continua a anterior nunca é matéria: a anterior terminou em preposição, vírgula, traço ou parêntese aberto.
   - **Título seguido de outro título some; vale o último antes do conteúdo.** "NOÇÕES DE DIREITO" / "DIREITO PENAL" → Direito Penal.
   - O parêntese numa linha própria logo depois do título ("(Para os cargos de…)") é ignorado. (Não vira conteúdo, mas aparece nas partes de fora: D216.)
 
   **3. Títulos que não são matéria**
-  - Os que começam por uma das palavras abaixo, em maiúsculas; Conhecimento(s), Anexo, Módulo, Bloco e Cargo valem também em minúsculas. São: Conhecimento(s) básicos, gerais, específicos, comuns ou complementares; Conteúdo(s) programático(s); Programa; Anexo; Módulo; Bloco; Cargo; Emprego; Nível; Ensino fundamental, médio, superior ou técnico; Para o, os, todos…; Objetos de avaliação; Prova objetiva, discursiva ou de…; Disciplinas; Analista, Técnico, Assistente, Auxiliar, Agente ou Auditor.
+  - Os que começam por uma das palavras abaixo, em maiúsculas; Conhecimento(s), Anexo, Módulo, Bloco e Cargo valem também em minúsculas. São: Conhecimento(s) básicos, gerais, específicos, comuns ou complementares; Conteúdo(s) programático(s); Programa; Anexo; Módulo; Bloco; Cargo; Emprego; Nível; Ensino fundamental, médio, superior ou técnico; Para o, os, todos…; Objetos de avaliação; Prova objetiva, discursiva ou de…; Disciplinas; Analista, Técnico, Assistente, Auxiliar, Agente ou Auditor. (Módulo e Bloco com o nome da matéria depois do traço: D231.)
   - "Conhecimentos do Distrito Federal: 1 …" é matéria: só a lista acima é seção.
   - Exceção: "Conhecimentos gerais" ou "específicos" vira matéria se o conteúdo vem direto nele: na mesma linha, depois de dois-pontos; na linha seguinte, começando por número (Concurso Nacional Unificado); ou depois de já haver outra matéria. O último caso vale também para título de cargo.
 
@@ -327,11 +327,11 @@ Nenhuma decisão muda o esquema do banco nem a API: a leitura roda no navegador,
 - Pergunta: Texto só com espaços é campo vazio? Matéria sem nome conta ao usar, no resumo e em "Falta o peso de…"?
 - Decisão:
   - **Campo vazio** inclui só espaços e quebras de linha. A ordem das recusas é: vazio, tamanho, nenhuma matéria. O tamanho conta o texto inteiro do campo. "Texto na importação", do E08-REQ-17, usa a mesma conta: só espaços não seguram a tela.
-  - **Item sem nome não conta**, nem o que há dentro dele: no resumo, em "Falta o peso de…", na barra "Edital importado: …" e, na história 2, no que entra e sai.
+  - **Item sem nome não conta**, nem o que há dentro dele: no resumo, em "Falta o peso de…", na barra "Edital importado: …" e, na história 2, no que entra e sai. (E não sai em "Trocar": D225.)
   - **Lista vazia** = nenhuma matéria com nome. "Usar este edital" mostra "A lista está vazia. …", com o foco em "Adicionar matéria".
   - "Falta o peso de…" conta as matérias com nome sem peso válido: vazio, zero ou texto. O foco depois de usar segue a mesma conta.
   - Se há outra matéria com nome, a sem nome vai para a tela do edital como está, e o app a trata como hoje. Nada some sem aviso ao usar. (O item novo vazio de que se acabou de sair não vai: D224.)
-  - O botão "Colar o texto do edital" segue o que está na tela: matéria sem nome ainda à vista conta como matéria (E08-REQ-01).
+  - O botão "Colar o texto do edital" segue o que está na tela: matéria sem nome ainda à vista conta como matéria (E08-REQ-01). (Na história 2 o botão aparece sempre, e a pergunta só com matéria com nome: D225.)
 - Motivo: O envio ao servidor já descarta item sem nome. Contar o que não será gravado daria um resumo falso e deixaria usar um edital que se grava vazio.
 - Descartadas: contar a matéria sem nome — acima; recusar a lista até dar nome — recusa nova que a tela do edital não tem; apagar itens sem nome ao usar — perderia assuntos já digitados neles.
 - Fontes: app/web/src/api.ts (`editalParaEnvio`); app/web/src/Edital.tsx (`sair`); app/shared/cadastro.ts (`faltas`, `pesoErro`); D207; D209.
@@ -375,6 +375,7 @@ Nenhuma decisão muda o esquema do banco nem a API: a leitura roda no navegador,
 
 ## D221 — Quando cada aviso de saída aparece
 - Data: 2026-12-25 · Marcação: segura · Ticket: história 2
+- (Condições e textos trocados pelas D227, D228 e D235.)
 - Pergunta: "Se alguma só mudou de nome…" aparece quando só saem assuntos ou tópicos? Os avisos de registros e de blocos aparecem para item que nunca foi salvo?
 - Decisão:
 
@@ -434,8 +435,8 @@ Nenhuma decisão muda o esquema do banco nem a API: a leitura roda no navegador,
 ## D224 — Clique depois de deixar um item novo sem nome
 - Data: 2026-12-25 · Marcação: segura · Ticket: história 1; vale igual na 2
 - Pergunta: Corrigir agora o clique que se perde quando o item novo sem nome some com o botão do mouse apertado? O que se vê em cada botão?
-- Decisão: Corrigir agora, na conferência e na tela do edital, com o mecanismo de `useTocados` generalizado. Com o botão do mouse apertado, a retirada espera ele subir e o clique terminar; com Tab ou Enter, vale na hora, como hoje.
-  - **Na hora de tirar, o app confere de novo**, na lista atual e pela chave do item. Só tira se ele ainda existe, continua sem nome e vazio (matéria: sem peso e sem assunto; assunto: sem tópico) e o campo do nome não está com o foco. Se tirou, faz a mesma conferência com o item de cima.
+- Decisão: Corrigir agora, na conferência e na tela do edital, com o mecanismo de `useTocados` generalizado. Com o botão do mouse apertado, a retirada espera ele subir e o clique terminar; com Tab ou Enter, vale na hora, como hoje. (Tab para o peso da mesma linha não tira: D233.)
+  - **Na hora de tirar, o app confere de novo**, na lista atual e pela chave do item. Só tira se ele ainda existe, continua sem nome e vazio (matéria: sem peso e sem assunto; assunto: sem tópico) e o campo do nome não está com o foco. (Vale o foco em qualquer controle da linha: D233.) Se tirou, faz a mesma conferência com o item de cima.
   - **Ordem:** ação que acrescenta item ("Adicionar matéria", "Adicionar assunto", "Adicionar tópico") roda antes da retirada. **Toda outra ação de botão que lê, troca ou deixa a lista conclui primeiro as retiradas que esperam**: "Usar este edital", "Voltar ao texto", "Cancelar", "Salvar edital", "Descartar alterações", "Desfazer", "×", "Colar o texto do edital", "Voltar à tela inicial" e a troca de passo ou aba.
   - Retirada que espera é descartada quando a lista é montada de novo ou a importação fecha.
 
@@ -455,3 +456,165 @@ Nenhuma decisão muda o esquema do banco nem a API: a leitura roda no navegador,
 - Descartadas: manter adiado — conferir a lista é justamente onde se cria e se abandona item; deixar o item vazio até a próxima ação — linhas vazias se acumulam; sempre retirar antes da ação — "Adicionar assunto" perderia a matéria em que se clicou; sempre depois — a linha vazia iria para o cadastro.
 - Fontes: app/web/src/Edital.tsx (`sair`, `novoAssunto`); tocados.ts; Importar.tsx (`usar`, `corrigiu`); App.tsx (`editar`, `usarImportado`, `salvarAba`); itens.ts (`guardarItem`, `devolverItem`); D209, D210, D211 e D218. Lido no código; não testado no navegador.
 - Para trocar: voltar a retirar na saída do campo é trocar uma chamada em `sair`.
+
+## D225 — Item sem nome em tela, ao acrescentar ou trocar
+- Data: 2026-12-26 · Marcação: segura · Ticket: história 2
+- Pergunta: Matéria, assunto ou tópico sem nome, com algo dentro, conta para a pergunta e o resumo? Sai em "Trocar"? "Entra" se ganhar nome?
+- Decisão: **Item sem nome não participa da importação: ela não o tira, não o casa e não o conta.**
+  - **Pergunta e resumo novo** só aparecem com pelo menos uma matéria **com nome** em tela. Se só há matéria sem nome, vale o resumo da história 1 ("Encontrei …"), e o texto entra como em "Acrescentar": os dois modos dariam a mesma lista.
+  - **"Acrescentar":** o item sem nome fica onde está. **"Trocar":** fica no fim da lista do pai (matéria no fim do edital; assunto no fim da matéria), com tudo o que tem dentro.
+  - Assunto sem nome dentro de matéria que sai vai com ela. Tópico sem nome é sempre vazio, e assunto ou matéria sem nome e sem nada sai ao abrir (D224).
+  - **Ganhou nome na conferência:** entra na conta, com o que tem nome dentro dele. **Foi excluído sem nome:** não conta como saída; o resumo é o de "Nada entra nem sai…".
+  - "Igual ao edital de antes" compara também os itens sem nome.
+- Motivo: Item sem nome nunca foi salvo, então não tem id nem registro, mas pode ter assuntos que o usuário acabou de digitar. Se ficar, nenhum aviso é preciso e nada some calado. O botão "×" o tira.
+- Descartadas: sair sem aviso — o resumo diria que nada muda enquanto a linha some; sair com aviso — mais um texto para um caso raro; perguntar também quando só há matéria sem nome — escolha sem efeito.
+- Fontes: app/web/src/api.ts (`editalParaEnvio` não envia item sem nome); app/web/src/Edital.tsx (`Nome` não deixa apagar um nome salvo); D218, D224; pesquisa da história 2, lacuna 1; protótipo em `d225/juntar.mjs`.
+- Para trocar: uma condição na função que junta.
+
+## D226 — Nomes repetidos no edital em tela
+- Data: 2026-12-26 · Marcação: segura · Ticket: história 2
+- Pergunta: Com dois "Atos" na mesma matéria, ou duas matérias "Direito", o segundo sai em "Trocar"?
+- Decisão: Não. **Um item do edital está no texto se os nomes dele e dos pais estão no texto.** Item que está no texto fica, repetido ou não, nos dois modos.
+  - **Procura no conjunto dos iguais:** um assunto do texto é novo só se nenhuma das matérias iguais o tem; um tópico, só se nenhum dos assuntos iguais o tem, dentro delas. O novo entra na **primeira** das iguais.
+  - **Dentro de cada repetido**, em "Trocar", sai o que não está no texto. Assunto que o texto traz sem subitem mantém os tópicos em todos os iguais (E08-REQ-33).
+  - **Matéria repetida que ficou sem nenhum assunto sai**, e conta. A primeira das iguais fica sempre. Assunto repetido fica mesmo sem tópico, porque pode ter registros.
+  - **Ordem em "Trocar":** o repetido vem logo depois do primeiro igual, na ordem em que estavam. Em "Acrescentar", nada muda de lugar.
+  - **Tópico de mesmo nome (D206):** só se cria se nenhuma das matérias iguais tem tópico.
+  - **Colar o próprio edital** nunca faz entrar nem sair nada. O resumo é "Nada muda: …", ou "Nada entra nem sai do edital. …" se o repetido mudou de lugar. A exceção é a D206: matéria sem nenhum tópico ganha os de mesmo nome.
+  - Se sai uma matéria e outra de mesmo nome (comparado como na D202) está na lista em conferência, o aviso diz: "Matérias que saem: Direito (há outra com esse nome na lista)."
+- Motivo: "O que não estiver no texto sai" é o que a tela promete, e "Atos" está no texto. Tirar o segundo guardaria registros fora de vista por uma repetição que o usuário nem pediu para mexer.
+- Conferência: protótipo com 20.000 editais sorteados, com repetidos nos três níveis: colar o próprio edital não faz entrar nem sair nada, "Acrescentar" nunca tira, repetir a importação não faz entrar nem sair nada, nenhuma chave se repete, e em "Trocar" não sobra nada fora do texto. 40 matérias com 4.000 assuntos: cerca de 25 ms.
+- Descartadas: letra da D202 — tira de vista item com registros, e o aviso parece falso; o repetido ficar inteiro, sem conferir o que há dentro — sobraria no edital o que não está no texto; juntar os repetidos num só — mudaria registros de item.
+- Fontes: D202, D206; E08-REQ-30, 31 e 33; pesquisa da história 2, lacuna 2 (medida); `d225/juntar.mjs`.
+- Para trocar: casar só com o primeiro do índice.
+
+## D227 — Aviso dos registros, conforme o que sai
+- Data: 2026-12-26 · Marcação: segura · Ticket: história 2
+- Pergunta: "Deixam de contar no acerto das matérias" é falso quando só sai tópico. Que texto vale em cada caso?
+- Decisão: O aviso é montado com frases, cada uma com a sua condição, **só na edição** e só por item já salvo (com id):
+
+  | Frase | Aparece se |
+  | --- | --- |
+  | A. "Os registros de estudo do que sai ficam guardados e continuam nos dias estudados." | sai assunto ou tópico salvo |
+  | B. "Os dos assuntos que saem deixam de contar no acerto das matérias e no edital fechado." | sai assunto salvo, sozinho ou com a matéria |
+  | C. "Os dos tópicos que saem de assuntos que ficam continuam no acerto das matérias, mas esses tópicos deixam de contar no edital fechado." | sai tópico salvo, e o assunto dele fica |
+
+  - Matéria ou assunto: A e B. Só tópico: A e C. Os dois: A, B e C. As frases vêm num parágrafo só, nessa ordem.
+  - "Depois de salvar, o app não traz de volta o que saiu." vira frase própria, a última dos avisos: aparece se sai qualquer item salvo.
+- Motivo: Cada frase é verdadeira sempre que aparece. No código: o acerto da matéria e a prioridade somam os registros por assunto do edital; a barra conta tópico por tópico; os dias estudados vêm dos registros, sem olhar o edital. A frase C fala do tópico, e não do registro, porque, se o assunto ficar sem nenhum tópico, os registros dele voltam a valer para o assunto inteiro na barra.
+- Descartadas: uma frase que valha para tudo ("podem deixar de contar") — não diz o que acontece; manter — falsa para tópico; citar também o caderno de erros — mais uma frase, e a D201 já escolheu o que dizer.
+- Fontes: app/server/entregas.ts:39-85 (`materiaDe` por assunto, `retirados`); app/server/ciclo.ts (`acerto` em `materiasDe`); app/shared/entregas.ts:33-47 (`topicosFechados`); app/server/registro.ts (`diasEstudados`); pesquisa, lacuna 3 (9 de 12 mantidos; barra de 22% para 0%).
+- Para trocar: só textos.
+
+## D228 — Aviso dos blocos cita o que está em andamento
+- Data: 2026-12-26 · Marcação: segura · Ticket: história 2
+- Pergunta: O bloco em andamento da matéria que sai também some. O aviso diz?
+- Decisão: Sim, sempre na mesma frase: "Os blocos das matérias que saem também saem do ciclo, inclusive os já feitos e o que estiver em andamento." Aparece na edição, se sai matéria já salva.
+- Motivo: Salvar apaga todos os blocos da matéria, em qualquer estado. "O que estiver" é verdadeiro com ou sem bloco aberto, e não depende do cronômetro do épico 7.
+- Descartadas: só quando houver um — a conferência não recebe esse dado; citar o tempo contado — só existe com o épico 7; não citar — perda sem aviso.
+- Fontes: app/server/cadastro.ts:223 (`DELETE FROM bloco_planejado WHERE materia_id = ?`); em `epico/7-cronometro`, `apagarCronometroDaMateria`.
+- Para trocar: só texto.
+
+## D229 — "C", "C++" e "C#"
+- Data: 2026-12-26 · Marcação: segura · Ticket: ajustes da leitura (novo); a história 2 usa a mesma função
+- Pergunta: Contar "+" e "#" como parte do nome?
+- Decisão: Sim, **só colados à direita de uma letra e sem letra depois**. Em `chaveNome`, uma sequência de "+" e "#" logo depois de uma letra fica, se o que vem depois dela não é letra. Todo o resto continua virando espaço.
+  - São diferentes: "C", "C++", "C#"; "F" e "F#"; "C++11" e "C11"; "Notepad" e "Notepad++".
+  - Continuam iguais: "Word+Excel" e "Word Excel"; "TI + redes" e "TI redes"; "C++." e "c++".
+- Motivo: Hoje dois dos três assuntos somem sem aparecer em "Fora", e "C#" herdaria os registros de "C". São linguagens diferentes em qualquer edital de TI.
+- Limite aceito: "C ++", com espaço, continua igual a "C", e por isso diferente de "C++".
+- Descartadas: manter — perda calada; contar todo símbolo — "m²" e aspas separariam nomes iguais; só uma lista de nomes — cresce.
+- Fontes: app/shared/importar.ts:28 (`chaveNome`); casos 53 e 54; medido na cópia `d225/importar.ts`.
+- Para trocar: uma linha em `chaveNome`. A chave não é gravada.
+
+## D230 — Cabeçalho de página com várias linhas
+- Data: 2026-12-26 · Marcação: revisar · Ticket: ajustes da leitura (novo)
+- Pergunta: O cabeçalho de duas ou mais linhas deve sair inteiro?
+- Decisão: Sim, quando se repete em **três ou mais** páginas. Partindo da linha vizinha do número de página que a D222 já tira, a linha seguinte para fora também é cabeçalho se:
+  - o mesmo texto está sempre do mesmo lado do número e junto da mesma linha de dentro;
+  - ela e a linha de dentro aparecem no texto o mesmo número de vezes, três ou mais, e em nenhum outro lugar;
+  - não termina em ponto, vírgula, ponto e vírgula ou dois-pontos, e não começa por número de item.
+  - A regra se repete até o cabeçalho ter **quatro** linhas. Cada linha aparece uma vez em "Fora" (D222).
+- Motivo: Um só cabeçalho desses põe quase todo o edital dentro de "Prefeitura de Paulínia", e cortar as linhas à mão é trabalho por página. A mesma contagem protege o título: matéria no alto de algumas páginas não aparece tantas vezes quanto o cabeçalho (caso 57).
+- Evidência fraca: em 12 atos, só um tem cabeçalho de várias linhas, em 2 páginas e longe do número. Nos 12, em duas extrações, nenhuma linha do conteúdo programático mudou.
+- Limites aceitos: com duas páginas, fica como hoje (caso 58); título de matéria presente em **todas** as páginas, sempre logo depois do cabeçalho, sai e aparece em "Fora".
+- Descartadas: manter adiado — o erro é raro, mas estraga a lista inteira; aceitar com duas repetições — duas páginas que começam pela mesma matéria a perderiam; tirar toda linha repetida — apaga assunto repetido.
+- Fontes: app/shared/importar.ts (`limpar`); D222; casos 45 a 47 (iguais) e 55 a 58; os 12 atos da história 1.
+- Para trocar: os números 3 e 4 são constantes; para adiar, tirar a função.
+
+## D231 — "MÓDULO I – LÍNGUA PORTUGUESA"
+- Data: 2026-12-26 · Marcação: revisar · Ticket: ajustes da leitura (novo)
+- Pergunta: Título de módulo, bloco ou anexo traz o nome da matéria depois do traço?
+- Decisão: **Módulo e Bloco, sim; Anexo, nunca.** Vale para "Módulo" ou "Bloco", mais número de até 2 algarismos, romano ou uma letra, mais traço ou dois-pontos, mais um nome, em maiúsculas ou não. O nome da matéria é só o que vem depois: "Língua Portuguesa".
+  - **O nome não serve**, e o título continua de seção, se começa por uma palavra da lista da D205, parte 3 (conhecimentos, conteúdo programático, analista…), contém cargo, emprego, especialidade ou nível, tem algarismo, ponto ou ponto e vírgula, ou passa de 80 caracteres.
+  - **Com nome que serve, é matéria se a conta começa em 1**, na mesma linha ou na de baixo. Senão, é título de seção.
+  - Em minúsculas, só se a primeira matéria do texto não veio em maiúsculas.
+  - **Segunda leitura:** se nenhuma matéria do texto tem título próprio (o texto seria recusado, ou só há "Conhecimentos gerais", "específicos" ou cargo virando matéria), o app lê de novo e aceita o módulo com **qualquer** conteúdo. Esse resultado só vale se uma das matérias é das que marcam Base (D208). Senão, fica a primeira leitura.
+  - Título seguido de outro título continua sumindo: "MÓDULO I – BÁSICO" / "LÍNGUA PORTUGUESA: …" dá Língua Portuguesa.
+- Motivo: Hoje um texto só com esses títulos é recusado, embora siga o que a tela pede. Exigir o "1" evita transformar em matéria o nome do bloco do Concurso Nacional Unificado, seguido de texto corrido. Nos 12 atos, os títulos de anexo trazem cronograma, cargos, modelos ou "conteúdo programático", e nenhum traz matéria.
+- Limite aceito: módulo sem numeração depois de uma matéria com título próprio vai para "Fora", à vista (caso 63). O usuário apaga "MÓDULO II –" no texto.
+- Descartadas: manter — recusa um texto claro; aceitar sempre — vira matéria um bloco de cargos; incluir anexo — nenhum exemplo real, e "ANEXO II – REQUISITOS" com itens numerados viraria matéria.
+- Fontes: app/shared/importar.ts (`lerTitulo`, `SECAO`); casos 59 a 66; https://www.gov.br/gestao/pt-br/concursonacional/editais/edital_bloco7_versaoretificada17abr2024.pdf. A busca na internet não achou edital com matéria em título de módulo, então a forma é suposta.
+- Para trocar: "anexo" entra numa expressão; a exigência do "1" é uma condição.
+
+## D232 — "1. Língua Portuguesa: Crase."
+- Data: 2026-12-26 · Marcação: revisar · Ticket: ajustes da leitura (novo)
+- Pergunta: Matéria numerada e em minúsculas é aceita? Como não confundir com um item?
+- Decisão: Só na **segunda leitura** da D231, isto é, quando nenhuma matéria tem título próprio, e só se uma das matérias achadas é das que marcam Base (Língua Portuguesa, Português ou Raciocínio Lógico). Senão, fica a primeira leitura.
+  - É matéria a linha com número de um nível ("1.", "1)", "1 -", "1") e "Nome:" nas condições da D205, parte 2(d), se o número **continua o da matéria anterior**: a primeira é 1. Depois de título de seção, o 1 pode recomeçar.
+  - Se a primeira traz o conteúdo numerado, as outras também precisam: começando em 1 ou no próprio número ("2. Informática: 2.1 Redes.").
+  - Depois de haver matéria com título próprio, linha numerada em minúsculas é sempre item, como hoje.
+- Motivo: "1. Língua Portuguesa: Crase." e "1. Poder Constituinte: originário e derivado" têm a mesma forma, e só o nome as separa. Usar a lista que o app já tem para Base evita um catálogo. Como só mexe em texto que seria recusado ou viraria uma matéria "Conhecimentos gerais", nenhuma leitura com título próprio muda.
+- Limite aceito: texto numerado em minúsculas sem nenhuma das duas matérias continua recusado (caso 71). O usuário tira o número ou usa maiúsculas, como a recusa mostra.
+- Descartadas: aceitar sempre que o texto seria recusado — quem cola só os itens de uma matéria veria cada item virar matéria; exigir conteúdo numerado — itens reais também o têm ("1 Gestão de riscos: … 1.1 Processo"); manter — recusa a forma mais comum de lista.
+- Fontes: app/shared/importar.ts (`lerTitulo`, `EH_BASE`); casos 67 a 74; D205, D208.
+- Para trocar: a condição da Base é uma linha em `lerEdital`.
+
+## D233 — Linha nova sem nome, com o foco em outro campo dela
+- Data: 2026-12-26 · Marcação: segura · Ticket: ajustes da leitura (novo)
+- Pergunta: A linha deve ficar enquanto o usuário preenche o peso ou marca Base antes do nome?
+- Decisão: Sim. **O item novo sem nome fica enquanto o foco estiver em qualquer controle da linha dele**, na conferência e na tela do edital:
+  - matéria: nome, peso, Base e "×"; assunto: nome, "×" e "Adicionar tópico"; tópico: nome e "×".
+  - Ao sair o foco da linha, vale a D224 inteira: só sai se continua vazio, depois do clique com o mouse e na hora com Tab. Vale ao sair de qualquer controle, não só do nome.
+  - Matéria com peso escrito, válido ou não, não é vazia e fica. **Base marcada sozinha não segura a linha**, como hoje.
+  - "×" tira o item, sem "Desfazer". "Usar", "Salvar" e as outras ações da D224 concluem a retirada como hoje.
+  - Enter no nome vazio da matéria leva ao peso, e a linha fica.
+  - Trocar de janela não tira a linha: o foco volta para o mesmo campo.
+- Motivo: Hoje a linha some debaixo do clique, e com Tab o foco se perde junto com ela. Quem copia o edital pode começar pelo peso.
+- Descartadas: só peso e Base, sem o "×" — Tab a partir de Base tiraria a linha com o foco nela; não tirar nunca — a D224 já recusou; Base segurar a linha — deixaria uma matéria sem nome nem peso.
+- Para quem constrói: no Tab, o destino vem em `relatedTarget`; no momento do `blur`, `document.activeElement` ainda não é ele.
+- Fontes: app/web/src/Edital.tsx (`sair`, `mrow`); itens.ts (`tirarVazio`, `emUso`; `guardarItem`); tocados.ts; D224. Lido no código, não testado no navegador.
+- Para trocar: `emUso` volta a olhar só o campo do nome.
+
+## D234 — Mostrar os nomes do que sai
+- Data: 2026-12-26 · Marcação: revisar · Ticket: história 2
+- Pergunta: O app mostra os nomes dos assuntos e tópicos que saem, ou só quantos são? Marca os que têm registro?
+- Decisão: Mostra **todos os nomes** numa lista fechada, **"O que sai (4)"**, no desenho de "Partes do texto que ficaram de fora". Não marca quais têm registro, e a API não muda.
+  - **Quando:** sempre que algo com nome sai, nos dois modos, no primeiro acesso e na edição, salvo ou não. Some quando nada sai.
+  - **Onde:** logo depois dos avisos de saída e antes da lista em conferência.
+  - **Número:** a soma das matérias, dos assuntos e dos tópicos que saem no resumo. O título é igual com 1 ou mais.
+  - **Conteúdo:** lista dentro de lista, matéria → assunto → tópico, na ordem e com os nomes do edital de antes. Cada item que sai é uma linha, inclusive tudo o que há dentro dele. Se o pai fica, ele aparece com " (fica)" depois do nome, em texto apagado, e não conta. Item sem nome não aparece (D225).
+  - **Como evitar:** aberta, a lista começa por "Se algum só mudou de nome, volte ao texto e ponha o nome antigo no lugar do novo, dentro da mesma matéria e do mesmo assunto. Assim ele continua o mesmo." A frase só aparece se sai assunto ou tópico cujo pai fica.
+  - **Aberta ou fechada:** fechada a cada "Montar a lista". Acompanha as correções, sem fechar se o usuário a abriu. As linhas só são desenhadas com ela aberta.
+  - **375 px:** recuo pequeno por nível; nome longo quebra a linha, e a página não rola para o lado.
+  - Exemplo: Língua Portuguesa (fica) → Sintaxe (fica) → Concordância; Direito Administrativo → Atos → Atributos. São 4.
+- Motivo: Edital novo muda a redação, e um assunto com registros sairia só como número. Dizer nomes é a única forma de o usuário notar antes de salvar, e guias de interface recomendam listar o que será afetado, não só contar.
+- Descartadas:
+  - marcar os que têm registro — pede um dado novo do servidor, fora do edital (dentro dele, mudaria a comparação que a gravação do primeiro acesso faz): uma leitura, um campo na resposta, o tipo e testes. Toca `index.ts`, `cadastro.ts` e `api.ts`, que o épico 7 também muda, e envelhece se outra aba registrar. Pode vir depois, sem desfazer nada daqui;
+  - lista aberta — pode ter centenas de linhas e empurra a conferência;
+  - abrir sozinha quando é curta — a tela mudaria de estado a cada correção;
+  - manter só a contagem — é o caminho mais provável de perder registros de vista.
+- Fontes: pesquisa da história 2 ("Limite já decidido"); D201, D216, D221; app/web/src/Importar.tsx (`Fora`); https://www.nngroup.com/articles/confirmation-dialog/; https://eui.elastic.co/pr_8515/new-docs/docs/patterns/confirmation-prompts.
+- Para trocar: um componente na conferência; tirar não afeta mais nada.
+
+## D235 — Outros avisos da conferência que ficariam falsos
+- Data: 2026-12-26 · Marcação: segura · Ticket: história 2
+- Pergunta: Que outros textos da história 2 não são verdadeiros em todos os casos?
+- Decisão:
+  - **Nome renomeado e não salvo.** O texto casa com o nome em tela, e não com o do cadastro. A frase da D221 passa a ser: "Se alguma só mudou de nome, volte ao texto e ponha o nome acima no lugar do novo, em maiúsculas se os outros títulos vierem assim. Assim ela continua a mesma." O cuidado com as maiúsculas evita que o título deixe de ser lido como matéria. Aparece se sai pelo menos uma matéria sem outra de mesmo nome na lista (D226).
+  - **Tópicos que ficam em "Trocar".** "O que não estiver no texto sai" não vale para os tópicos do E08-REQ-33. A conferência avisa: "Onde o texto não traz os tópicos de um assunto, ficaram os que ele já tinha." Só em "Trocar", se ficou assim algum tópico de nome diferente do nome do assunto. É fixo desde a montagem, junto dos avisos da D217.
+  - **Nome sem letra nem número** ("…") não casa com nada: em "Trocar" sai, conta e aparece em "O que sai". Ele não é tratado como repetido.
+- Motivo: Quem segue a instrução precisa conseguir o que ela promete, e quem escolhe "Trocar" precisa saber por que restaram tópicos que o texto não traz.
+- Descartadas: mudar a descrição de "Trocar" — ficaria longa, e a exceção é de alguns editais; avisar a cada assunto — dezenas de linhas.
+- Fontes: pesquisa da história 2, armadilhas 1, 5 e 7; app/shared/importar.ts (`lerTitulo`: com a primeira em maiúsculas, nada em minúsculas é matéria); E08-REQ-33; D221.
+- Para trocar: só textos e uma condição.
