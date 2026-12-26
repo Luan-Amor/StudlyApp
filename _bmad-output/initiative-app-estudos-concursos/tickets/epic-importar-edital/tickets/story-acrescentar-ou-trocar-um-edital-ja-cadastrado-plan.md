@@ -91,13 +91,13 @@ Caminhos a partir de `app/`. Conferido no commit b4a4b08.
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `app/shared/juntar.ts` (novo) -- puro: juntar o edital em tela com o texto lido, a diferença entre antes e depois, o texto do resumo, os avisos 1 a 7 e a árvore de "O que sai" -- é onde um erro tira itens com registros de vista, e só `server/` e `shared/` rodam em `npm test`.
-- [ ] `app/shared/juntar.test.ts` (novo) -- toda linha "Teste automático" da história que não precisa de banco, cada regra da D226 e cada condição de aviso, um caso por condição.
-- [ ] `app/server/juntar.test.ts` (novo) -- com `lerEdital`, `juntar`, `editalParaEnvio` e `salvarEdital` de verdade: registros, itens guardados, blocos feito e em andamento, dias estudados, item retirado que não volta; e sorteio com semente fixa de editais (com repetidos nos três níveis) e textos: "Acrescentar" não perde id; nos dois modos, nenhum registro muda além de `bloco_id` de bloco apagado com a matéria; nenhum id repetido no pedido; todo item com id que some do pedido está em "O que sai".
-- [ ] `app/web/src/Importar.tsx` -- escolha, montagem por `juntar`, resumo, avisos, "O que sai", `corrigiu` também pelas chaves, ajuda nova.
-- [ ] `app/web/src/App.tsx`, `app/web/src/Edital.tsx` -- entrada sempre à vista; espera do salvamento; ids gravados ao usar.
-- [ ] `app/web/src/styles.css` -- só na seção "Importar o edital".
-- [ ] `app/e2e/importar.spec.ts` -- as cinco asserções autorizadas e os testes "e2e" da história (o arquivo já é grande: pôr os novos em `app/e2e/juntar.spec.ts`, com auxiliares próprios).
+- [x] `app/shared/juntar.ts` (novo) -- puro: juntar o edital em tela com o texto lido, a diferença entre antes e depois, o texto do resumo, os avisos 1 a 7 e a árvore de "O que sai" -- é onde um erro tira itens com registros de vista, e só `server/` e `shared/` rodam em `npm test`.
+- [x] `app/shared/juntar.test.ts` (novo) -- toda linha "Teste automático" da história que não precisa de banco, cada regra da D226 e cada condição de aviso, um caso por condição.
+- [x] `app/server/juntar.test.ts` (novo) -- com `lerEdital`, `juntar`, `editalParaEnvio` e `salvarEdital` de verdade: registros, itens guardados, blocos feito e em andamento, dias estudados, item retirado que não volta; e sorteio com semente fixa de editais (com repetidos nos três níveis) e textos: "Acrescentar" não perde id; nos dois modos, nenhum registro muda além de `bloco_id` de bloco apagado com a matéria; nenhum id repetido no pedido; todo item com id que some do pedido está em "O que sai".
+- [x] `app/web/src/Importar.tsx` -- escolha, montagem por `juntar`, resumo, avisos, "O que sai", `corrigiu` também pelas chaves, ajuda nova.
+- [x] `app/web/src/App.tsx`, `app/web/src/Edital.tsx` -- entrada sempre à vista; espera do salvamento; ids gravados ao usar.
+- [x] `app/web/src/styles.css` -- só na seção "Importar o edital".
+- [x] `app/e2e/importar.spec.ts` -- as cinco asserções autorizadas e os testes "e2e" da história (o arquivo já é grande: pôr os novos em `app/e2e/juntar.spec.ts`, com auxiliares próprios).
 
 **Acceptance Criteria:**
 - E08-REQ-01: O app deve abrir a importação no primeiro clique, sem levar a linha nova vazia recém-deixada.
@@ -106,6 +106,17 @@ Caminhos a partir de `app/`. Conferido no commit b4a4b08.
 - E08-REQ-35: Em 375 px, com a lista aberta e nomes de 80 caracteres sem espaço, a página não deve rolar para o lado.
 
 ## Implementation Notes
+
+- **Provas de "falha sem o conserto"** (cópias descartáveis, uma mudança em cada), todas falharam como esperado:
+  - sem a espera em `abrirImportacao`: falham os dois testes de salvamento em voo na edição (com resposta e com falha);
+  - sem `aplicarIds` em `usarImportado`: falha o do primeiro acesso, no **id** de "Direito";
+  - sem descartar os tópicos de mesmo nome: falham 7 testes de `shared/juntar.test.ts` e o e2e do aviso 9;
+  - com `corrigiu` só pelo texto: falha o de excluir e digitar igual (não pergunta).
+  - Extra: sem conferir se a tela é a mesma, falha "quem saiu da tela antes da resposta…".
+- **Tópico de mesmo nome com assuntos repetidos:** entra um só, no primeiro dos iguais, pela regra do item novo (E08-REQ-31). O protótipo da D226 criava um em cada repetido.
+- **Tópico dentro de assunto sem nome** não conta como tópico da matéria ao decidir pelo de mesmo nome (D218).
+- **Espera do salvamento:** sair da tela, ou clicar em "Voltar à tela inicial", esquece o pedido de abrir, mesmo que o usuário volte antes da resposta. Clicar de novo na entrada não abre duas vezes.
+- **Medido:** 40 matérias com 4.000 assuntos e 8.000 tópicos: cerca de 35 ms para juntar e 12 ms para a diferença.
 
 ## Plan Change Log
 
