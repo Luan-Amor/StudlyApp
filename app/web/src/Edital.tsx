@@ -66,7 +66,7 @@ interface Props {
   sel: string | null;
   setSel(chave: string): void;
   excluir(chave: string): void;
-  /** Abre a importação. O botão só aparece com o edital vazio. */
+  /** Abre a importação. Sem ela, não há botão: é a própria conferência. */
   aoColar?(): void;
   /** Na conferência da importação, o título e a abertura são os dela. */
   semAbertura?: boolean;
@@ -155,7 +155,7 @@ export function Edital({ ctx, sel, setSel, excluir, aoColar, semAbertura }: Prop
           </p>
         </>
       )}
-      {aoColar && !edital.length && (
+      {aoColar && (
         <div className="colar">
           <button type="button" className="btn" id="colar-edital" onClick={aoColar}>
             Colar o texto do edital

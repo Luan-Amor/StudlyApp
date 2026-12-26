@@ -1,5 +1,6 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { lerEdital, LIMITE_CARACTERES } from '../../shared/importar.ts';
+import { avisosDeSaida, diferenca, emLista, juntar, textoResumo, total, type Jeito, type Saida } from '../../shared/juntar.ts';
 import { copia, novaChave, type Dados, type MateriaT } from './api.ts';
 import { BarraDesfazer } from './BarraDesfazer.tsx';
 import type { Ctx } from './ctx.ts';
@@ -14,22 +15,30 @@ const numero = (n: number) => n.toLocaleString('pt-BR');
 const grandeDemais = (n: number) =>
   `O texto tem ${numero(n)} caracteres, e o limite é ${numero(LIMITE_CARACTERES)}. Cole só o conteúdo programático do seu cargo.`;
 
-/** "A", "A e B", "A, B e C". */
-const lista = (nomes: string[]): string =>
-  nomes.length < 2 ? nomes.join('') : `${nomes.slice(0, -1).join(', ')} e ${nomes.at(-1)}`;
+const JEITOS: { valor: Jeito; nome: string; ajuda: string }[] = [
+  { valor: 'acrescentar', nome: 'Acrescentar', ajuda: 'Entra só o que falta. Nada do que já está no edital sai.' },
+  { valor: 'trocar', nome: 'Trocar', ajuda: 'O edital passa a ser o do texto. O que não estiver no texto sai.' },
+];
+
+/** O que está escrito e quais são os itens: excluir um e digitar outro igual também é correção. */
+const retrato = (edital: MateriaT[]): string =>
+  JSON.stringify([conteudo(edital), edital.map((m) => [m.chave, m.assuntos.map((a) => [a.chave, a.topicos.map((t) => t.chave)])])]);
 
 /** O que o app fez ao montar a lista. Não muda com as correções (D217). */
 interface Montagem {
   /** A lista como foi montada, para saber se há correção. */
-  conteudo: string;
+  retrato: string;
   base: string[];
   mesmoNome: boolean;
+  ficaramTopicos: boolean;
   fora: string[];
 }
 
 interface Props {
   modo: Ctx['modo'];
   hoje: string;
+  /** O edital em tela, com o que ainda não foi salvo. Só vale o de quando a importação abre. */
+  emTela: MateriaT[];
   /** O texto do campo fica com quem abre a importação: cancelar não o perde. */
   texto: string;
   setTexto(v: string): void;
@@ -39,7 +48,13 @@ interface Props {
 }
 
 /** Colar o texto, conferir a lista numa cópia em memória e usá-la. Nada aqui grava nem pede nada ao servidor. */
-export function Importar({ modo, hoje, texto, setTexto, focar, aoCancelar, aoUsar }: Props) {
+export function Importar({ modo, hoje, emTela, texto, setTexto, focar, aoCancelar, aoUsar }: Props) {
+  /** O edital de antes, com que a lista é comparada. Os ids que chegarem depois não o mudam. */
+  const [antes] = useState(() => copia(emTela));
+  /** Sem matéria com nome não há o que acrescentar nem trocar (D225). */
+  const temEdital = materiasComNome(antes).length > 0;
+  const [jeito, setJeito] = useState<Jeito>('acrescentar');
+  const [saiAberta, setSaiAberta] = useState(false);
   const [recusa, setRecusa] = useState('');
   const [montagem, setMontagem] = useState<Montagem | null>(null);
   const [edital, setEdital] = useState<MateriaT[]>([]);
@@ -65,27 +80,10 @@ export function Importar({ modo, hoje, texto, setTexto, focar, aoCancelar, aoUsa
     if (texto.length > LIMITE_CARACTERES) return recusar(grandeDemais(texto.length));
     const lido = lerEdital(texto);
     if (!lido.materias.length) return recusar(SEM_MATERIA);
-    const novo = lido.materias.map(
-      (m): MateriaT => ({
-        chave: novaChave(),
-        nome: m.nome,
-        pesoTexto: '',
-        peso: null,
-        faixaBase: m.faixaBase,
-        assuntos: m.assuntos.map((a) => ({
-          chave: novaChave(),
-          nome: a.nome,
-          topicos: a.topicos.map((t) => ({ chave: novaChave(), nome: t })),
-        })),
-      }),
-    );
+    const { edital: novo, base, mesmoNome, ficaramTopicos } = juntar(antes, lido.materias, temEdital ? jeito : 'acrescentar', novaChave);
     trocar(novo);
-    setMontagem({
-      conteudo: conteudo(novo),
-      base: lido.materias.filter((m) => m.faixaBase).map((m) => m.nome),
-      mesmoNome: lido.materias.some((m) => m.mesmoNome),
-      fora: lido.fora,
-    });
+    setMontagem({ retrato: retrato(novo), base, mesmoNome, ficaramTopicos, fora: lido.fora });
+    setSaiAberta(false);
     setRecusa('');
     setSel(novo[0].chave);
     setDesfazer(null);
@@ -127,7 +125,7 @@ export function Importar({ modo, hoje, texto, setTexto, focar, aoCancelar, aoUsa
     focar('imp-texto');
   };
 
-  const corrigiu = () => !!montagem && conteudo(editalRef.current) !== montagem.conteudo;
+  const corrigiu = () => !!montagem && retrato(editalRef.current) !== montagem.retrato;
   const sair = (para: 'cancelar' | 'voltar') => {
     concluir();
     if (corrigiu()) setPergunta(para);
@@ -150,6 +148,8 @@ export function Importar({ modo, hoje, texto, setTexto, focar, aoCancelar, aoUsa
   };
 
   const faltam = semPeso(edital).length;
+  const dif = useMemo(() => (montagem && temEdital ? diferenca(antes, edital) : null), [montagem, temEdital, antes, edital]);
+  const avisos = dif ? avisosDeSaida(dif, modo === 'edicao') : [];
   const ctx: Ctx = {
     modo,
     dados: { edital, prova: '', provaValida: null, semana: [], limites: [] },
@@ -170,13 +170,13 @@ export function Importar({ modo, hoje, texto, setTexto, focar, aoCancelar, aoUsa
       </h1>
       {/* A região existe desde a primeira etapa, para o leitor de tela anunciar o resumo quando ele chega. */}
       <p role="status" id="imp-resumo">
-        {montagem ? `Encontrei ${textoContagem(edital)}. Confira e corrija o que for preciso.` : ''}
+        {dif ? textoResumo(dif) : montagem ? `Encontrei ${textoContagem(edital)}. Confira e corrija o que for preciso.` : ''}
       </p>
 
       {!montagem ? (
         <>
           <p className="muted">
-            Abra o edital, copie o conteúdo programático do seu cargo e cole aqui. Nada é salvo ainda.
+            Abra o edital, copie o conteúdo programático do seu cargo e cole aqui. Pode colar uma parte de cada vez. Nada é salvo ainda.
           </p>
           <label htmlFor="imp-texto">Conteúdo programático</label>
           <textarea
@@ -197,6 +197,28 @@ export function Importar({ modo, hoje, texto, setTexto, focar, aoCancelar, aoUsa
           <p className="muted small" id="imp-ajuda">
             Cada matéria precisa começar em uma linha nova, em letras maiúsculas ou seguida de dois-pontos.
           </p>
+          {temEdital && (
+            <fieldset className="escolha">
+              <legend>O que fazer com o edital que já está no cadastro?</legend>
+              {JEITOS.map((j) => (
+                <div key={j.valor}>
+                  <label>
+                    <input
+                      type="radio"
+                      name="jeito"
+                      checked={jeito === j.valor}
+                      aria-describedby={`jeito-${j.valor}`}
+                      onChange={() => setJeito(j.valor)}
+                    />
+                    {j.nome}
+                  </label>
+                  <p className="muted small" id={`jeito-${j.valor}`}>
+                    {j.ajuda}
+                  </p>
+                </div>
+              ))}
+            </fieldset>
+          )}
           <div className="foot">
             <button type="button" className="btn pri" onClick={montar}>
               Montar a lista
@@ -208,8 +230,19 @@ export function Importar({ modo, hoje, texto, setTexto, focar, aoCancelar, aoUsa
         </>
       ) : (
         <>
-          {montagem.base.length > 0 && <p>Já marquei Base em {lista(montagem.base)}. Mude se quiser.</p>}
+          {avisos.length > 0 && (
+            <div className="note" id="imp-avisos">
+              {avisos.map((a) => (
+                <p key={a}>{a}</p>
+              ))}
+            </div>
+          )}
+          {dif && total(dif.saem) > 0 && <OQueSai itens={dif.arvore} quantos={total(dif.saem)} aberta={saiAberta} aoAbrir={setSaiAberta} />}
+          {montagem.base.length > 0 && <p>Já marquei Base em {emLista(montagem.base)}. Mude se quiser.</p>}
           {montagem.mesmoNome && <p>Onde o edital não subdivide a matéria, cada assunto entrou também como tópico.</p>}
+          {montagem.ficaramTopicos && (
+            <p className="note">Onde o texto não traz os tópicos de um assunto, ficaram os que ele já tinha.</p>
+          )}
           {usouVazia && !materiasComNome(edital).length && (
             <div className="gaps" role="alert">
               A lista está vazia. Adicione uma matéria ou volte ao texto.
@@ -275,6 +308,47 @@ function Fora({ linhas }: { linhas: string[] }) {
         </ul>
       )}
     </details>
+  );
+}
+
+interface OQueSaiProps {
+  itens: Saida[];
+  quantos: number;
+  /** Quem abre e fecha é o usuário: a lista pode sumir e voltar com as correções sem perder isso. */
+  aberta: boolean;
+  aoAbrir(v: boolean): void;
+}
+
+/** Os nomes de tudo o que sai, dentro de onde estavam (D234). Também só são desenhados com a lista aberta. */
+function OQueSai({ itens, quantos, aberta, aoAbrir }: OQueSaiProps) {
+  return (
+    <details className="panel fora sai" open={aberta} onToggle={(e) => aoAbrir(e.currentTarget.open)}>
+      <summary>O que sai ({quantos})</summary>
+      {aberta && (
+        <>
+          {itens.some((i) => i.fica) && (
+            <p>
+              Se algum só mudou de nome, volte ao texto e ponha o nome antigo no lugar do novo, dentro da mesma matéria e do mesmo assunto.
+              Assim ele continua o mesmo.
+            </p>
+          )}
+          <Saidas itens={itens} />
+        </>
+      )}
+    </details>
+  );
+}
+
+function Saidas({ itens }: { itens: Saida[] }) {
+  return (
+    <ul>
+      {itens.map((i) => (
+        <li key={i.chave}>
+          {i.fica ? <span className="muted">{i.nome} (fica)</span> : i.nome}
+          {i.dentro.length > 0 && <Saidas itens={i.dentro} />}
+        </li>
+      ))}
+    </ul>
   );
 }
 

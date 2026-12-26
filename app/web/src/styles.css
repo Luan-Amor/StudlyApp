@@ -596,8 +596,35 @@ select[aria-invalid='true'] {
 .importar > .note {
   margin-top: 16px;
 }
+.importar .note p {
+  margin: 0;
+}
+.importar .note p + p {
+  margin-top: 8px;
+}
 .importar .foot {
   margin-top: 20px;
+}
+.escolha {
+  border: 0;
+  padding: 0;
+  margin: 16px 0 0;
+  min-width: 0;
+}
+.escolha legend {
+  font-weight: 600;
+  padding: 0;
+  margin-bottom: 6px;
+}
+.escolha label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 400;
+  margin: 0;
+}
+.escolha p {
+  margin: 0 0 8px 24px;
 }
 .fora {
   margin-top: 20px;
@@ -610,8 +637,16 @@ select[aria-invalid='true'] {
   margin: 10px 0 0;
   padding-left: 20px;
 }
+.sai p {
+  margin: 10px 0 0;
+}
+.sai ul ul {
+  margin: 0;
+  padding-left: 16px;
+}
 /* Nome ou endereço longo sem espaço quebra a linha em vez de alargar a página */
 .importar > p,
+.importar > .note p,
 .gaps,
 .fora li,
 .tree h2,

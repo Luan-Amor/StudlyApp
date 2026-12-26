@@ -74,6 +74,9 @@ const VAZIO: Dados = {
 /** Um item excluído ou, depois de importar, o edital inteiro de antes e o que ficou no lugar dele. */
 type Desfazer = Excluido | { tipo: 'importacao'; msg: string; antes: MateriaT[]; importado: string };
 
+/** O mesmo passo ou a mesma aba. */
+const mesmaTela = (a: Vista, b: Vista): boolean => JSON.stringify(a) === JSON.stringify(b);
+
 /** Aplica ids devolvidos pelo servidor num item solto (matéria, assunto ou tópico) e nos filhos. */
 function idsNoItem(item: { chave: string; id?: number; assuntos?: AssuntoT[]; topicos?: TopicoT[] }, mapa: Map<string, number>) {
   item.id = mapa.get(item.chave) ?? item.id;
@@ -81,8 +84,39 @@ function idsNoItem(item: { chave: string; id?: number; assuntos?: AssuntoT[]; to
   for (const t of item.topicos ?? []) idsNoItem(t, mapa);
 }
 
+/** chave → id dos itens que já foram gravados. */
+function idsPorChave(edital: MateriaT[]): Map<string, number> {
+  const mapa = new Map<string, number>();
+  const ver = (x: { chave: string; id?: number }) => {
+    if (x.id !== undefined) mapa.set(x.chave, x.id);
+  };
+  for (const m of edital) {
+    ver(m);
+    for (const a of m.assuntos) {
+      ver(a);
+      a.topicos.forEach(ver);
+    }
+  }
+  return mapa;
+}
+
 export function App() {
-  const [vista, setVista] = useState<Vista>({ t: 'abrindo' });
+  const [vista, setVistaNaTela] = useState<Vista>({ t: 'abrindo' });
+  const vistaRef = useRef<Vista>(vista);
+  /** O clique em "Colar o texto do edital" que espera um salvamento. Um clique novo o troca; sair da tela o esquece. */
+  const pedidoImportar = useRef<object | null>(null);
+  const setVista = useCallback((v: Vista) => {
+    if (!mesmaTela(vistaRef.current, v)) pedidoImportar.current = null;
+    vistaRef.current = v;
+    setVistaNaTela(v);
+  }, []);
+  /** Salvamentos e conclusão à espera de resposta, que troca o edital da tela. Podem se sobrepor. */
+  const emVoo = useRef(new Set<Promise<void>>());
+  const acompanhar = (fn: () => Promise<void>) => (): Promise<void> => {
+    const p = fn().finally(() => emVoo.current.delete(p));
+    emVoo.current.add(p);
+    return p;
+  };
   const [dados, setDados] = useState<Dados>(VAZIO);
   const dadosRef = useRef<Dados>(VAZIO);
   const [salvo, setSalvo] = useState<Dados>(VAZIO);
@@ -323,7 +357,15 @@ export function App() {
   };
 
   // Importação: o edital só muda, e só é gravado, em "Usar este edital".
-  const abrirImportacao = () => {
+  const abrirImportacao = async () => {
+    // A resposta de um salvamento troca o edital da tela, com chaves novas: aberta antes dela, a importação o perderia.
+    if (emVoo.current.size) {
+      const pedido = {};
+      pedidoImportar.current = pedido;
+      while (emVoo.current.size) await Promise.allSettled(emVoo.current);
+      if (pedidoImportar.current !== pedido) return;
+      pedidoImportar.current = null;
+    }
     concluirEspera();
     setImportando(true);
     focar('imp-texto');
@@ -332,8 +374,11 @@ export function App() {
     setImportando(false);
     focar('colar-edital');
   };
-  const usarImportado = (edital: MateriaT[]) => {
+  const usarImportado = (lista: MateriaT[]) => {
     const antes = dadosRef.current.edital;
+    // No primeiro acesso, a gravação pedida antes de abrir pode ter respondido depois: os ids estão só no edital da tela.
+    const edital = copia(lista);
+    aplicarIds(edital, idsPorChave(antes));
     editar((d) => {
       d.edital = edital;
     });
@@ -406,7 +451,7 @@ export function App() {
   };
 
   // Conclusão do primeiro acesso.
-  const concluirCadastro = async () => {
+  const concluirCadastro = acompanhar(async () => {
     refazerConcluir.current = false;
     /** O cadastro já foi concluído: leva o foco ao aviso. */
     const avisou = () => {
@@ -464,7 +509,7 @@ export function App() {
       refazerConcluir.current = true;
       setFalhaSalvar(true);
     }
-  };
+  });
 
   /** Abre "Meu ciclo" com o que está gravado. */
   const abrirCiclo = async () => {
@@ -485,7 +530,7 @@ export function App() {
   const abaDoCiclo: Aba = ciclo.t === 'pronto' && !ciclo.ciclo.faltamLimites ? 'prova' : 'semana';
 
   // Edição: salvar só a aba aberta; em "Meu ciclo", o que ele está pedindo.
-  const salvarAba = async () => {
+  const salvarAba = acompanhar(async () => {
     if (vista.t !== 'edicao' && vista.t !== 'ciclo') return;
     const aba = vista.t === 'ciclo' ? abaDoCiclo : ABAS[vista.aba];
     concluirEspera();
@@ -526,11 +571,12 @@ export function App() {
     } catch {
       setFalhaSalvar(true);
     }
-  };
+  });
 
   const pendente = (i: number, d = dados) => assinatura(d, ABAS[i]) !== assinatura(salvo, ABAS[i]);
 
   const voltarAoInicio = () => {
+    pedidoImportar.current = null;
     concluirEspera();
     if (ABAS.some((_, j) => pendente(j, dadosRef.current))) setSairAberto(true);
     else sairEdicao();
@@ -716,6 +762,7 @@ export function App() {
       <Importar
         modo={ctx.modo}
         hoje={hoje}
+        emTela={dados.edital}
         texto={textoImportar}
         setTexto={setTextoImportar}
         focar={focar}
@@ -727,7 +774,7 @@ export function App() {
 
   const corpo =
     i === 0 ? (
-      <Edital ctx={ctx} sel={sel} setSel={setSel} excluir={excluir} aoColar={abrirImportacao} />
+      <Edital ctx={ctx} sel={sel} setSel={setSel} excluir={excluir} aoColar={() => void abrirImportacao()} />
     ) : i === 1 ? (
       <Data ctx={ctx} />
     ) : (
