@@ -586,26 +586,26 @@ for (const [nome, rota, devolvida] of [['Continuar', '**/continuar', 0], [ESTUDA
   });
 }
 
+/** Clica em "Continuar" e deixa o pedido preso até o teste dizer. */
+const clicarEPrender = async (p: Page) => {
+  const [chegou, soltar] = [Promise.withResolvers<void>(), Promise.withResolvers<'abort' | 'continue'>()];
+  await p.route('**/continuar', async (r) => {
+    chegou.resolve();
+    await r[await soltar.promise]();
+  });
+  await botao(p, 'Continuar').click();
+  await chegou.promise;
+  // O aviso do clique chega à outra aba.
+  await nadaMais(p);
+  return soltar.resolve;
+};
 test('BUG-26: o clique de uma aba falha depois de outra ter clicado, e o da outra dá certo: nenhuma avisa a volta', async ({ page, app, context }) => {
   await preparar(app, page, 'granted');
   const outra = await outraAba(app, context);
   await pausado(app, page);
   for (const p of [page, outra]) await expect.poll(() => avisos(p)).toEqual([[PAUSADO, false]]);
-  /** Clica em "Continuar" e deixa o pedido preso até o teste dizer. */
-  const clicar = async (p: Page) => {
-    const [chegou, soltar] = [Promise.withResolvers<void>(), Promise.withResolvers<'abort' | 'continue'>()];
-    await p.route('**/continuar', async (r) => {
-      chegou.resolve();
-      await r[await soltar.promise]();
-    });
-    await botao(p, 'Continuar').click();
-    await chegou.promise;
-    // O aviso do clique chega à outra aba.
-    await nadaMais(p);
-    return soltar.resolve;
-  };
-  const daPrimeira = await clicar(page);
-  const daSegunda = await clicar(outra);
+  const daPrimeira = await clicarEPrender(page);
+  const daSegunda = await clicarEPrender(outra);
   daPrimeira('abort');
   await expect(aviso(page)).toContainText('Não consegui continuar o cronômetro.');
   await app.irPara(page, em(14, 26, 5), 'passo');
@@ -615,6 +615,25 @@ test('BUG-26: o clique de uma aba falha depois de outra ter clicado, e o da outr
   await app.irPara(page, em(14, 26, 20), 'passo');
   await expect(contagem(page)).toHaveText('Faltam 40:45 para terminar.');
   await nadaMais(page);
+  for (const p of [page, outra]) expect(await avisos(p)).toEqual([[PAUSADO, true]]);
+});
+
+test('BUG-26: o clique da segunda aba falha antes, e o da primeira dá certo depois: nenhuma avisa a volta', async ({ page, app, context }) => {
+  await preparar(app, page, 'granted');
+  const outra = await outraAba(app, context);
+  await pausado(app, page);
+  for (const p of [page, outra]) await expect.poll(() => avisos(p)).toEqual([[PAUSADO, false]]);
+  const daPrimeira = await clicarEPrender(page);
+  const daSegunda = await clicarEPrender(outra);
+  daSegunda('abort');
+  await expect(aviso(outra)).toContainText('Não consegui continuar o cronômetro.');
+  await app.irPara(page, em(14, 26, 5), 'passo');
+  daPrimeira('continue');
+  await expect(botao(page, 'Pausar')).toBeVisible();
+  expect(pausas(app)).toEqual([['inatividade', '14:20:00', '14:26:05', 0]]);
+  await app.irPara(page, em(14, 26, 25), 'passo');
+  await expect(contagem(outra)).toHaveText('Faltam 40:40 para terminar.');
+  await nadaMais(outra);
   for (const p of [page, outra]) expect(await avisos(p)).toEqual([[PAUSADO, true]]);
 });
 

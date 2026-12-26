@@ -790,6 +790,23 @@ test('BUG-19: corrigido e "Voltar": o campo continua no tempo gravado, com o cro
   expect(tempos(app)).toEqual([[36, 0]]);
 });
 
+test('BUG-19: gravado com 36 às 14:45, com 40 contados; corrigido e "Voltar": o campo continua nos 36, e não no contado', async ({ page, app }) => {
+  await preparar(app, page);
+  await app.irPara(page, em(14, 41));
+  await abrir(page);
+  await preencher(page);
+  await falhaAoSalvar(page);
+  await app.irPara(page, em(14, 45));
+  await salvar(page);
+  await corrigir(page);
+  await voltar(page);
+  await expect(contagem(page)).toHaveText('Cronômetro pausado por você às 14:45. Faltam 16:00.');
+  await abrir(page);
+  await expect(tempo(page)).toHaveValue('36');
+  await salvar(page);
+  expect(tempos(app)).toEqual([[36, 0]]);
+});
+
 test('E07-REQ-19: corrigido, com falha ao salvar: o campo fica no gravado e volta a seguir o cronômetro em "Continuar"', async ({ page, app }) => {
   await preparar(app, page);
   await app.irPara(page, em(14, 41));

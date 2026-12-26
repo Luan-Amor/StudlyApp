@@ -77,12 +77,11 @@ export function acompanharUso(db: DatabaseSync, relogio: () => Date, ler: LerSem
 
   /** Uma leitura: a que falha é repetida uma vez, na hora, salvo se já não há detecção (D101). */
   const fazerLeitura = async () => {
-    let em = relogio();
-    ultima = em;
+    ultima = relogio();
     for (let tentativas = falhas < FALHAS ? 2 : 1; tentativas > 0; tentativas--) {
       // Antes de perguntar: se o computador dormir no meio, o sinal não fica no futuro. A segunda tentativa tem a própria
-      // hora: a primeira pode ter levado 2 s, ou o computador pode ter dormido nela. Se falhar também, a falha é dessa hora.
-      em = relogio();
+      // hora: a primeira pode ter levado 2 s, ou o computador pode ter dormido nela.
+      const em = relogio();
       let semUso: number | null;
       try {
         semUso = await ler(fim.signal);
@@ -98,7 +97,9 @@ export function acompanharUso(db: DatabaseSync, relogio: () => Date, ler: LerSem
       }
     }
     falhas++;
-    noBloco((b) => aplicarFalhaDeUso(db, b.id, b, em, falhas >= FALHAS));
+    // A hora de agora, e não a da pergunta: se o computador dormiu no meio, quem espera por esta leitura já encontra a pausa.
+    const falhouEm = relogio();
+    noBloco((b) => aplicarFalhaDeUso(db, b.id, b, falhouEm, falhas >= FALHAS));
   };
 
   const emDia = async (): Promise<void> => {

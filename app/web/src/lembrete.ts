@@ -51,7 +51,7 @@ interface Conhecido {
 interface Clique extends DoBloco {
   pausa: number;
   hora: number;
-  /** Diz de qual clique é uma falha: outra aba pode ter clicado depois. */
+  /** Diz de qual clique é uma falha: outra aba pode ter clicado na mesma pausa. */
   chave: string;
   /** Quando o pedido falhou, em milissegundos. O servidor pode tê-lo atendido, e só a resposta se perdeu. */
   falhouEm?: number;
@@ -140,8 +140,8 @@ export function useLembrete(aoClicar: () => void): Lembrete {
   /** O aviso do cronômetro que saiu sem o servidor confirmar o fim, porque a conferência falhou. */
   const semConfirmar = useRef('');
   const pedindo = useRef(false);
-  /** O último clique que terminou uma pausa por inatividade, nesta aba ou em outra. */
-  const clique = useRef<Clique | null>(null);
+  /** Os cliques em "Continuar" e "Eu estava estudando" numa pausa por inatividade, nesta aba ou em outra, pela chave. */
+  const cliques = useRef(new Map<string, Clique>());
   /** Pedidos da tela inicial em envio, e se uma busca ficou esperando por eles. */
   const envios = useRef(0);
   const buscaAdiada = useRef(false);
@@ -181,17 +181,20 @@ export function useLembrete(aoClicar: () => void): Lembrete {
     abrir(b.cronometro ? TITULO_NOTIFICACAO_FIM : 'Fim previsto do bloco', tag, { body: b.cronometro ? textoNotificacaoFim(b) : textoNotificacao(b) });
   };
 
-  /** O clique foi nesta pausa e, se o pedido falhou, ela já tinha terminado até ali: o servidor o atendeu. */
-  const foiClique = (b: Conhecido, pausa: Pausa) => {
-    const c = clique.current;
-    if (!c || !mesmo(c, b) || c.pausa !== pausa.id) return false;
-    // Em segundos, como o fim gravado: no mesmo segundo, foi o clique.
-    return c.falhouEm === undefined || (pausa.fim !== null && pausa.fim <= agoraLocal(new Date(c.falhouEm)));
-  };
+  /** Houve um clique nesta pausa, feito a partir de `desde`, e, se o pedido falhou, ela já tinha terminado até ali: o servidor o atendeu. */
+  const foiClique = (b: Conhecido, pausa: Pausa, desde = 0) =>
+    [...cliques.current.values()].some(
+      (c) =>
+        mesmo(c, b) &&
+        c.pausa === pausa.id &&
+        c.hora >= desde &&
+        // Em segundos, como o fim gravado: no mesmo segundo, foi o clique.
+        (c.falhouEm === undefined || (pausa.fim !== null && pausa.fim <= agoraLocal(new Date(c.falhouEm)))),
+    );
   /** Foi a devolução que terminou o cronômetro, e não o tempo: quem clicou já sabe, e o fim não avisa. */
   const terminouNoClique = (b: Conhecido) => {
-    const fim = b.cronometro?.pausas.some((p) => p.devolvida && foiClique(b, p)) && fimDe(b);
-    return !!fim && fim.getTime() <= clique.current!.hora;
+    const fim = b.cronometro && fimDe(b);
+    return !!fim && b.cronometro!.pausas.some((p) => p.devolvida && foiClique(b, p, fim.getTime()));
   };
   /** Um estado novo chegou: avisa a pausa por inatividade, a volta ou a troca do Pomodoro, se é a primeira vez que esta aba a vê. */
   const verPausa = (b: Conhecido, calado: boolean) => {
@@ -339,14 +342,10 @@ export function useLembrete(aoClicar: () => void): Lembrete {
     avisar('saiu', p);
   };
 
-  /** De uma falha, só a do último clique interessa. */
-  const receberClique = (c: Clique) => {
-    if (c.falhouEm === undefined || c.chave === clique.current?.chave) clique.current = c;
-  };
   const clicar = ({ id, iniciadoEm }: DoBloco, pausa: number) => {
     const este: Clique = { id, iniciadoEm, pausa, hora: Date.now(), chave: crypto.randomUUID() };
     const contar = (c: Clique) => {
-      receberClique(c);
+      cliques.current.set(c.chave, c);
       canal.current?.postMessage({ t: 'clique', ...c } satisfies Mensagem);
     };
     contar(este);
@@ -372,7 +371,7 @@ export function useLembrete(aoClicar: () => void): Lembrete {
   const receber = (m: Mensagem) => {
     if (m.t === 'mudou') return void reler();
     if (m.t === 'clique') {
-      receberClique(m);
+      cliques.current.set(m.chave, m);
       return;
     }
     const b = bloco.current;

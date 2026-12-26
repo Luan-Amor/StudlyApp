@@ -565,6 +565,19 @@ caso('BUG-04: o computador dorme na primeira tentativa, das 14:24:50 às 16:00, 
   assert.deepEqual(c.pausas(), [ABERTA]);
 });
 
+caso('BUG-04: o computador dorme na segunda tentativa, das 14:24:50 às 16:00: quem esperava a leitura já encontra a pausa desde 14:20', async (c) => {
+  await c.ate(em(14, 20));
+  c.sim.hora = em(14, 24, 50).getTime();
+  let tentativas = 0;
+  const uso = acompanharUso(c.app.db, c.sim.agora, async () => {
+    if (++tentativas === 2) c.sim.hora = em(16, 0).getTime();
+    throw new Error('sem detecção');
+  });
+  await uso.emDia();
+  uso.encerrar();
+  assert.deepEqual([tentativas, c.pausas()], [2, [ABERTA]]);
+});
+
 caso('BUG-01: a primeira tentativa falha em 2 s, e a segunda dá certo: o sinal se mede da hora da segunda', async (c) => {
   await c.ate(em(14, 20));
   c.sim.hora = em(14, 24).getTime();
