@@ -85,7 +85,7 @@ Importar com um edital já cadastrado:
 - **E08-REQ-28 — Escolha:** ONDE já houver matéria com nome no edital, o app deve perguntar se acrescenta ou troca, com "Acrescentar" marcado.
 - **E08-REQ-29 — Acrescentar:** QUANDO o usuário acrescentar, o app deve incluir só o que falta e manter tudo o que já estava no edital.
 - **E08-REQ-30 — Trocar:** QUANDO o usuário trocar, o app deve deixar o edital com o conteúdo e a ordem do texto.
-- **E08-REQ-31 — Mesmo nome:** O app deve tratar como o mesmo item os nomes iguais dentro do mesmo pai, sem contar maiúsculas, acentos, pontuação e espaços. (Regra dos símbolos, como em "C++": D229.)
+- **E08-REQ-31 — Mesmo nome:** O app deve tratar como o mesmo item os nomes iguais dentro do mesmo pai, sem contar maiúsculas, acentos, pontuação e espaços (exceção: D229).
 - **E08-REQ-32 — O que fica:** QUANDO um item for o mesmo, o app deve manter o nome, os registros, o peso e a Base que ele já tem.
 - **E08-REQ-33 — Tópicos que ficam:** SE o texto trocado trouxer sem subitem um assunto que já tem tópicos, ENTÃO o app deve manter esses tópicos.
 - **E08-REQ-34 — O que muda:** A conferência deve mostrar o edital como vai ficar e contar o que entra e o que sai.
