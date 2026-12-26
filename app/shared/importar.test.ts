@@ -32,12 +32,12 @@ const arvore = (l: EditalLido): string =>
     })
     .join('\n');
 
-test('E08-REQ-03: o documento tem 5 trechos e 112 casos', () => {
+test('E08-REQ-03: o documento tem 5 trechos e 127 casos', () => {
   assert.equal(TRECHOS.length, 5);
-  assert.equal(CASOS.length, 112);
+  assert.equal(CASOS.length, 127);
   assert.deepEqual(
     CASOS.map((c) => c.n),
-    Array.from({ length: 112 }, (_, i) => i + 1),
+    Array.from({ length: 127 }, (_, i) => i + 1),
   );
 });
 
@@ -57,7 +57,7 @@ for (const trecho of TRECHOS) {
   });
 }
 
-// Os 112 casos -----------------------------------------------------------------
+// Os 127 casos -----------------------------------------------------------------
 
 const CASOS = [...parteCasos.matchAll(/^\| (\d+) \| `(.*)` \| (.*) \|$/gm)].map(([, n, entrada, saida]) => ({ n: Number(n), entrada, saida }));
 
@@ -360,11 +360,28 @@ conferir([
 // O que os casos das D236 a D249 no contrato não cobrem.
 conferir([
   ['D246: a numeração própria da matéria de cima não para a conta depois do título de seção', 'NÍVEL MÉDIO⏎1. Língua Portuguesa: Crase.⏎2. Informática: 1 Redes.⏎NÍVEL SUPERIOR⏎1. Atualidades.⏎2. Raciocínio Lógico: Conjuntos.', `${LP}<br>${REDES}<br>**Raciocínio Lógico** (Base): Conjuntos *(=)*<br>Fora: NÍVEL MÉDIO / NÍVEL SUPERIOR / 1. Atualidades.`],
-  ['D247: com ponto no fim ou com mais palavras, continua item', '1. Língua Portuguesa: Crase.⏎2. Conhecimentos Específicos.⏎3. Conhecimentos básicos de redes⏎4. Informática: Redes.', `**Língua Portuguesa** (Base): Crase / Conhecimentos Específicos / Conhecimentos básicos de redes *(=)*<br>${REDES}`],
-  ['D247: …e também depois de matéria em maiúsculas', 'MÓDULO I – LÍNGUA PORTUGUESA⏎1. Crase⏎2. Conhecimentos gerais⏎3. Vírgula', '**Língua Portuguesa** (Base): Crase / Conhecimentos gerais / Vírgula *(=)*'],
+  ['D247: com ponto no fim ou com mais palavras, continua item', '1. Língua Portuguesa: Crase.⏎2. Conhecimentos Específicos.⏎3. Conhecimentos específicos de redes⏎4. Informática: Redes.', `**Língua Portuguesa** (Base): Crase / Conhecimentos Específicos / Conhecimentos específicos de redes *(=)*<br>${REDES}`],
+  ['D247: …e também depois de matéria em maiúsculas', 'MÓDULO I – LÍNGUA PORTUGUESA⏎1. Crase⏎2. Conhecimentos específicos⏎3. Vírgula', '**Língua Portuguesa** (Base): Crase / Conhecimentos específicos / Vírgula *(=)*'],
   ['D238: a numeração própria que começa na linha do título também para a conta', '1. Língua Portuguesa: Crase.⏎2. Informática: 1 Redes.⏎2 Dados.⏎3 Planilhas.⏎4 Bancos: tipos.⏎3. Direito Civil: Bens.', `${LP}<br>**Informática**: Redes / Dados / Planilhas / Bancos: tipos *(=)*<br>**Direito Civil**: Bens *(=)*`],
   ['D236: "Raciocínio Lógico-Matemático" sozinho autoriza', '1. Raciocínio Lógico-Matemático: Conjuntos.⏎2. Informática: Redes.', `**Raciocínio Lógico-Matemático** (Base): Conjuntos *(=)*<br>${REDES}`],
   ['D236: …e "Noções Básicas de Português"', '1. Noções Básicas de Português: Crase.⏎2. Informática: Redes.', `**Noções Básicas de Português** (Base): Crase *(=)*<br>${REDES}`],
+]);
+
+// Correção 8.5: um teste por condição das D246, D247 e D252 a D256 (D261).
+conferir([
+  ['D246: o número sozinho na linha anda a conta com o texto da linha de baixo', '1. Língua Portuguesa: Crase.⏎2.⏎Atualidades.⏎3. Informática: Redes.', '**Língua Portuguesa** (Base): Crase / Atualidades *(=)*<br>**Informática**: Redes *(=)*'],
+  ['D246: número seguido de minúscula não anda a conta', '1. Língua Portuguesa: Crase, em no mínimo⏎2 textos.⏎3. Verbo: tempos.⏎2. Informática: Redes.', '**Língua Portuguesa** (Base): Crase, em no mínimo / 2 textos / Verbo: tempos *(=)*<br>**Informática**: Redes *(=)*'],
+  ['D246: o título de seção sem número não apaga a conta', '1. Língua Portuguesa: Crase.⏎2. Atualidades.⏎CONHECIMENTOS ESPECÍFICOS⏎3. Direito Penal: Crime.', '**Língua Portuguesa** (Base): Crase / Atualidades *(=)*<br>**Direito Penal**: Crime *(=)*<br>Fora: CONHECIMENTOS ESPECÍFICOS'],
+  ['D246: só o 1 recomeça a conta em nome que autoriza', '1. Informática: Redes.⏎5. Português: variação.⏎2. Língua Portuguesa: Crase.', '**Informática**: Redes / Português: variação *(=)*<br>**Língua Portuguesa** (Base): Crase *(=)*'],
+  ['D246: depois de uma matéria que autoriza, o 1 é item', '1. Língua Portuguesa: Crase.⏎1. Português: variação.⏎2. Informática: Redes.', '**Língua Portuguesa** (Base): Crase / Português: variação *(=)*<br>**Informática**: Redes *(=)*'],
+  ['D246: o 1 só recomeça com nome que autoriza', '1. Informática: itens abaixo.⏎1. Redes: LAN.⏎2. Língua Portuguesa: Crase.', '**Informática**: Itens abaixo / Redes: LAN *(=)*<br>**Língua Portuguesa** (Base): Crase *(=)*'],
+  ['D247: só na segunda leitura', 'Informática: Redes.⏎2. Conhecimentos Específicos⏎3. Dados: tipos.', '**Informática**: Redes / Conhecimentos Específicos / Dados: tipos *(=)*'],
+  ['D247: …e com o número de um nível', '1. Língua Portuguesa: Crase.⏎1.1 Conhecimentos Específicos⏎1.2 Vírgula.⏎2. Informática: Redes.', '**Língua Portuguesa** (Base): Crase / Conhecimentos Específicos / Vírgula *(=)*<br>**Informática**: Redes *(=)*'],
+  ['D252: o título com conteúdo na linha continua matéria', 'Informática: Redes⏎1. Língua Portuguesa: Crase.⏎2. Direito Penal: Crime.', '**Informática**: Redes / Língua Portuguesa: Crase / Direito Penal: Crime *(=)*'],
+  ['D253: logo abaixo de título de seção, o número é de matéria', 'ANEXO⏎1 Língua Portuguesa: Crase.⏎2 Informática: Redes.', '**Língua Portuguesa** (Base): Crase *(=)*<br>**Informática**: Redes *(=)*<br>Fora: ANEXO'],
+  ['D253: …e anda a conta', 'ANEXO⏎1 Atualidades.⏎2 Língua Portuguesa: Crase.⏎3 Informática: Redes.', '**Língua Portuguesa** (Base): Crase *(=)*<br>**Informática**: Redes *(=)*<br>Fora: ANEXO / 1 Atualidades.'],
+  ['D246: a conta anda também depois de matéria sem número', 'Módulo I – Língua Portuguesa⏎Crase.⏎2. Conhecimentos Básicos:⏎3. Atualidades.⏎4. Informática: Redes.', '**Língua Portuguesa** (Base): Crase *(=)*<br>**Informática**: Redes *(=)*<br>Fora: 2. Conhecimentos Básicos: / 3. Atualidades.'],
+  ['D256: subitens numerados de um item só com símbolos viram assuntos', 'PORTUGUÊS⏎1 Crase.⏎2 “...”.⏎2.1 Reticências.⏎2.2 Supressão.', '**Português** (Base): Crase / Reticências / Supressão *(=)*'],
 ]);
 
 test('E08-REQ-05: texto vazio ou só com espaços não tem matéria nem parte de fora', () => {
