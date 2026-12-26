@@ -3,7 +3,7 @@ title: 'Acrescentar ou trocar um edital já cadastrado'
 type: feature
 ticket: 2
 created: '2026-12-26'
-status: in-review
+status: built
 baseline_revision: 'b4a4b0857d6aa14f58a55c9eff06482ff0170c31'
 route: 'full'
 route_source: 'auto'
@@ -24,7 +24,21 @@ context:
   - _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/DESIGN.md
   - _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/EXPERIENCE.md
 warnings: [oversized]
-deferred: []
+deferred:
+  - summary: >-
+      O que se digita na edição entre "Salvar edital" e a resposta é substituído pelo que foi salvo.
+    evidence: |-
+      `salvarAba` troca a seção da tela pela resposta (`trocarSecao`), sem olhar o que mudou durante o pedido. Lido no código, não testado. É anterior a esta história, e a janela é o tempo de resposta do servidor local.
+    location: >-
+      app/web/src/App.tsx (salvarAba)
+    severity: medium
+  - summary: >-
+      O teste de tempo da segunda leitura (história 8.3) falha com a máquina muito carregada.
+    evidence: |-
+      Rodando junto com o build e as três partes do e2e (carga perto de 15), "metade do texto leva cerca de metade do tempo" mediu 676 ms e 2401 ms e falhou. Sozinho, passa. A leitura do texto não mudou nesta história.
+    location: >-
+      app/shared/importar.test.ts:515
+    severity: low
 ---
 
 <intent-contract>
@@ -118,9 +132,49 @@ Caminhos a partir de `app/`. Conferido no commit b4a4b08.
 - **Espera do salvamento:** sair da tela, ou clicar em "Voltar à tela inicial", esquece o pedido de abrir, mesmo que o usuário volte antes da resposta. Clicar de novo na entrada não abre duas vezes.
 - **Medido:** 40 matérias com 4.000 assuntos e 8.000 tópicos: cerca de 35 ms para juntar e 12 ms para a diferença.
 
+- **Revisão:** só entraram testes; o código do app não mudou desde 8a246eb. Digitando "Direito" [Atos [Atributos]], são duas gravações; os ids do assunto e do tópico são os da segunda, a primeira que os leva.
+
 ## Plan Change Log
 
 ## Review Triage Log
+
+### 2026-12-26 — Review pass
+- verdicts: 34 findings — high 0, medium 3, low 21, false 10, maybe-false 0
+- findings (BH = blind-hunter, EC = edge-case-hunter, VG = verification-gap, IA = intent-alignment):
+  - `[low]` `[reject]` BH1 — a espera pelo salvamento não aparece na tela — verdade; o servidor é local, a história não pede sinal, e seria estado e texto novos
+  - `[low]` `[reject]` BH2 — a importação pode abrir enquanto se digita na mesma aba — só no tempo da resposta local; o que se digita ali já é trocado pelo salvo (item adiado 1), e o conserto pede exceção em `editar`
+  - `[low]` `[reject]` BH3 — a espera cobre também data e semana — verdade, sem dano: esperar todos é mais simples que distinguir
+  - `[false]` `[reject]` BH4 — faltas e falha reaparecem depois de usar — é o que a D219 manda ("ao usar, a lista de faltas e a falha voltam e se atualizam como hoje")
+  - `[low]` `[reject]` BH5 — o que entra só aparece em números — a história e a D234 só pedem os nomes do que sai; seria tela nova
+  - `[low]` `[reject]` BH6 — nada liga "ficaram de fora" ao que sai em "Trocar" — as saídas e as partes de fora estão à vista; os textos dos avisos são fechados pela história
+  - `[false]` `[reject]` BH7 — digitar o peso apaga o "Desfazer" no primeiro acesso — é a D210
+  - `[false]` `[reject]` BH8 — a barra conta o edital inteiro — é o texto da história ("conta o edital como ficou")
+  - `[low]` `[reject]` BH9 — a primeira das iguais fica, mesmo vazia, e "Salvar edital" a recusa — real, mas é a letra do E08-REQ-30 e da D226; não tira nada de vista, e a recusa diz a matéria. Fica em riscos
+  - `[false]` `[reject]` BH10 — o tópico de mesmo nome fica ao acrescentar subitem — E08-REQ-29: em "Acrescentar", nada sai
+  - `[false]` `[reject]` BH11 — excluir e reimportar cria item novo sem aviso — E08-REQ-31, "Já retirado", e a verificação pedem isso
+  - `[false]` `[reject]` BH12 — usar descarta o "Desfazer" de uma exclusão anterior — é a D219
+  - `[false]` `[reject]` BH13 — aviso 1 longo com muitas matérias — a D217 manda todos os nomes, sem cortar
+  - `[low]` `[reject]` BH14 — testes de ausência com espera curta e textos repetidos — cada um foi visto falhar sem o conserto; o texto literal nos dois lugares é de propósito, é ele que a história fixa
+  - `[low]` `[reject]` BH15 — tipos da tela repetidos em `shared/` — `api.ts` não pode mudar aqui; campo obrigatório novo quebra o typecheck
+  - `[low]` `[reject]` EC1 — primeira das iguais vazia — mesmo caso do BH9
+  - `[low]` `[reject]` EC2 — edição durante a espera; linha vazia com foco pode entrar se o salvamento falhar — mesmo caso do BH2
+  - `[low]` `[reject]` EC3 — sem sinal de espera, nem limite de tempo — mesmo caso do BH1
+  - `[false]` `[reject]` EC4 — a importação abre depois de recusa e a esconde — a história manda abrir também na falha, e a D219 devolve os avisos ao cancelar; com o cadastro já concluído, vale o aviso do E08-REQ-22
+  - `[medium]` `[patch]` VG1 — ids que chegam com a importação aberta só testados na matéria — teste estendido aos três níveis; falha se `idsPorChave` pular assunto ou tópico
+  - `[medium]` `[patch]` VG2 — resposta entre "Usar este edital" e "Desfazer" sem teste — teste novo; sem `aplicarIds(n.antes, …)`, "Direito" volta com outro id
+  - `[low]` `[patch]` VG3 — "Voltar à tela inicial" com o salvamento à espera sem teste — teste novo; falha sem a linha
+  - `[medium]` `[patch]` IA1 — "mesmo acerto" depois de salvar sem teste — teste novo com `lerEntregas`, trocando sem uma matéria e sem um tópico com registros
+  - `[low]` `[patch]` IA2 — efeito do aviso 5 não seguido até o acerto — coberto pelo mesmo teste
+  - `[low]` `[reject]` IA3 — dias estudados conferidos no servidor, e não na tela — a história pede teste automático e e2e, e a API é a fonte da tela
+  - `[low]` `[reject]` IA4 — recusa do servidor com a importação à espera sem teste — a espera termina no mesmo `finally` para resposta, recusa e falha
+  - `[low]` `[reject]` IA5 — montar, usar e salvar rodam depois de reabrir a importação — mesma tela e mesmos ids; a que abriu da espera é conferida antes
+  - `[false]` `[reject]` IA6 — só peso, só nome e excluir a nova testados sem tela — é o método que a história pede
+  - `[false]` `[reject]` IA7 — repetidos e "C#" sem e2e — é o método que a história pede
+  - `[low]` `[reject]` IA8 — matéria repetida que sai com e2e só no primeiro acesso — os avisos da edição para o caso têm teste unitário
+  - `[low]` `[reject]` IA9 — registros dos testes postos por SQL — padrão dos testes do épico 4
+  - `[low]` `[reject]` IA10 — a espera cobre outras abas e a conclusão — mesmo caso do BH3; a conclusão tiraria o usuário da importação, e tem teste
+  - `[low]` `[reject]` IA11 — sair da tela esquece o pedido de abrir — evita abrir a importação sobre outra tela; tem teste
+  - `[low]` `[reject]` IA12 — sem sinal de que o clique foi recebido — mesmo caso do BH1
 
 ## Design Notes
 
@@ -150,3 +204,31 @@ Em `app/`. Nunca duas suítes completas de e2e ao mesmo tempo. Rode juntos os co
 - `npm run typecheck` -- expected: sem erro
 - `npx vite build` e depois, ao mesmo tempo, `npx playwright test --shard=N/3 --output=<pasta própria>` para N de 1 a 3 -- expected: tudo passa
 - `git diff --stat b4a4b08 -- app/server ':!app/server/juntar.test.ts' app/web/src/api.ts app/web/src/lembrete.ts app/e2e/app.ts app/shared/importar.ts` -- expected: vazio
+
+## Auto Run Result
+
+Status: built
+
+**Resumo:** "Colar o texto do edital" fica sempre à vista. Com matéria com nome em tela, o usuário escolhe "Acrescentar" ou "Trocar". A conferência mostra o edital como vai ficar, conta o que entra e o que sai, lista os nomes do que sai e diz o efeito em registros e blocos. O item casado mantém id, nome, peso, Base e registros.
+
+**Arquivos:**
+- `app/shared/juntar.ts` (novo) — junta por nome, conta por chave, textos do resumo e dos avisos, "O que sai"
+- `app/shared/juntar.test.ts`, `app/server/juntar.test.ts` (novos) — regras, e registros, blocos, acerto e sorteio com `salvarEdital`
+- `app/web/src/Importar.tsx` — escolha, resumo, avisos, "O que sai", correção pelas chaves
+- `app/web/src/App.tsx`, `Edital.tsx`, `styles.css` — entrada, espera do salvamento, ids gravados ao usar, estilo
+- `app/e2e/juntar.spec.ts` (novo); `app/e2e/importar.spec.ts` — só as cinco asserções e os dois nomes autorizados
+
+**Revisão:** 34 achados, nenhum `high`. Corrigidos 5 (3 médios, 2 baixos), todos falta de teste; nenhum mostrou defeito no código. Recusados 29, com o motivo no registro acima. Adiados: 2 itens em `deferred`, achados fora das lentes.
+
+**Nova revisão recomendada: não.** Foram 3 médios corrigidos, mas só com testes novos, que passaram sem mudar o código do app: não há risco não verificado a nomear.
+
+**Verificação:**
+- `npm test`: 687 de 687, com a máquina livre. Numa rodada anterior, junto com o e2e (carga 15), falhou só o teste de tempo da 8.3 (item adiado 2). `npm run typecheck`: sem erro.
+- e2e completo, um build e três partes, sobre o código final: 279 de 279 (148, 74 e 57).
+- Provas de "falha sem o conserto" das quatro corridas e regras pedidas, e dos três e2e da revisão: em Implementation Notes e no registro acima. O teste do acerto não teve prova de falha.
+- Arquivos que não podiam mudar (servidor, `api.ts`, `lembrete.ts`, `e2e/app.ts`, `importar.ts`): `git diff --stat b4a4b08` vazio.
+
+**Riscos que ficam:**
+- Com matérias iguais, se o texto só traz o que há na segunda, a primeira fica vazia (E08-REQ-30 e D226), e "Salvar edital" a recusa até o usuário excluí-la.
+- Com duas matérias iguais sem nenhum tópico, o de mesmo nome entra só na primeira (E08-REQ-31); a segunda continua "sem tópico".
+- Sem teste em Firefox nem com leitor de tela.
