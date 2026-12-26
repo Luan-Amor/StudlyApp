@@ -43,3 +43,29 @@ after = [1, 3, "4.1"]
 hitl = false
 risk = "high"
 refine = true
+
+[[entry]]
+id = 4
+type = "bug"
+title = "Trocar o edital em partes e mudar a tela durante \"Salvar\" perdem vínculo e mudanças"
+description = "Antes de salvar, o que saiu da tela e volta no texto recupera id, peso, Base, registros e blocos, e a conferência diz o que já tinha saído. O que se muda durante \"Salvar\" fica na tela como não salvo."
+verify = "Trocar por um texto só com Língua Portuguesa, usar, acrescentar Direito Administrativo, usar e salvar deixa ids, pesos, registros e blocos como antes; um peso digitado antes da resposta fica na tela com \"(não salvo)\"."
+covers = ["E08-REQ-23", "E08-REQ-31", "E08-REQ-32", "E08-REQ-34", "E08-REQ-35", "E08-REQ-36", "E08-REQ-38"]
+after = [2]
+hitl = false
+risk = "high"
+references = ["retrospective — _bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/epic-importar-edital-retrospective.md, section Findings (R1 e R2)"]
+refine = true
+
+[[entry]]
+id = 5
+type = "bug"
+title = "Linha solta, item 1 e número de \"Título\" estragam a leitura de matérias numeradas"
+description = "A leitura deixa em \"Fora\" a linha solta acima das matérias numeradas, não toma o item 1 nem o número de \"Título\" por matéria, e não perde subitens de assunto sem nome."
+verify = "Colar \"Conteúdo Programático\", \"1. Língua Portuguesa: Crase.\" e \"2. Informática: Redes. Dados.\" mostra duas matérias e a primeira linha em \"Fora\"; os 5 trechos e os 127 casos saem como escritos."
+covers = ["E08-REQ-02", "E08-REQ-03", "E08-REQ-12"]
+after = [4]
+hitl = false
+risk = "medium"
+references = ["retrospective — _bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/epic-importar-edital-retrospective.md, section Findings (R3 a R9)"]
+refine = true

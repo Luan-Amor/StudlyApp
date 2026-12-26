@@ -88,9 +88,10 @@ Importar com um edital já cadastrado:
 - **E08-REQ-31 — Mesmo nome:** O app deve tratar como o mesmo item os nomes iguais dentro do mesmo pai, sem contar maiúsculas, acentos, pontuação e espaços (exceção: D229).
 - **E08-REQ-32 — O que fica:** QUANDO um item for o mesmo, o app deve manter o nome, os registros, o peso e a Base que ele já tem.
 - **E08-REQ-33 — Tópicos que ficam:** SE o texto trocado trouxer sem subitem um assunto que já tem tópicos, ENTÃO o app deve manter esses tópicos.
-- **E08-REQ-34 — O que muda:** A conferência deve mostrar o edital como vai ficar e contar o que entra e o que sai.
-- **E08-REQ-35 — Aviso de saída:** SE algo for sair do edital, ENTÃO a conferência deve listar os nomes do que sai e dizer o efeito em registros e blocos.
+- **E08-REQ-34 — O que muda:** A conferência deve mostrar o edital como vai ficar e contar o que entra, volta, sai e já tinha saído.
+- **E08-REQ-35 — Aviso de saída:** SE algo em tela ou no edital salvo for sair, ENTÃO a conferência deve listar os nomes e dizer o efeito em registros e blocos.
 - **E08-REQ-36 — Registros guardados:** O app deve manter no banco todos os registros de estudo dos itens que saírem na importação.
+- **E08-REQ-38 — Mudança durante o salvamento:** SE o usuário mudar algo antes da resposta de um salvamento, ENTÃO o app deve manter a mudança como não salva.
 
 ## Story Coverage Matrix
 
@@ -99,6 +100,8 @@ Importar com um edital já cadastrado:
 | **1** | Colar, conferir e usar o edital com a lista de matérias vazia, no primeiro acesso e na edição | E08-REQ-01 a E08-REQ-27 | INV-11, INV-12 | — |
 | **3** | Ler mais formas de edital e manter a linha em preenchimento; construída antes da 2 | E08-REQ-02, 03, 09, 12, 37 | — | — |
 | **2** | Acrescentar ou trocar com um edital já cadastrado, sem perder registros | E08-REQ-01, 06, 10, 16, 17, 23, 28 a 36 | INV-11, INV-12 | — |
+| **4** | Correção: trocar em partes e mudar durante "Salvar" sem perder nada | E08-REQ-23, 31, 32, 34, 35, 36, 38 | — | — |
+| **5** | Correção: leitura de matérias numeradas e de subitens sem assunto | E08-REQ-02, 03, 12 | — | — |
 
 ## Done when
 
@@ -113,7 +116,7 @@ Importar com um edital já cadastrado:
 - Non-goal: ler PDF, usar IA ou buscar o edital na internet.
 - Non-goal: catálogo de editais prontos.
 - Non-goal: ler pesos do texto, adivinhar matérias por semelhança ou guardar uma importação pela metade.
-- Non-goal: trazer de volta, pelo nome, item que já saiu do edital.
+- Non-goal: trazer de volta, pelo nome, item que já saiu do edital salvo.
 - Touch point: tela do edital, onde a árvore é revisada; owner: epic-onboarding.
 - Touch point: exclusão do edital e ciclo refeito ao salvar — usados como estão; owners: epic-registro-de-bloco e epic-ciclo-de-estudos.
 - Touch point: "Meu ciclo" — passa a quebrar palavras longas; owner: epic-ciclo-de-estudos.
@@ -167,5 +170,17 @@ Importar com um edital já cadastrado:
 - Decision: 2026-12-26 (agente, D234) — a conferência lista, fechado, o nome de tudo o que sai, sem marcar o que tem registro e sem mudar a API. O usuário deve conferir.
 - Decision: 2026-12-26 (agente, D235) — o aviso de nome mudado fala do nome em tela, e a conferência diz quando ficaram tópicos que o texto não traz.
 - Decision: 2026-12-26 (agente) — a história 3 ajusta a leitura e a tela entregues pela 1, sem reabri-la; a ordem é 1, 3, 2, e a 2 espera também a 3.
+- Decision: 2026-12-26 (agente, D251) — na edição, o que saiu da tela e volta no texto antes de salvar é o próprio item salvo, com id, peso, Base, registros e blocos. O usuário deve conferir.
+- Decision: 2026-12-26 (agente, D252) — linha em minúsculas sozinha, logo acima de matérias numeradas que começam por nome que autoriza, vai para "Fora".
+- Decision: 2026-12-26 (agente, D253) — número sem ponto, abaixo de linha que acaba em "Título", "nº" ou "Lei", não é matéria nem anda a conta.
+- Decision: 2026-12-26 (agente, D254) — logo abaixo de um título de matéria, o 1 é conteúdo dele.
+- Decision: 2026-12-26 (agente, D255) — só "Conhecimentos Específicos", numerado e depois de matéria, é título de seção sem dois-pontos. O usuário deve conferir.
+- Decision: 2026-12-26 (agente, D256) — subitem de assunto sem nome vira assunto, em vez de sumir.
+- Decision: 2026-12-26 (agente, D257) — a conferência separa o que entra, volta, sai e já tinha saído, contra a tela e contra o salvo. O usuário deve conferir.
+- Decision: 2026-12-26 (agente, D258) — com todas as matérias salvas excluídas, a importação não pergunta, mas mostra o que sai.
+- Decision: 2026-12-26 (agente, D259) — o que muda depois do clique em salvar fica na tela, como não salvo, e recebe só os ids da resposta. O usuário deve conferir.
+- Decision: 2026-12-26 (agente, D260) — um salvamento por vez; a resposta mexe só na seção enviada e não puxa o usuário de volta.
+- Decision: 2026-12-26 (agente, D261) — saem as condições da leitura sem texto que as exija; o resto das formas raras continua adiado.
+- Decision: 2026-12-26 (agente) — rodada única de correção depois da retrospectiva: ordem 1, 3, 2, 4, 5. As histórias construídas não reabrem.
 - Decision: 2026-12-25 (agente) — a história 1 espera a 1.2, que fez a tela do edital, a 2.2, que refaz o ciclo ao salvar, e a 4.4, do lembrete; a 2 espera a 1 e a 4.1, que guarda os registros do que sai. O épico inteiro não espera ninguém.
 - Decision: 2026-12-25 (agente) — nada depende do épico 7, em construção ao mesmo tempo, e o esquema do banco e a API não mudam.

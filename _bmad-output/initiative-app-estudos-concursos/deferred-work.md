@@ -82,6 +82,39 @@
 - source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/tickets/story-ler-mais-formas-de-edital-e-manter-a-linha-em-preenchimento-plan.md`
   summary: Aceitar "2. Conhecimentos Específicos.", com ponto no fim, como título de seção.
   evidence: Continua assunto da matéria anterior, e a primeira matéria específica também; limite escrito na D247 (app/shared/importar.ts, lerTitulo; revisão de acompanhamento da história 8.3, 2026-12-26).
+- source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/tickets/story-acrescentar-ou-trocar-um-edital-ja-cadastrado-plan.md`
+  summary: Manter na tela o que se digita na edição entre "Salvar edital" e a resposta.
+  evidence: A resposta troca a seção da tela sem olhar o que mudou durante o pedido. Entra na correção 4 do épico 8 (D259; app/web/src/App.tsx, `salvarAba`; revisão da história 8.2 e R2 da retrospectiva do épico 8, 2026-12-26).
+- source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/tickets/story-acrescentar-ou-trocar-um-edital-ja-cadastrado-plan.md`
+  summary: Tornar o teste de tempo da segunda leitura estável com a máquina carregada.
+  evidence: Com carga perto de 15, "metade do texto leva cerca de metade do tempo" mediu 676 ms e 2401 ms e falhou; sozinho, passa (app/shared/importar.test.ts; revisão da história 8.2, 2026-12-26).
+- source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/tickets/story-acrescentar-ou-trocar-um-edital-ja-cadastrado-plan.md`
+  summary: Tratar a matéria repetida que fica vazia ao trocar o edital.
+  evidence: Reproduzido na função: a primeira "Direito" fica sem assunto, o que saiu aparece no aviso, e "Salvar edital" recusa até o usuário excluí-la. Só ocorre com matérias repetidas no cadastro (D226; app/shared/juntar.ts; retrospectiva do épico 8, 2026-12-26).
+- source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/tickets/story-acrescentar-ou-trocar-um-edital-ja-cadastrado-plan.md`
+  summary: Fazer o aviso de nome mudado funcionar em texto numerado sem nome que autorize.
+  evidence: Rodado: ao trocar "Língua Portuguesa" pelo nome antigo, como o aviso pede, "1. Comunicação: Crase." e "2. Informática: Redes." são recusados. Mudar o aviso ou a leitura (D235 e D236; app/shared/juntar.ts; R11 da retrospectiva do épico 8, 2026-12-26).
+- source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/tickets/story-acrescentar-ou-trocar-um-edital-ja-cadastrado-plan.md`
+  summary: Dar sinal na tela enquanto "Colar o texto do edital" espera um salvamento.
+  evidence: O clique não mostra nada até a resposta chegar. Já recusado na revisão da história 8.2 (D260; app/web/src/App.tsx, `abrirImportacao`; R16 da retrospectiva do épico 8, 2026-12-26).
+- source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/tickets/story-ler-mais-formas-de-edital-e-manter-a-linha-em-preenchimento-plan.md`
+  summary: Ler as matérias numeradas depois de "Conhecimentos Específicos" e "Para todos os cargos.".
+  evidence: O texto é recusado; a lente mediu que o commit `b9ca0a0` o lia. Vem do trecho específico da D236, e precisa de decisão (D261; app/shared/importar.ts; R10 da retrospectiva do épico 8, 2026-12-26).
+- source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/tickets/story-ler-mais-formas-de-edital-e-manter-a-linha-em-preenchimento-plan.md`
+  summary: Dar a mesma lista para gerais e específicos numerados colados em duas vezes ou de uma vez.
+  evidence: Rodado: os específicos colados sozinhos viram a matéria "Conhecimentos Específicos", com as outras dentro; colados juntos, são quatro matérias (D236; app/shared/importar.ts, `lerEdital`; R12 da retrospectiva do épico 8, 2026-12-26).
+- source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/tickets/story-ler-mais-formas-de-edital-e-manter-a-linha-em-preenchimento-plan.md`
+  summary: Reconhecer "TODOS OS CARGOS", em maiúsculas, acima das matérias numeradas, como título.
+  evidence: A linha ainda vira a única matéria, com as outras dentro. A D252 só trata a linha em minúsculas (D261; app/shared/importar.ts, `lerTitulo`; decisões da correção do épico 8, 2026-12-26).
+- source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/tickets/story-colar-o-texto-e-montar-o-edital-plan.md`
+  summary: Avisar quando um tópico digitado em assunto sem nome não é gravado.
+  evidence: Reproduzido na tela: ao salvar, o tópico some, com "Alterações salvas.". O descarte é anterior ao épico 8 (app/web/src/api.ts, `editalParaEnvio`; R13 da retrospectiva do épico 8, 2026-12-26).
+- source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/tickets/story-colar-o-texto-e-montar-o-edital-plan.md`
+  summary: Devolver o nome salvo quando o usuário apaga um nome letra por letra.
+  evidence: Reproduzido: fica a primeira letra ("D"), e na importação o nome errado deixa de casar. Anterior ao épico 8 (app/web/src/Edital.tsx, `Nome`; R14 da retrospectiva do épico 8, 2026-12-26).
+- source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/tickets/story-colar-o-texto-e-montar-o-edital-plan.md`
+  summary: Devolver o texto colado ao desfazer a importação.
+  evidence: Só lido no código: "Desfazer" devolve o edital, mas o campo do texto fica vazio (app/web/src/App.tsx, `usarImportado`; R15 da retrospectiva do épico 8, 2026-12-26).
 - source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-caderno-de-erros/tickets/story-dosar-as-revisoes-no-dia-de-estudo-plan.md`
   summary: Pergunta ao usuário: com 60 min de estudo por dia ou menos, ele aceita que a faixa de menor peso, ou toda a matéria nova, quase pare enquanto houver revisão?
   evidence: Em 90 dias simulados, com T de 60 e base com 60% dos pesos, as específicas ficaram com 72 min e a base com 2.718; com T de 20, 62 dias não tiveram matéria nova. Alternativas: manter, aumentar o limite do dia ou compensar a faixa atrasada (D57 e D64; R2 da retrospectiva do épico 6, 2026-12-24).
