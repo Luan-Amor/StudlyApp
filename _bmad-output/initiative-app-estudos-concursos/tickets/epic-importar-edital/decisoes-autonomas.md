@@ -537,7 +537,7 @@ Nenhuma decisão muda o esquema do banco nem a API: a leitura roda no navegador,
   - A regra se repete até o cabeçalho ter **quatro** linhas. Cada linha aparece uma vez em "Fora" (D222).
 - Motivo: Um só cabeçalho desses põe quase todo o edital dentro de "Prefeitura de Paulínia", e cortar as linhas à mão é trabalho por página. A mesma contagem protege o título: matéria no alto de algumas páginas não aparece tantas vezes quanto o cabeçalho (caso 57).
 - Evidência fraca: em 12 atos, só um tem cabeçalho de várias linhas, em 2 páginas e longe do número. Nos 12, em duas extrações, nenhuma linha do conteúdo programático mudou.
-- Limites aceitos: com duas páginas, fica como hoje (caso 58); título de matéria presente em **todas** as páginas, sempre logo depois do cabeçalho, sai e aparece em "Fora". (Primeira cópia sem número de página ao lado: D241.)
+- Limites aceitos: com duas páginas, fica como hoje (caso 58); título de matéria presente em **todas** as páginas, sempre logo depois do cabeçalho, sai e aparece em "Fora". (Primeira cópia sem número de página ao lado: D241. Que linha pode sair: D242, que tira este último limite.)
 - Descartadas: manter adiado — o erro é raro, mas estraga a lista inteira; aceitar com duas repetições — duas páginas que começam pela mesma matéria a perderiam; tirar toda linha repetida — apaga assunto repetido.
 - Fontes: app/shared/importar.ts (`limpar`); D222; casos 45 a 47 (iguais) e 55 a 58; os 12 atos da história 1.
 - Para trocar: os números 3 e 4 são constantes; para adiar, tirar a função.
@@ -717,7 +717,7 @@ Nenhuma decisão muda o esquema do banco nem a API: a leitura roda no navegador,
 ## D240 — Módulo genérico sobre matérias numeradas
 - Data: 2026-12-26 · Marcação: revisar · Ticket: história 3
 - Pergunta: "MÓDULO I – FORMAÇÃO GERAL" seguido de "1. Língua Portuguesa: Crase." é matéria ou seção?
-- Decisão: Na segunda leitura, o título de módulo ou bloco sem conteúdo na linha é **seção** se o nome dele não autoriza (D236) e a linha de baixo é "1. Nome: …", de um nível, com nome que autoriza. As numeradas abaixo são lidas como matérias. Em qualquer outro caso, o módulo continua sendo a matéria.
+- Decisão: Na segunda leitura, o título de módulo ou bloco sem conteúdo na linha é **seção** se o nome dele não autoriza (D236) e a linha de baixo é "1. Nome: …", de um nível, com nome que autoriza. As numeradas abaixo são lidas como matérias. Em qualquer outro caso, o módulo continua sendo a matéria. (Também se a primeira matéria do texto veio em maiúsculas: D243.)
 - Motivo: Língua Portuguesa como primeiro item de um módulo de outro nome é quase sempre a primeira matéria. Antes o texto era recusado, então nenhuma leitura certa se perde.
 - Casos (numeração sugerida para o contrato):
 
@@ -741,3 +741,61 @@ Nenhuma decisão muda o esquema do banco nem a API: a leitura roda no navegador,
 - Descartadas: página imaginária antes da primeira e depois da última linha — o risco acima; tolerar só em linha com "edital" ou "concurso público" — cobre parte dos casos, com mais uma exceção.
 - Fontes: app/shared/importar.ts (`limpar`, `crescerCabecalho`); D222, D230; caso 57; sonda "cabTopo".
 - Para trocar: contar a cópia do começo em `limpar` e `crescerCabecalho`, com o risco acima.
+
+## D242 — Que linha o cabeçalho de várias linhas pode levar
+- Data: 2026-12-26 · Marcação: revisar · Ticket: história 3
+- Pergunta: A D230 passou a tirar título de matéria e item que se repetem junto do cabeçalho em todas as páginas. Manter, restringir ou voltar atrás?
+- Decisão: **Restringir.** A linha seguinte para fora só sai se, além das condições da D230, **diz de quem é o edital**:
+  - começa, comparada como na D202, por uma destas palavras inteiras: prefeitura, governo, secretaria, tribunal, câmara, assembleia, universidade, instituto, fundação, conselho, companhia, defensoria, procuradoria, banca, processo seletivo, edital, concurso (menos "concurso de"); ou por estado, município ou ministério seguidos de "de", "da", "do", "das" ou "dos";
+  - ou tem cara de cabeçalho pela D222, parte (b): "TRE-SP – CONCURSO PÚBLICO".
+  - Na primeira linha que não passa, o cabeçalho para de crescer. A linha vizinha do número segue a D222, sem mudança. Os limites de 3 páginas e 4 linhas ficam.
+- Motivo: "SECRETARIA DE GESTÃO" e "LÍNGUA PORTUGUESA" têm a mesma forma e a mesma contagem; só o nome as separa. Na dúvida a linha fica: uma matéria falsa aparece na conferência, e uma matéria perdida pode não ser notada, ainda mais ao trocar o edital (história 2).
+- Casos (numeração para o contrato; o código do commit 3d96704 reprova os três):
+
+  | # | Entrada | Saída |
+  | --- | --- | --- |
+  | 97 | `11⏎PREFEITURA DE PAULÍNIA⏎LÍNGUA PORTUGUESA⏎Crase.⏎12⏎PREFEITURA DE PAULÍNIA⏎LÍNGUA PORTUGUESA⏎Vírgula.⏎13⏎PREFEITURA DE PAULÍNIA⏎LÍNGUA PORTUGUESA⏎Ponto.` | **Língua Portuguesa** (Base): Crase / Vírgula / Ponto *(=)*<br>Fora: PREFEITURA DE PAULÍNIA |
+  | 98 | `PORTUGUÊS⏎Crase⏎Legislação do SUS⏎Ética⏎11⏎MATEMÁTICA⏎Juros⏎Legislação do SUS⏎Ética⏎12⏎DIREITO⏎Atos⏎Legislação do SUS⏎Ética⏎13` | **Português** (Base): Crase / Legislação do SUS *(=)*<br>**Matemática**: Juros / Legislação do SUS *(=)*<br>**Direito**: Atos / Legislação do SUS *(=)*<br>Fora: Ética |
+  | 99 | `DIREITO CIVIL⏎Bens.⏎SETOR DE PROVAS⏎EDITAL Nº 1⏎11⏎Posse.⏎SETOR DE PROVAS⏎EDITAL Nº 1⏎12⏎Danos.⏎SETOR DE PROVAS⏎EDITAL Nº 1⏎13⏎Família.` | **Direito Civil**: Bens *(=)*<br>**Setor de Provas**: Posse / Danos / Família *(=)*<br>Fora: EDITAL Nº 1 |
+
+- Conferência: em cópia descartável, com a regra, passam os 5 trechos, os casos 1 a 96 e os cinco novos (97 a 101). Os 52 recortes dos 12 atos ficam **iguais aos de antes da história 3**: o que a D230 mudava ali, em 7 deles, eram linhas de tabela.
+- Limites aceitos:
+  - cabeçalho com linha fora da lista fica com ela, à vista, como antes da história 3 (caso 99); o usuário apaga a linha no texto;
+  - item que começa por uma das palavras ("Tribunal de Contas") ainda sai, se cumpre todas as condições da D230 em três páginas; aparece em "Fora";
+  - matéria ou item vizinho do próprio número continua podendo sair, pela D222 (caso 47, e "Ética" no caso 98).
+- Descartadas: manter — recusa um texto que era lido certo; voltar atrás na D230 — é o mais simples, mas o cabeçalho de órgão em duas linhas volta a engolir o edital (casos 55 e 56); proteger a linha que serve de matéria — "PREFEITURA DE PAULÍNIA" também serve, e nada sairia; proteger só as matérias da faixa base — não salva "Legislação do SUS" nem as outras matérias.
+- Testes que mudam por esta decisão, só nas linhas de exemplo, em app/shared/importar.test.ts:
+  - "D230: junto de duas linhas de dentro diferentes…" e "D230: …mesmo que as contagens batam": "Rodapé S" vira "Banca S", na entrada e na saída;
+  - "cabeçalho de quatro linhas em cada página": "SETOR DE Z" vira "SECRETARIA DE Z", nos dois lugares;
+  - "muitos cabeçalhos de quatro linhas": "P", "E" e "S" viram "PREFEITURA ", "ESTADO DE " e "SECRETARIA ", e a conferência acompanha.
+- Fontes: app/shared/importar.ts (`crescerCabecalho`, `pareceCabecalho`); D222, D230; casos 47 e 55 a 58; plano da história 3 (SO2 e EC6).
+- Para trocar: a lista é uma expressão regular, e a exigência é uma condição em `crescerCabecalho`. Nada gravado depende delas.
+
+## D243 — Módulo genérico depois de matéria em maiúsculas
+- Data: 2026-12-26 · Marcação: revisar · Ticket: história 3
+- Pergunta: Se a primeira matéria do texto veio em maiúsculas, o módulo genérico da D240 vira seção ou continua matéria?
+- Decisão: **Continua matéria**, com as linhas numeradas como assuntos dela. Confirma o código, que não muda. A D240 só vale enquanto a primeira matéria não veio em maiúsculas.
+- Motivo: Depois de matéria em maiúsculas, a linha numerada em minúsculas é item (D205, parte 2(d), e D232). Se o módulo fosse seção, os itens não teriam matéria e iriam para "Fora".
+- Casos (numeração para o contrato; o código do commit 3d96704 já passa nos dois):
+
+  | # | Entrada | Saída |
+  | --- | --- | --- |
+  | 100 | `MÓDULO I – LÍNGUA PORTUGUESA⏎Crase.⏎MÓDULO II – FORMAÇÃO GERAL⏎1. Raciocínio Lógico: Conjuntos.⏎2. Informática: Redes.` | **Língua Portuguesa** (Base): Crase *(=)*<br>**Formação Geral**: Raciocínio Lógico: Conjuntos / Informática: Redes *(=)* |
+  | 101 | `MÓDULO I – INFORMÁTICA⏎Redes.⏎MÓDULO II – FORMAÇÃO GERAL⏎1. Língua Portuguesa: Crase.⏎2. Direito Penal: Crime.` | **Formação Geral**: Língua Portuguesa: Crase / Direito Penal: Crime *(=)*<br>Fora: MÓDULO I – INFORMÁTICA / Redes. |
+
+- Limite aceito: no caso 101, Língua Portuguesa vira assunto de "Formação Geral". Sem matéria que autorize (D236), vale a primeira leitura, e o módulo I fica em "Fora", à vista. Antes da história 3, o texto era recusado.
+- Descartadas: a letra da D240 — leva conteúdo para "Fora"; aceitar as numeradas como matérias só sob esse módulo — leria melhor os dois casos, mas é mais uma exceção para uma forma que nenhum dos 12 atos traz.
+- Fontes: app/shared/importar.ts (`lerTitulo`, `lerNumerada`, `viraMateria`); D231, D232, D236, D240; casos 94 a 96.
+- Para trocar: o módulo genérico passa a zerar o estilo do texto em `separarMaterias` (não testado).
+
+## D244 — Casos 75 a 96 no contrato
+- Data: 2026-12-26 · Marcação: segura · Ticket: história 3
+- Pergunta: Os casos das D236 a D240 devem entrar em `exemplos-de-edital.md`?
+- Decisão: **Sim.** Entram os casos 75 a 96, como estão nas D236 a D240, e os 97 a 101, das D242 e D243. O contrato passa a ter 5 trechos e **101 casos**.
+  - Em app/shared/importar.test.ts, a contagem vai de 74 a 101, e saem as cópias unitárias "D236: caso 75" a "D240: caso 96": o teste do contrato já lê cada linha da tabela.
+  - Na introdução de `exemplos-de-edital.md`: os casos 75 a 96 seguem as D236 a D240; os 97 a 101, as D242 e D243; os 99 e 101 registram limites aceitos.
+  - Na história 3, onde se lê "74 casos", passa a valer 101.
+- Motivo: Se a D205 e os exemplos divergem, valem os exemplos. Caso fora dali não faz parte do que a história 2 precisa manter, e o mesmo caso em dois lugares pode divergir.
+- Descartadas: deixar nos testes unitários — o contrato fica incompleto; manter nos dois lugares — repetição sem ganho.
+- Fontes: exemplos-de-edital.md; app/shared/importar.test.ts (`CASOS`); D205, D236 a D240; em cópia descartável, os 101 casos passam com a D242.
+- Para trocar: tirar as linhas da tabela e ajustar a contagem.
