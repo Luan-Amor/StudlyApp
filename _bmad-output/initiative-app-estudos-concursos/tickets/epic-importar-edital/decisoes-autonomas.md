@@ -2,7 +2,7 @@
 
 Decisões do agente, por delegação do usuário. A numeração começa em D201 porque o épico 7 cria decisões ao mesmo tempo. Caminhos sem prefixo partem de `_bmad-output/initiative-app-estudos-concursos/`; `app/` parte da raiz do projeto. O contrato dos testes da leitura é [exemplos-de-edital.md](exemplos-de-edital.md).
 
-Para o usuário rever: D201 (acrescentar ou trocar), D202 (itens de mesmo nome), D206 (assunto sem subitem), D208 (Base já marcada), D214 com D223 (nome da matéria em maiúsculas), D230 a D232 (cabeçalho de várias linhas, título de módulo e matéria numerada) e D234 (nomes do que sai).
+Para o usuário rever: D201 (acrescentar ou trocar), D202 (itens de mesmo nome), D206 (assunto sem subitem), D208 (Base já marcada), D214 com D223 (nome da matéria em maiúsculas), D230 a D232 com D236 a D240 (cabeçalho de várias linhas, título de módulo e matéria numerada) e D234 (nomes do que sai).
 
 Nenhuma decisão muda o esquema do banco nem a API: a leitura roda no navegador, e a gravação usa `salvarEdital` como está.
 
@@ -537,7 +537,7 @@ Nenhuma decisão muda o esquema do banco nem a API: a leitura roda no navegador,
   - A regra se repete até o cabeçalho ter **quatro** linhas. Cada linha aparece uma vez em "Fora" (D222).
 - Motivo: Um só cabeçalho desses põe quase todo o edital dentro de "Prefeitura de Paulínia", e cortar as linhas à mão é trabalho por página. A mesma contagem protege o título: matéria no alto de algumas páginas não aparece tantas vezes quanto o cabeçalho (caso 57).
 - Evidência fraca: em 12 atos, só um tem cabeçalho de várias linhas, em 2 páginas e longe do número. Nos 12, em duas extrações, nenhuma linha do conteúdo programático mudou.
-- Limites aceitos: com duas páginas, fica como hoje (caso 58); título de matéria presente em **todas** as páginas, sempre logo depois do cabeçalho, sai e aparece em "Fora".
+- Limites aceitos: com duas páginas, fica como hoje (caso 58); título de matéria presente em **todas** as páginas, sempre logo depois do cabeçalho, sai e aparece em "Fora". (Primeira cópia sem número de página ao lado: D241.)
 - Descartadas: manter adiado — o erro é raro, mas estraga a lista inteira; aceitar com duas repetições — duas páginas que começam pela mesma matéria a perderiam; tirar toda linha repetida — apaga assunto repetido.
 - Fontes: app/shared/importar.ts (`limpar`); D222; casos 45 a 47 (iguais) e 55 a 58; os 12 atos da história 1.
 - Para trocar: os números 3 e 4 são constantes; para adiar, tirar a função.
@@ -549,7 +549,7 @@ Nenhuma decisão muda o esquema do banco nem a API: a leitura roda no navegador,
   - **O nome não serve**, e o título continua de seção, se começa por uma palavra da lista da D205, parte 3 (conhecimentos, conteúdo programático, analista…), contém cargo, emprego, especialidade ou nível, tem algarismo, ponto ou ponto e vírgula, ou passa de 80 caracteres.
   - **Com nome que serve, é matéria se a conta começa em 1**, na mesma linha ou na de baixo. Senão, é título de seção.
   - Em minúsculas, só se a primeira matéria do texto não veio em maiúsculas.
-  - **Segunda leitura:** se nenhuma matéria do texto tem título próprio (o texto seria recusado, ou só há "Conhecimentos gerais", "específicos" ou cargo virando matéria), o app lê de novo e aceita o módulo com **qualquer** conteúdo. Esse resultado só vale se uma das matérias é das que marcam Base (D208). Senão, fica a primeira leitura.
+  - **Segunda leitura:** se nenhuma matéria do texto tem título próprio (o texto seria recusado, ou só há "Conhecimentos gerais", "específicos" ou cargo virando matéria), o app lê de novo e aceita o módulo com **qualquer** conteúdo. Esse resultado só vale se uma das matérias é das que marcam Base (D208). Senão, fica a primeira leitura. (Que nome autoriza: D236. Módulo não é título próprio: D239. Módulo genérico: D240.)
   - Título seguido de outro título continua sumindo: "MÓDULO I – BÁSICO" / "LÍNGUA PORTUGUESA: …" dá Língua Portuguesa.
 - Motivo: Hoje um texto só com esses títulos é recusado, embora siga o que a tela pede. Exigir o "1" evita transformar em matéria o nome do bloco do Concurso Nacional Unificado, seguido de texto corrido. Nos 12 atos, os títulos de anexo trazem cronograma, cargos, modelos ou "conteúdo programático", e nenhum traz matéria.
 - Limite aceito: módulo sem numeração depois de uma matéria com título próprio vai para "Fora", à vista (caso 63). O usuário apaga "MÓDULO II –" no texto.
@@ -560,7 +560,7 @@ Nenhuma decisão muda o esquema do banco nem a API: a leitura roda no navegador,
 ## D232 — "1. Língua Portuguesa: Crase."
 - Data: 2026-12-26 · Marcação: revisar · Ticket: ajustes da leitura (novo)
 - Pergunta: Matéria numerada e em minúsculas é aceita? Como não confundir com um item?
-- Decisão: Só na **segunda leitura** da D231, isto é, quando nenhuma matéria tem título próprio, e só se uma das matérias achadas é das que marcam Base (Língua Portuguesa, Português ou Raciocínio Lógico). Senão, fica a primeira leitura.
+- Decisão: Só na **segunda leitura** da D231, isto é, quando nenhuma matéria tem título próprio, e só se uma das matérias achadas é das que marcam Base (Língua Portuguesa, Português ou Raciocínio Lógico). Senão, fica a primeira leitura. (Que nome autoriza: D236. Itens dos específicos: D237. Vírgula e conta: D238.)
   - É matéria a linha com número de um nível ("1.", "1)", "1 -", "1") e "Nome:" nas condições da D205, parte 2(d), se o número **continua o da matéria anterior**: a primeira é 1. Depois de título de seção, o 1 pode recomeçar.
   - Se a primeira traz o conteúdo numerado, as outras também precisam: começando em 1 ou no próprio número ("2. Informática: 2.1 Redes.").
   - Depois de haver matéria com título próprio, linha numerada em minúsculas é sempre item, como hoje.
@@ -618,3 +618,126 @@ Nenhuma decisão muda o esquema do banco nem a API: a leitura roda no navegador,
 - Descartadas: mudar a descrição de "Trocar" — ficaria longa, e a exceção é de alguns editais; avisar a cada assunto — dezenas de linhas.
 - Fontes: pesquisa da história 2, armadilhas 1, 5 e 7; app/shared/importar.ts (`lerTitulo`: com a primeira em maiúsculas, nada em minúsculas é matéria); E08-REQ-33; D221.
 - Para trocar: só textos e uma condição.
+
+## D236 — Que nome autoriza a segunda leitura
+- Data: 2026-12-26 · Marcação: revisar · Ticket: história 3
+- Pergunta: "3. Ensino de Língua Portuguesa: gêneros", item dos específicos, autoriza a segunda leitura por conter "língua portuguesa". O portão deve ser mais estreito que a marca de Base?
+- Decisão: Sim. A marca de Base (D208) não muda. A segunda leitura só vale se uma das matérias dela, de módulo ou numerada, **autoriza**. O nome, sem os parênteses e comparado como na D202, precisa ser inteiro assim, nesta ordem:
+  - opcional: "noções de", "noções básicas de" ou "noções gerais de";
+  - opcional: "matemática e" ou "matemática";
+  - "língua portuguesa", "português" ou "raciocínio lógico";
+  - opcional, uma ou mais: "matemático", "quantitativo", "analítico", "instrumental";
+  - opcional: "e" com qualquer coisa depois ("Língua Portuguesa e Redação").
+  - Vale igual para o nome tirado do título de módulo.
+  - **Matéria numerada dentro de "Conhecimentos específicos" não autoriza**, se esse título (ou o de cargo abaixo dele) viraria matéria (D205, parte 3). É o trecho específico da D237.
+- Motivo: "Ensino de…", "História da…" e "Didática da…" são assuntos de pedagogia e letras. Quando os específicos vêm sozinhos, a leitura antiga já os dava certos, mesmo com um item "Português: …". Um nome a menos no portão só devolve a leitura anterior.
+- Casos (numeração sugerida para o contrato):
+
+  | # | Entrada | Saída |
+  | --- | --- | --- |
+  | 75 | `CONHECIMENTOS ESPECÍFICOS⏎1. Didática: planejamento.⏎2. Currículo: teorias.⏎3. Ensino de Língua Portuguesa: gêneros.⏎4. Alfabetização: métodos.` | **Conhecimentos Específicos**: Didática: planejamento / Currículo: teorias / Ensino de Língua Portuguesa: gêneros / Alfabetização: métodos *(=)* |
+  | 76 | `CONHECIMENTOS ESPECÍFICOS⏎1. Literatura: escolas.⏎2. Português: variação.` | **Conhecimentos Específicos**: Literatura: escolas / Português: variação *(=)* |
+  | 77 | `1. Didática: planejamento.⏎2. História da língua portuguesa: fases.` | nenhuma matéria: recusa<br>Fora: 1. Didática: planejamento. / 2. História da língua portuguesa: fases. |
+  | 78 | `1. Noções de Língua Portuguesa e Redação: Crase.⏎2. Informática: Redes.` | **Noções de Língua Portuguesa e Redação** (Base): Crase *(=)*<br>**Informática**: Redes *(=)* |
+  | 79 | `1. Matemática e Raciocínio Lógico: Juros.⏎2. Informática: Redes.` | **Matemática e Raciocínio Lógico** (Base): Juros *(=)*<br>**Informática**: Redes *(=)* |
+  | 80 | `MÓDULO I – DIDÁTICA⏎Planos.⏎MÓDULO II – ENSINO DE LÍNGUA PORTUGUESA⏎Gêneros.` | nenhuma matéria: recusa<br>Fora: MÓDULO I – DIDÁTICA / Planos. / MÓDULO II – ENSINO DE LÍNGUA PORTUGUESA / Gêneros. |
+
+- Limite aceito: edital em que Português só aparece com outro nome ("Interpretação de textos e Português") continua como antes da história 3. Quem cola só os itens de uma matéria, com um item "Raciocínio lógico: …", vê cada item virar matéria; antes o texto era recusado.
+- Descartadas: usar a marca de Base — é a piora relatada; lista de palavras proibidas ("ensino", "história") — cresce sempre; tirar "Ensino de…" também da Base — muda a D208 sem necessidade.
+- Fontes: app/shared/importar.ts (`EH_BASE`, `montarMaterias`, `lerEdital`); D208, D231, D232; protótipo descartável com D236 a D240, sobre o `importar.ts` do commit b9ca0a0: os casos 1 a 74 e os 52 recortes dos 12 atos ficam iguais.
+- Para trocar: uma expressão regular; nada gravado depende dela.
+
+## D237 — Itens dos específicos depois de gerais numerados
+- Data: 2026-12-26 · Marcação: revisar · Ticket: história 3
+- Pergunta: Com os gerais em matérias numeradas, como saber se "1. Gestão de pessoas: conceitos." nos específicos é item ou matéria?
+- Decisão: Há sinal em parte dos textos, e só ele muda a leitura. **Trecho específico** é o que vai do título "Conhecimentos específicos" (ou de um título de cargo abaixo dele), se ele viraria matéria pela D205, parte 3, até o próximo título de seção. Na segunda leitura, o trecho inteiro é de itens se, depois de uma matéria numerada dele, aparece uma destas linhas:
+  - **o número seguinte da conta (D238) numa linha que não serve de matéria**: sem "Nome:", ou com número, ponto, vírgula ou ponto e vírgula no nome ("3. Lei nº 8.112/1990.");
+  - **o subitem 1 do próprio número** ("1.1 Liderança: tipos." depois de "1. Gestão de pessoas: conceitos."), se o texto depois dos dois-pontos não começa por número.
+  - Sendo de itens, nenhuma linha numerada do trecho é matéria, e o título vira a matéria, como antes da história 3. Cada cargo é decidido sozinho.
+  - Sem nenhum dos sinais, cada "Nome:" numerado é matéria (caso 69).
+- Motivo: Matéria numerada tem "Nome:" em todos os números; lei ou frase solta na mesma conta mostra que são itens. Na dúvida, o trecho volta à leitura que já existia.
+- Casos (numeração sugerida para o contrato):
+
+  | # | Entrada | Saída |
+  | --- | --- | --- |
+  | 81 | `CONHECIMENTOS GERAIS⏎1. Língua Portuguesa: Crase.⏎CONHECIMENTOS ESPECÍFICOS⏎1. Gestão de pessoas: conceitos.⏎1.1 Liderança: tipos.⏎2. Orçamento público: ciclo.⏎3. Lei nº 8.112/1990.⏎4 Ética.` | **Língua Portuguesa** (Base): Crase *(=)*<br>**Conhecimentos Específicos**: Gestão de pessoas: conceitos [Liderança: tipos] / Orçamento público: ciclo / Lei nº 8.112/1990 / Ética<br>Fora: CONHECIMENTOS GERAIS |
+  | 82 | `CONHECIMENTOS GERAIS⏎1. Língua Portuguesa: Crase.⏎CONHECIMENTOS ESPECÍFICOS⏎1. Gestão de pessoas: conceitos.⏎1.1 Liderança: tipos.⏎2. Orçamento público: ciclo.` | **Língua Portuguesa** (Base): Crase *(=)*<br>**Conhecimentos Específicos**: Gestão de pessoas: conceitos [Liderança: tipos] / Orçamento público: ciclo<br>Fora: CONHECIMENTOS GERAIS |
+  | 83 | `CONHECIMENTOS GERAIS⏎1. Língua Portuguesa: Crase.⏎CONHECIMENTOS ESPECÍFICOS⏎CARGO 1: ANALISTA⏎1. Atos: tipos.⏎2. Lei nº 8.112/1990.⏎CARGO 2: TÉCNICO⏎1. Direito Penal: Crime.⏎2. Direito Civil: Bens.` | **Língua Portuguesa** (Base): Crase *(=)*<br>**Cargo 1: Analista**: Atos: tipos / Lei nº 8.112/1990 *(=)*<br>**Direito Penal**: Crime *(=)*<br>**Direito Civil**: Bens *(=)*<br>Fora: CONHECIMENTOS GERAIS / CONHECIMENTOS ESPECÍFICOS / CARGO 2: TÉCNICO |
+  | 84 | `CONHECIMENTOS GERAIS⏎1. Língua Portuguesa: Crase.⏎CONHECIMENTOS ESPECÍFICOS⏎1. Direito Penal: 1.1 Crime.⏎1.2 Penas.⏎2. Direito Civil: 2.1 Bens.` | **Língua Portuguesa** (Base): Crase *(=)*<br>**Direito Penal**: Crime / Penas *(=)*<br>**Direito Civil**: Bens *(=)*<br>Fora: CONHECIMENTOS GERAIS / CONHECIMENTOS ESPECÍFICOS |
+  | 85 | `CONHECIMENTOS GERAIS⏎1. Língua Portuguesa: Crase.⏎CONHECIMENTOS ESPECÍFICOS⏎1. Direito Penal: Crime.⏎2. Administração, Orçamento e Finanças: Ciclo.` | **Língua Portuguesa** (Base): Crase *(=)*<br>**Conhecimentos Específicos**: Direito Penal: Crime / Administração, Orçamento e Finanças: Ciclo *(=)*<br>Fora: CONHECIMENTOS GERAIS |
+
+- Limite aceito: se todos os itens dos específicos têm "Nome: …" e nenhum subitem, cada um vira matéria. A forma é a mesma do caso 69, e nada no texto as separa. Aparece na conferência. Se o trecho de itens vem **antes** de qualquer matéria numerada (específicos antes dos gerais) e o título dele está em maiúsculas, as linhas numeradas dos gerais também ficam como itens, porque a primeira matéria veio em maiúsculas (D205, parte 2(d)); é a leitura de antes da história 3.
+- Descartadas: específicos sempre como itens — quebra o caso 69; aceitar tudo como limite — há sinal barato, e a leitura estava certa; decidir pela quantidade de itens — palpite.
+- Fontes: app/shared/importar.ts (`separarMaterias`, `lerNumerada`, `viraMateria`); casos 69, 70 e 73; D205, parte 3; protótipo descartável com D236 a D240, sobre o `importar.ts` do commit b9ca0a0: os casos 1 a 74 e os 52 recortes dos 12 atos ficam iguais. No protótipo, os trechos marcados pedem mais uma passada, só quando existem, e o tempo segue linear.
+- Para trocar: tirar os dois sinais devolve a leitura da D232.
+
+## D238 — Matéria numerada com nome que não serve no meio da conta
+- Data: 2026-12-26 · Marcação: revisar · Ticket: história 3
+- Pergunta: "3. Administração, Orçamento e Finanças: Ciclo." ou "3. Atualidades." param a conta, e as matérias seguintes viram itens da anterior. O que fazer?
+- Decisão: As duas coisas.
+  - **Vírgula no nome:** aceita na matéria numerada, fora do trecho específico da D237. Número, ponto e ponto e vírgula continuam proibidos, e o limite de 80 caracteres também. "Nome:" sem número na frente continua sem vírgula (D205, parte 2(d)).
+  - **A conta anda por cima:** a linha que começa pelo número seguinte, de um nível e com maiúscula depois, mas não serve de matéria, fica como item da matéria anterior, e a conta passa a valer dela. A próxima matéria pode continuar a conta **ou** o número da última matéria.
+  - **A conta não anda** se a matéria tem numeração própria (uma linha ou frase dela traz o item "1", de um nível) ou se a linha continua outra que terminou em preposição, vírgula ou traço.
+- Motivo: Uma matéria só fora da forma estragava todas as seguintes. Assim, o erro fica nela.
+- Casos (numeração sugerida para o contrato):
+
+  | # | Entrada | Saída |
+  | --- | --- | --- |
+  | 86 | `1. Língua Portuguesa: Crase.⏎2. Informática: Redes.⏎3. Administração, Orçamento e Finanças: Ciclo.⏎4. Direito Penal: Crime.⏎5. Ética: Valores.` | **Língua Portuguesa** (Base): Crase *(=)*<br>**Informática**: Redes *(=)*<br>**Administração, Orçamento e Finanças**: Ciclo *(=)*<br>**Direito Penal**: Crime *(=)*<br>**Ética**: Valores *(=)* |
+  | 87 | `1. Língua Portuguesa: Crase.⏎2. Informática: Redes.⏎3. Atualidades.⏎4. Direito Penal: Crime.` | **Língua Portuguesa** (Base): Crase *(=)*<br>**Informática**: Redes / Atualidades *(=)*<br>**Direito Penal**: Crime *(=)* |
+  | 88 | `1. Língua Portuguesa: Crase.⏎2. Pontuação.⏎2. Informática: Redes.` | **Língua Portuguesa** (Base): Crase / Pontuação *(=)*<br>**Informática**: Redes *(=)* |
+  | 89 | `1. Língua Portuguesa: itens abaixo.⏎1. Crase.⏎2. Pontuação.⏎3. Regência: verbal.⏎2. Informática: Redes.` | **Língua Portuguesa** (Base): Itens abaixo / Crase / Pontuação / Regência: verbal *(=)*<br>**Informática**: Redes *(=)* |
+
+- Limite aceito: "Atualidades", sem dois-pontos, fica como item de Informática, à vista na conferência.
+- Descartadas: só a vírgula — "4. Atualidades." continuaria estragando o resto; ler "4. Atualidades." como título — vai para "Fora" sem conteúdo e tiraria itens curtos da lista; limite aceito — a perda cresce com o edital.
+- Fontes: app/shared/importar.ts (`nomeSimples`, `lerNumerada`); casos 67 a 72; protótipo descartável com D236 a D240, sobre o `importar.ts` do commit b9ca0a0: os casos 1 a 74 e os 52 recortes dos 12 atos ficam iguais.
+- Teste que muda por esta decisão: "D232: nome com número, vírgula ou mais de 80 caracteres é item", em app/shared/importar.test.ts. A linha "2. Atos, fatos: uso." passa a ser matéria; tire a linha da entrada e o item da saída, e o resto do teste fica igual.
+- Para trocar: duas condições na leitura numerada.
+
+## D239 — Módulo não conta como título próprio
+- Data: 2026-12-26 · Marcação: revisar · Ticket: história 3
+- Pergunta: O módulo aceito na primeira leitura, com a conta em 1, impede a segunda leitura?
+- Decisão: Não. Título próprio é só o de matéria que não veio de "Conhecimentos…", cargo, módulo, bloco nem número. Se só esses deram matéria, o app faz a segunda leitura, que só vale com a autorização da D236. Corrige a D231 nesse ponto e segue o requisito da história.
+- Motivo: Hoje o primeiro módulo entra e os outros vão inteiros para "Fora" só porque a conta não recomeça em 1.
+- Casos (numeração sugerida para o contrato):
+
+  | # | Entrada | Saída |
+  | --- | --- | --- |
+  | 90 | `MÓDULO I – LÍNGUA PORTUGUESA⏎1.1 Crase.⏎MÓDULO II – INFORMÁTICA⏎2.1 Redes.` | **Língua Portuguesa** (Base): Crase *(=)*<br>**Informática**: Redes *(=)* |
+  | 91 | `MÓDULO I – LÍNGUA PORTUGUESA⏎1 Crase.⏎2 Vírgula.⏎MÓDULO II – INFORMÁTICA⏎3 Redes.⏎4 Dados.` | **Língua Portuguesa** (Base): Crase / Vírgula *(=)*<br>**Informática**: Redes / Dados *(=)* |
+  | 92 | `MÓDULO I – LÍNGUA PORTUGUESA⏎1 Crase.⏎MÓDULO II – INFORMÁTICA⏎Redes.` | **Língua Portuguesa** (Base): Crase *(=)*<br>**Informática**: Redes *(=)* |
+  | 93 | `MÓDULO I – INFORMÁTICA⏎1 Redes.⏎MÓDULO II – DIREITO PENAL⏎2 Crime.` | **Informática**: Redes *(=)*<br>Fora: MÓDULO II – DIREITO PENAL / 2 Crime. |
+
+- Limite aceito: sem módulo que autorize, ou com matéria de título próprio (caso 63), o módulo que não começa em 1 fica em "Fora", à vista.
+- Descartadas: manter — contraria o texto da história; aceitar qualquer número na primeira leitura — o bloco de cargos com itens numerados viraria matéria.
+- Fontes: app/shared/importar.ts (`montarMaterias`, campo `propria`); história 3, "Segunda leitura"; casos 59 a 66; protótipo descartável com D236 a D240, sobre o `importar.ts` do commit b9ca0a0: os casos 1 a 74 e os 52 recortes dos 12 atos ficam iguais.
+- Teste que muda por esta decisão: "D231: o módulo com a conta em 1 vale como título próprio: não há segunda leitura", em app/shared/importar.test.ts. Passa a dar Informática com Redes.
+- Para trocar: uma condição.
+
+## D240 — Módulo genérico sobre matérias numeradas
+- Data: 2026-12-26 · Marcação: revisar · Ticket: história 3
+- Pergunta: "MÓDULO I – FORMAÇÃO GERAL" seguido de "1. Língua Portuguesa: Crase." é matéria ou seção?
+- Decisão: Na segunda leitura, o título de módulo ou bloco sem conteúdo na linha é **seção** se o nome dele não autoriza (D236) e a linha de baixo é "1. Nome: …", de um nível, com nome que autoriza. As numeradas abaixo são lidas como matérias. Em qualquer outro caso, o módulo continua sendo a matéria.
+- Motivo: Língua Portuguesa como primeiro item de um módulo de outro nome é quase sempre a primeira matéria. Antes o texto era recusado, então nenhuma leitura certa se perde.
+- Casos (numeração sugerida para o contrato):
+
+  | # | Entrada | Saída |
+  | --- | --- | --- |
+  | 94 | `MÓDULO I – FORMAÇÃO GERAL⏎1. Língua Portuguesa: Crase.⏎2. Informática: Redes.` | **Língua Portuguesa** (Base): Crase *(=)*<br>**Informática**: Redes *(=)*<br>Fora: MÓDULO I – FORMAÇÃO GERAL |
+  | 95 | `MÓDULO I – FORMAÇÃO GERAL⏎1. Informática: Redes.⏎2. Língua Portuguesa: Crase.` | **Formação Geral**: Informática: Redes / Língua Portuguesa: Crase *(=)* |
+  | 96 | `MÓDULO I – LÍNGUA PORTUGUESA⏎1. Português: variação.⏎2. Crase: uso.` | **Língua Portuguesa** (Base): Português: variação / Crase: uso *(=)* |
+
+- Limite aceito: se a primeira numerada não autoriza (segundo caso), o módulo é a matéria, com as outras como itens, à vista na conferência.
+- Descartadas: limite aceito em tudo — a correção é uma condição; lista de nomes genéricos ("formação geral") — cresce; olhar todas as linhas do módulo — mais custo para um caso suposto.
+- Fontes: app/shared/importar.ts (`lerTitulo`, `lerModulo`); D231; protótipo descartável com D236 a D240, sobre o `importar.ts` do commit b9ca0a0: os casos 1 a 74 e os 52 recortes dos 12 atos ficam iguais.
+- Para trocar: tirar a condição.
+
+## D241 — Primeira cópia do cabeçalho sem número de página
+- Data: 2026-12-26 · Marcação: segura · Ticket: história 3
+- Pergunta: Com o cabeçalho no alto e o número no pé, a cópia que abre o texto colado não tem número ao lado, e nada sai. Tolerar uma cópia no começo ou no fim?
+- Decisão: Não. **Limite aceito**, sem mudança no código e sem caso novo no contrato. A leitura fica igual à de antes da história 3.
+- Motivo: Para tolerar, seria preciso mudar também a regra da linha única (D222), porque a linha vizinha do número já não passa nela. Aí "LÍNGUA PORTUGUESA" no começo do texto e no alto das páginas seguintes, hoje lida certo, sairia como cabeçalho. Exigir duas linhas não resolve: "CONHECIMENTOS GERAIS" / "LÍNGUA PORTUGUESA" repetidas têm a mesma forma.
+- Como contornar: apagar no texto a primeira cópia do cabeçalho. O erro fica à vista na conferência, numa matéria com o nome do órgão.
+- Descartadas: página imaginária antes da primeira e depois da última linha — o risco acima; tolerar só em linha com "edital" ou "concurso público" — cobre parte dos casos, com mais uma exceção.
+- Fontes: app/shared/importar.ts (`limpar`, `crescerCabecalho`); D222, D230; caso 57; sonda "cabTopo".
+- Para trocar: contar a cópia do começo em `limpar` e `crescerCabecalho`, com o risco acima.
