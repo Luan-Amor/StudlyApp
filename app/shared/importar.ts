@@ -1,6 +1,6 @@
 // Leitura do conteúdo programático colado (história 8.1): texto → matérias, assuntos e tópicos.
 // Função pura, sem rede. Regras na D205, com a D202 (iguais), a D206 (tópico de mesmo nome), a D208 (Base),
-// a D214 e a D223 (nomes), a D216 (partes de fora), a D222 e a D230 (o que a limpeza tira), a D229 ("C++" e "C#") e
+// a D214 e a D223 (nomes), a D216 (partes de fora), a D222, a D230 e a D242 (o que a limpeza tira), a D229 ("C++" e "C#") e
 // as D231, D232 e D236 a D240 (título de módulo, matéria numerada e segunda leitura). O contrato é exemplos-de-edital.md: se
 // divergir da D205, vale ele.
 //
@@ -186,12 +186,17 @@ const pareceCabecalho = (s: string): boolean =>
 const LINHAS_DO_CABECALHO = 4;
 const PAGINAS_DO_CABECALHO = 3;
 
+/** A linha diz de quem é o edital: começa por nome de órgão, ou tem cara de cabeçalho (D242). */
+const ORGAO =
+  /^(?:prefeitura|governo|secretaria|tribunal|camara|assembleia|universidade|instituto|fundacao|conselho|companhia|defensoria|procuradoria|banca|concurso(?! de)|processo seletivo|edital|(?:estado|municipio|ministerio) d[aeo]s?)\b/;
+const dizDeQuemE = (l: string): boolean => ORGAO.test(chaveNome(l.slice(0, 60))) || pareceCabecalho(l);
+
 const COMECA_POR_NUMERO_DE_ITEM = /^\d{1,3}(?:\.\d{1,3})*(?:[.)]|$)/;
 
 /**
  * Marca as outras linhas de um cabeçalho de várias (D230). Parte da linha já marcada, vizinha do número de página, e vai
  * para fora uma linha por vez: a de fora também é cabeçalho se está sempre do mesmo lado do número e junto da mesma
- * linha de dentro, e se as duas aparecem no texto o mesmo número de vezes.
+ * linha de dentro, se as duas aparecem no texto o mesmo número de vezes e se ela diz de quem é o edital (D242).
  */
 function crescerCabecalho(linhas: string[], pagina: boolean[], total: (linha: string) => number, marcadas: boolean[]): void {
   for (const lado of [-1, 1]) {
@@ -211,7 +216,7 @@ function crescerCabecalho(linhas: string[], pagina: boolean[], total: (linha: st
       for (const [l, { deDentro, onde }] of grupos) {
         const vezes = onde.length;
         if (deDentro === null || vezes < PAGINAS_DO_CABECALHO || total(l) !== vezes || total(deDentro) !== vezes) continue;
-        if (/[.,;:]$/.test(l) || comNumeroInicial(l) || COMECA_POR_NUMERO_DE_ITEM.test(l)) continue;
+        if (/[.,;:]$/.test(l) || comNumeroInicial(l) || COMECA_POR_NUMERO_DE_ITEM.test(l) || !dizDeQuemE(l)) continue;
         for (const i of onde) {
           marcadas[i] = true;
           dentro.push(i);

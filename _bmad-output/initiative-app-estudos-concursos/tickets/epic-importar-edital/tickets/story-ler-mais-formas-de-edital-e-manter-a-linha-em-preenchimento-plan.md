@@ -3,7 +3,7 @@ title: 'Ler mais formas de edital e manter a linha em preenchimento'
 type: feature
 ticket: 3
 created: '2026-12-26'
-status: built
+status: in-review
 baseline_revision: '03d8a377a5c608c2547ac25c5b13a27325949d7c'
 route: 'full'
 route_source: 'auto'
@@ -24,14 +24,7 @@ context:
   - _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/DESIGN.md
   - _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/EXPERIENCE.md
 warnings: [oversized]
-deferred:
-  - summary: >-
-      Decidir se o cabeçalho de várias linhas pode levar título de matéria ou item que se repete ao lado do número em todas as páginas.
-    evidence: |-
-      Pela D230, ao pé da letra. Rodado: órgão e "LÍNGUA PORTUGUESA" no alto das três páginas, depois do número, dava a matéria certa e agora é recusado; "Legislação do SUS" / "Ética" no fim de três matérias, logo antes do número, perde também a primeira linha (antes, só a segunda). O primeiro caso é limite escrito na D230; o segundo, não. Aparece em "Fora", mas o texto recusado não o mostra. Nenhum dos 12 editais reais traz isso.
-    location: >-
-      app/shared/importar.ts (crescerCabecalho)
-    severity: medium
+deferred: []
 ---
 
 <intent-contract>
@@ -42,7 +35,7 @@ deferred:
 
 **Problem:** A leitura entregue na 8.1 junta "C", "C++" e "C#", põe o edital dentro de "Prefeitura de …" quando o cabeçalho tem várias linhas e recusa textos com matéria em título de módulo ou numerada em minúsculas. E a linha nova some se o usuário começa pelo peso ou por Base.
 
-**Approach:** Aplicar as D229 a D232 em `app/shared/importar.ts` e a D233 em `app/web/src/Edital.tsx` e `itens.ts`. Os requisitos e a tabela de verificação são os da história (em `context:`), com as decisões ao pé da letra.
+**Approach:** Aplicar as D229 a D232, completadas pelas D236 a D244, em `app/shared/importar.ts` e a D233 em `app/web/src/Edital.tsx` e `itens.ts`. Os requisitos e a tabela de verificação são os da história (em `context:`), com as decisões ao pé da letra.
 
 ## Boundaries & Constraints
 
@@ -55,16 +48,16 @@ deferred:
 **Never:**
 - Mudar banco, `app/server/`, API, `app/web/src/lembrete.ts`, `app/e2e/app.ts`, textos da tela ou as ações da D224; dependência nova.
 - Importar com matéria já no edital, acrescentar ou trocar: é da 8.2.
-- Mudar teste existente além do que a história autoriza nas Notes; editar `exemplos-de-edital.md`, a história, as decisões, `.claude/` ou `_bmad/`.
+- Mudar teste existente além do que a história autoriza nas Notes; editar as decisões; editar `exemplos-de-edital.md` e a história além do que a D244 pede; editar `.claude/` ou `_bmad/`.
 - Tocar, rodar ou encerrar algo em `/home/usuario/develop/projetos/studlyApp` (outra sessão). `git stash`. Commit (quem coordena faz).
 
 ## I/O & Edge-Case Matrix
 
 | ID | Scenario | Input / State | Expected Output / Behavior | Error Handling |
 |----|----------|--------------|---------------------------|----------------|
-| E08-REQ-02, 03, 09, 12 | Contrato | 5 trechos e 74 casos | Árvore, Base e "Fora" iguais | Recusa: tudo em "Fora" |
+| E08-REQ-02, 03, 09, 12 | Contrato | 5 trechos e 101 casos | Árvore, Base e "Fora" iguais | Recusa: tudo em "Fora" |
 | E08-REQ-09 | Símbolos | "F"/"F#"; "C++11"/"C11"; "C++."/"c++"; "C ++"/"C"; "Word+Excel"/"Word Excel"; "TI + redes"/"TI redes" | ≠; ≠; =; =; =; = | — |
-| E08-REQ-02, 12 | Cabeçalho | 2, 3, 4 e 5 linhas repetidas junto do número, acima ou abaixo, em 3 páginas; em 2 páginas | Sai inteiro até 4, cada linha uma vez em "Fora"; a 5ª fica; com 2 páginas, como hoje | — |
+| E08-REQ-02, 12 | Cabeçalho | 2, 3, 4 e 5 linhas repetidas junto do número, acima ou abaixo, em 3 páginas; em 2 páginas | Sai inteiro até 4, cada linha uma vez em "Fora"; a 5ª fica; com 2 páginas, como hoje; linha vizinha que não diz de quem é o edital fica (D242) | — |
 | E08-REQ-02 | Módulo e bloco | Nome que serve com a conta em 1, na linha ou na de baixo; nome que não serve; anexo | Matéria; título de seção; título de seção | — |
 | E08-REQ-02 | Segunda leitura | Nenhuma matéria com título próprio, com e sem matéria de Base entre as achadas | Vale a segunda; vale a primeira | — |
 | E08-REQ-02 | Tempo | 300.000 caracteres que obrigam a segunda leitura, e com cabeçalhos de quatro linhas | Limite dos outros testes; metade do texto, cerca de metade do tempo | — |
@@ -95,8 +88,12 @@ Caminhos a partir de `app/`.
 - [x] `app/web/src/Edital.tsx`, `app/web/src/itens.ts` -- D233: a linha vale como um todo, na conferência e na tela do edital.
 - [x] `app/e2e/importar.spec.ts` -- as linhas da matriz do E08-REQ-37, nas duas telas (`TELAS`), com mouse de verdade (`clicarComMouse`) e com teclado; ajuste autorizado do trecho do Tab, do nome desse teste e do comentário de `materiaSemNome`.
 
+- [x] Acompanhamento: `exemplos-de-edital.md`, contagem e linhas `Decision:` da história -- casos 75 a 101 (D244).
+- [x] Acompanhamento: `app/shared/importar.ts` (`crescerCabecalho`) -- D242: a linha vizinha só sai se disser de quem é o edital.
+- [x] Acompanhamento: `app/shared/importar.test.ts` -- contagem 101, sem as cópias dos casos 75 a 96, e nomes de linha da D230 como a D242 pede.
+
 **Acceptance Criteria:**
-- E08-REQ-03: QUANDO os 5 trechos e os 74 casos forem lidos, o app deve dar a saída escrita no contrato.
+- E08-REQ-03: QUANDO os 5 trechos e os 101 casos forem lidos, o app deve dar a saída escrita no contrato.
 - E08-REQ-02: ENQUANTO um texto tiver matéria com título próprio, o app não deve usar a segunda leitura.
 - E08-REQ-37: SE a janela perder o foco com o foco numa linha vazia, ENTÃO o app deve manter a linha.
 - E08-REQ-37: QUANDO "×" da própria linha vazia for acionado, o app deve tirar o item, sem "Desfazer".
@@ -118,10 +115,12 @@ Caminhos a partir de `app/`.
   - CPU (ms, antes → depois; metade): `materias` 347 → 372 (190), `marcadores` 478 → 534 (236), `cab4` 261 → 153 (43); com segunda leitura, `numVariado` 126 → 308 (129), `modNomes` 220 → 621 (301), `modUm` 193 → 766 (374, o maior: pela D239, agora também tem segunda leitura).
   - Escolhas acima que mudaram: o módulo com a conta em 1 já não vale como título próprio (D239); a dispensa do conteúdo numerado depois de título de seção saiu; na primeira leitura, módulo em minúsculas com conteúdo sem "1" na linha segue as regras de antes da história, e a matéria que sair daí conta como vinda de módulo (D239).
   - Escolhas novas: o número de título de seção numerado anda a conta, sem impedir que o 1 recomece nem que a conta de antes siga; módulo genérico (D240) cuja primeira linha numerada não pode ser matéria, porque a primeira do texto veio em maiúsculas, continua sendo a matéria, para o conteúdo não ir para "Fora".
+- Acompanhamento, D242 a D244: com os casos 75 a 101 no contrato e o código de 3d96704, falham exatamente os casos 97, 98 e 99.
 
 ## Plan Change Log
 
 - 2026-12-26, revisão: a sonda e as lentes mostraram editais comuns que as D230 a D232, ao pé da letra, estragavam (itens de "Conhecimentos específicos" virando matérias; módulo II em "Fora"). O `epico-decisor` respondeu com as D236 a D241, que completam as D230 a D232 sem mudar os 74 casos. Onde as Design Notes divergirem das D236 a D240, valem as decisões. KEEP: D229, D233, cabeçalho, origem da matéria por bloco, segunda leitura sobre as linhas já preparadas.
+- 2026-12-26, acompanhamento: a D242 restringe a D230 (a linha vizinha só sai se disser de quem é o edital) e resolve o item adiado da primeira revisão; a D243 confirma o módulo genérico; a D244 leva os casos 75 a 101 ao contrato. O `<intent-contract>` mudou só nisso, com autorização de quem coordena.
 
 ## Review Triage Log
 

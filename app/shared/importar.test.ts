@@ -32,12 +32,12 @@ const arvore = (l: EditalLido): string =>
     })
     .join('\n');
 
-test('E08-REQ-03: o documento tem 5 trechos e 74 casos', () => {
+test('E08-REQ-03: o documento tem 5 trechos e 101 casos', () => {
   assert.equal(TRECHOS.length, 5);
-  assert.equal(CASOS.length, 74);
+  assert.equal(CASOS.length, 101);
   assert.deepEqual(
     CASOS.map((c) => c.n),
-    Array.from({ length: 74 }, (_, i) => i + 1),
+    Array.from({ length: 101 }, (_, i) => i + 1),
   );
 });
 
@@ -57,7 +57,7 @@ for (const trecho of TRECHOS) {
   });
 }
 
-// Os 74 casos -----------------------------------------------------------------
+// Os 101 casos -----------------------------------------------------------------
 
 const CASOS = [...parteCasos.matchAll(/^\| (\d+) \| `(.*)` \| (.*) \|$/gm)].map(([, n, entrada, saida]) => ({ n: Number(n), entrada, saida }));
 
@@ -297,8 +297,8 @@ conferir([
   ['D230: …e com dois-pontos', comCabecalho(['Regras gerais:', 'Secretaria Y', 'Banca Z'], 'acima'), '**Direito Civil**: Bens / Regras gerais: Posse / Regras gerais: Danos / Regras gerais: Júri *(=)*<br>Fora: Secretaria Y / Banca Z'],
   ['D230: a linha que começa por número de item fica', comCabecalho(['1. Regras.', 'Secretaria Y', 'Banca Z'], 'acima').replaceAll('1. Regras.', '1. Regras'), '**Direito Civil**: Bens / Regras Posse / Regras Danos / Regras Júri *(=)*<br>Fora: Secretaria Y / Banca Z'],
   ['D230: a linha que também está em outro lugar fica', `${comCabecalho(['Secretaria Y', 'Banca Z', 'Concurso W'], 'acima')}⏎Secretaria Y`, `**Direito Civil**: Bens / Secretaria Y / ${ITENS}<br>Fora: Banca Z / Concurso W`],
-  ['D230: junto de duas linhas de dentro diferentes, a de fora fica', 'DIREITO CIVIL⏎Bens.' + ['Banca Z', 'Banca Z', 'Banca Z', 'Banca K', 'Banca K', 'Banca K'].map((b, i) => `⏎Governo${b === 'Banca Z' ? '' : ' K'}⏎Secretaria Y⏎${b}⏎${11 + i}⏎Rodapé R⏎Rodapé S⏎Prazo ${'abcdef'[i]} fim.`).join(''), '**Direito Civil**: Bens / Governo / Secretaria Y / Prazo a fim / Prazo b fim / Prazo c fim / Governo K / Prazo d fim / Prazo e fim / Prazo f fim *(=)*<br>Fora: Banca Z / Rodapé R / Rodapé S / Banca K'],
-  ['D230: …mesmo que as contagens batam', 'DIREITO CIVIL⏎Bens.⏎Edital Nº 5⏎Posse.' + [5, 5, 5, 6].map((n, i) => `⏎Governo⏎Edital Nº ${n}⏎${11 + i}⏎Rodapé R⏎Rodapé S⏎Prazo ${'abcd'[i]} fim.`).join(''), '**Direito Civil**: Bens / Edital Nº 5 / Posse / Governo / Prazo a fim / Prazo b fim / Prazo c fim / Prazo d fim *(=)*<br>Fora: Edital Nº 5 / Rodapé R / Rodapé S / Edital Nº 6'],
+  ['D230: junto de duas linhas de dentro diferentes, a de fora fica', 'DIREITO CIVIL⏎Bens.' + ['Banca Z', 'Banca Z', 'Banca Z', 'Banca K', 'Banca K', 'Banca K'].map((b, i) => `⏎Governo${b === 'Banca Z' ? '' : ' K'}⏎Secretaria Y⏎${b}⏎${11 + i}⏎Rodapé R⏎Banca S⏎Prazo ${'abcdef'[i]} fim.`).join(''), '**Direito Civil**: Bens / Governo / Secretaria Y / Prazo a fim / Prazo b fim / Prazo c fim / Governo K / Prazo d fim / Prazo e fim / Prazo f fim *(=)*<br>Fora: Banca Z / Rodapé R / Banca S / Banca K'],
+  ['D230: …mesmo que as contagens batam', 'DIREITO CIVIL⏎Bens.⏎Edital Nº 5⏎Posse.' + [5, 5, 5, 6].map((n, i) => `⏎Governo⏎Edital Nº ${n}⏎${11 + i}⏎Rodapé R⏎Banca S⏎Prazo ${'abcd'[i]} fim.`).join(''), '**Direito Civil**: Bens / Edital Nº 5 / Posse / Governo / Prazo a fim / Prazo b fim / Prazo c fim / Prazo d fim *(=)*<br>Fora: Edital Nº 5 / Rodapé R / Banca S / Edital Nº 6'],
 ]);
 
 // Título de módulo e segunda leitura (D231 e D232) ------------------------------------
@@ -356,28 +356,6 @@ conferir([
 
 // Os casos das D236 a D240, com a numeração sugerida nelas. Ainda não estão no contrato.
 conferir([
-  ['D236: caso 75', 'CONHECIMENTOS ESPECÍFICOS⏎1. Didática: planejamento.⏎2. Currículo: teorias.⏎3. Ensino de Língua Portuguesa: gêneros.⏎4. Alfabetização: métodos.', '**Conhecimentos Específicos**: Didática: planejamento / Currículo: teorias / Ensino de Língua Portuguesa: gêneros / Alfabetização: métodos *(=)*'],
-  ['D236: caso 76', 'CONHECIMENTOS ESPECÍFICOS⏎1. Literatura: escolas.⏎2. Português: variação.', '**Conhecimentos Específicos**: Literatura: escolas / Português: variação *(=)*'],
-  ['D236: caso 77', '1. Didática: planejamento.⏎2. História da língua portuguesa: fases.', 'nenhuma matéria: recusa<br>Fora: 1. Didática: planejamento. / 2. História da língua portuguesa: fases.'],
-  ['D236: caso 78', '1. Noções de Língua Portuguesa e Redação: Crase.⏎2. Informática: Redes.', '**Noções de Língua Portuguesa e Redação** (Base): Crase *(=)*<br>**Informática**: Redes *(=)*'],
-  ['D236: caso 79', '1. Matemática e Raciocínio Lógico: Juros.⏎2. Informática: Redes.', '**Matemática e Raciocínio Lógico** (Base): Juros *(=)*<br>**Informática**: Redes *(=)*'],
-  ['D236: caso 80', 'MÓDULO I – DIDÁTICA⏎Planos.⏎MÓDULO II – ENSINO DE LÍNGUA PORTUGUESA⏎Gêneros.', 'nenhuma matéria: recusa<br>Fora: MÓDULO I – DIDÁTICA / Planos. / MÓDULO II – ENSINO DE LÍNGUA PORTUGUESA / Gêneros.'],
-  ['D237: caso 81', 'CONHECIMENTOS GERAIS⏎1. Língua Portuguesa: Crase.⏎CONHECIMENTOS ESPECÍFICOS⏎1. Gestão de pessoas: conceitos.⏎1.1 Liderança: tipos.⏎2. Orçamento público: ciclo.⏎3. Lei nº 8.112/1990.⏎4 Ética.', '**Língua Portuguesa** (Base): Crase *(=)*<br>**Conhecimentos Específicos**: Gestão de pessoas: conceitos [Liderança: tipos] / Orçamento público: ciclo / Lei nº 8.112/1990 / Ética<br>Fora: CONHECIMENTOS GERAIS'],
-  ['D237: caso 82', 'CONHECIMENTOS GERAIS⏎1. Língua Portuguesa: Crase.⏎CONHECIMENTOS ESPECÍFICOS⏎1. Gestão de pessoas: conceitos.⏎1.1 Liderança: tipos.⏎2. Orçamento público: ciclo.', '**Língua Portuguesa** (Base): Crase *(=)*<br>**Conhecimentos Específicos**: Gestão de pessoas: conceitos [Liderança: tipos] / Orçamento público: ciclo<br>Fora: CONHECIMENTOS GERAIS'],
-  ['D237: caso 83', 'CONHECIMENTOS GERAIS⏎1. Língua Portuguesa: Crase.⏎CONHECIMENTOS ESPECÍFICOS⏎CARGO 1: ANALISTA⏎1. Atos: tipos.⏎2. Lei nº 8.112/1990.⏎CARGO 2: TÉCNICO⏎1. Direito Penal: Crime.⏎2. Direito Civil: Bens.', '**Língua Portuguesa** (Base): Crase *(=)*<br>**Cargo 1: Analista**: Atos: tipos / Lei nº 8.112/1990 *(=)*<br>**Direito Penal**: Crime *(=)*<br>**Direito Civil**: Bens *(=)*<br>Fora: CONHECIMENTOS GERAIS / CONHECIMENTOS ESPECÍFICOS / CARGO 2: TÉCNICO'],
-  ['D237: caso 84', 'CONHECIMENTOS GERAIS⏎1. Língua Portuguesa: Crase.⏎CONHECIMENTOS ESPECÍFICOS⏎1. Direito Penal: 1.1 Crime.⏎1.2 Penas.⏎2. Direito Civil: 2.1 Bens.', '**Língua Portuguesa** (Base): Crase *(=)*<br>**Direito Penal**: Crime / Penas *(=)*<br>**Direito Civil**: Bens *(=)*<br>Fora: CONHECIMENTOS GERAIS / CONHECIMENTOS ESPECÍFICOS'],
-  ['D237: caso 85', 'CONHECIMENTOS GERAIS⏎1. Língua Portuguesa: Crase.⏎CONHECIMENTOS ESPECÍFICOS⏎1. Direito Penal: Crime.⏎2. Administração, Orçamento e Finanças: Ciclo.', '**Língua Portuguesa** (Base): Crase *(=)*<br>**Conhecimentos Específicos**: Direito Penal: Crime / Administração, Orçamento e Finanças: Ciclo *(=)*<br>Fora: CONHECIMENTOS GERAIS'],
-  ['D238: caso 86', '1. Língua Portuguesa: Crase.⏎2. Informática: Redes.⏎3. Administração, Orçamento e Finanças: Ciclo.⏎4. Direito Penal: Crime.⏎5. Ética: Valores.', '**Língua Portuguesa** (Base): Crase *(=)*<br>**Informática**: Redes *(=)*<br>**Administração, Orçamento e Finanças**: Ciclo *(=)*<br>**Direito Penal**: Crime *(=)*<br>**Ética**: Valores *(=)*'],
-  ['D238: caso 87', '1. Língua Portuguesa: Crase.⏎2. Informática: Redes.⏎3. Atualidades.⏎4. Direito Penal: Crime.', '**Língua Portuguesa** (Base): Crase *(=)*<br>**Informática**: Redes / Atualidades *(=)*<br>**Direito Penal**: Crime *(=)*'],
-  ['D238: caso 88', '1. Língua Portuguesa: Crase.⏎2. Pontuação.⏎2. Informática: Redes.', '**Língua Portuguesa** (Base): Crase / Pontuação *(=)*<br>**Informática**: Redes *(=)*'],
-  ['D238: caso 89', '1. Língua Portuguesa: itens abaixo.⏎1. Crase.⏎2. Pontuação.⏎3. Regência: verbal.⏎2. Informática: Redes.', '**Língua Portuguesa** (Base): Itens abaixo / Crase / Pontuação / Regência: verbal *(=)*<br>**Informática**: Redes *(=)*'],
-  ['D239: caso 90', 'MÓDULO I – LÍNGUA PORTUGUESA⏎1.1 Crase.⏎MÓDULO II – INFORMÁTICA⏎2.1 Redes.', '**Língua Portuguesa** (Base): Crase *(=)*<br>**Informática**: Redes *(=)*'],
-  ['D239: caso 91', 'MÓDULO I – LÍNGUA PORTUGUESA⏎1 Crase.⏎2 Vírgula.⏎MÓDULO II – INFORMÁTICA⏎3 Redes.⏎4 Dados.', '**Língua Portuguesa** (Base): Crase / Vírgula *(=)*<br>**Informática**: Redes / Dados *(=)*'],
-  ['D239: caso 92', 'MÓDULO I – LÍNGUA PORTUGUESA⏎1 Crase.⏎MÓDULO II – INFORMÁTICA⏎Redes.', '**Língua Portuguesa** (Base): Crase *(=)*<br>**Informática**: Redes *(=)*'],
-  ['D239: caso 93', 'MÓDULO I – INFORMÁTICA⏎1 Redes.⏎MÓDULO II – DIREITO PENAL⏎2 Crime.', '**Informática**: Redes *(=)*<br>Fora: MÓDULO II – DIREITO PENAL / 2 Crime.'],
-  ['D240: caso 94', 'MÓDULO I – FORMAÇÃO GERAL⏎1. Língua Portuguesa: Crase.⏎2. Informática: Redes.', '**Língua Portuguesa** (Base): Crase *(=)*<br>**Informática**: Redes *(=)*<br>Fora: MÓDULO I – FORMAÇÃO GERAL'],
-  ['D240: caso 95', 'MÓDULO I – FORMAÇÃO GERAL⏎1. Informática: Redes.⏎2. Língua Portuguesa: Crase.', '**Formação Geral**: Informática: Redes / Língua Portuguesa: Crase *(=)*'],
-  ['D240: caso 96', 'MÓDULO I – LÍNGUA PORTUGUESA⏎1. Português: variação.⏎2. Crase: uso.', '**Língua Portuguesa** (Base): Português: variação / Crase: uso *(=)*'],
 ]);
 
 test('E08-REQ-05: texto vazio ou só com espaços não tem matéria nem parte de fora', () => {
@@ -470,17 +448,17 @@ const GRANDES: [string, string, ((l: EditalLido) => void)?][] = [
   ['cabeçalhos diferentes entre números de página', encher('DIREITO', (i) => `\n7\nEDITAL ${i}`)],
   [
     'cabeçalho de quatro linhas em cada página',
-    encher('DIREITO', (i) => `\nPREFEITURA DE X\nESTADO DE Y\nSETOR DE Z\nEDITAL Nº 1\n${1000 + (i % 9000)}\nBens ${i} e danos.`),
+    encher('DIREITO', (i) => `\nPREFEITURA DE X\nESTADO DE Y\nSECRETARIA DE Z\nEDITAL Nº 1\n${1000 + (i % 9000)}\nBens ${i} e danos.`),
     (l) => {
-      assert.deepEqual(l.fora.slice(0, 4), ['PREFEITURA DE X', 'ESTADO DE Y', 'SETOR DE Z', 'EDITAL Nº 1']);
+      assert.deepEqual(l.fora.slice(0, 4), ['PREFEITURA DE X', 'ESTADO DE Y', 'SECRETARIA DE Z', 'EDITAL Nº 1']);
       // O texto acaba no meio de uma página, com sobra de no máximo uma linha.
       assert.ok(l.fora.length <= 5 && l.materias[0].assuntos.length > 3000);
     },
   ],
   [
     'muitos cabeçalhos de quatro linhas',
-    encher('DIREITO', (i) => ['P', 'E', 'S', 'EDITAL '].map((c) => `\n${c}${i % 1000}`).join('') + `\n${1000 + (i % 9000)}\nBens ${i}.`),
-    (l) => assert.ok(l.fora.length >= 3990 && l.fora.length <= 4005 && ['P7', 'E7', 'S7', 'EDITAL 7'].every((x) => l.fora.includes(x)), `${l.fora.length}`),
+    encher('DIREITO', (i) => ['PREFEITURA ', 'ESTADO DE ', 'SECRETARIA ', 'EDITAL '].map((c) => `\n${c}${i % 1000}`).join('') + `\n${1000 + (i % 9000)}\nBens ${i}.`),
+    (l) => assert.ok(l.fora.length >= 3990 && l.fora.length <= 4005 && ['PREFEITURA 7', 'ESTADO DE 7', 'SECRETARIA 7', 'EDITAL 7'].every((x) => l.fora.includes(x)), `${l.fora.length}`),
   ],
   [
     'segunda leitura aceita, de matérias numeradas',
