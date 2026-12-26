@@ -45,12 +45,12 @@ export function tirarItem(edital: MateriaT[], chave: string): void {
   (r.lista as unknown[]).splice((r.lista as unknown[]).indexOf(item), 1);
 }
 
-/** Item novo que ficou sem nome e sem nada dentro: sai da lista quando o usuário o deixa. */
+/** Item novo que ficou sem nome e sem nada dentro, mesmo com Base marcada: sai da lista quando o usuário deixa a linha. */
 export const estaVazio = (edital: MateriaT[], chave: string): boolean => guardarItem(edital, chave)?.excluido === null;
 
 /**
  * Tira o item se ele ainda está vazio e, então, também o de cima que ficou vazio (modifica no lugar).
- * `emUso` diz se o nome do item está com o foco: esse fica. Falso se nada saiu.
+ * `emUso` diz se o foco está em algum campo ou botão da linha do item: esse fica (D233). Falso se nada saiu.
  */
 export function tirarVazio(edital: MateriaT[], chave: string, emUso: (chave: string) => boolean = () => false): boolean {
   const r = achar(edital, chave);

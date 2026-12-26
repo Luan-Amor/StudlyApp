@@ -59,8 +59,8 @@ const nomesNaTela = (p: Page) => nomeMateria(p).evaluateAll((l) => l.map((x) => 
 const sobra = (p: Page) => p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 /**
- * Matéria com peso e sem nome. Sair do nome vazio tira a linha nova, então o peso entra sem o foco sair do nome,
- * como faz um programa de ditado ou de preenchimento automático.
+ * Matéria com peso e sem nome. O peso entra sem o foco sair do nome, como faz um programa de ditado ou de
+ * preenchimento automático.
  */
 async function materiaSemNome(p: Page, valor: string) {
   await botao(p, 'Adicionar matéria').click();
@@ -941,7 +941,7 @@ for (const onde of TELAS) {
     expect(await nomesNaTela(page)).toEqual(AS_TRES);
   });
 
-  test(`E08-REQ-25: a linha vazia espera o clique; a que ganha nome antes de o botão subir fica; com Tab, sai na hora (${onde})`, async ({ page, app }) => {
+  test(`E08-REQ-25: a linha vazia espera o clique; a que ganha nome antes de o botão subir fica; com Tab, fica até sair da linha, e aí sai na hora (${onde})`, async ({ page, app }) => {
     await comLinhaVazia(page, app, onde);
     const c = (await titulo(page).boundingBox())!;
     await page.mouse.move(c.x + 5, c.y + 5);
@@ -968,6 +968,11 @@ for (const onde of TELAS) {
 
     await novaLinha(page);
     await page.keyboard.press('Tab');
+    await expect(peso(page, 'nova matéria')).toBeFocused();
+    await page.waitForTimeout(150);
+    await expect(nomeMateria(page)).toHaveCount(5);
+    await nomeMateria(page).last().focus();
+    await page.keyboard.press('Shift+Tab');
     await expect(nomeMateria(page)).toHaveCount(4, { timeout: 300 });
   });
 }
@@ -1006,6 +1011,139 @@ for (const onde of TELAS) {
     await expect(barra(page)).toHaveCount(0);
   });
 }
+
+// A linha nova sem nome fica enquanto o foco estiver em qualquer controle dela (D233).
+
+const caixaBase = (p: Page) => p.getByRole('checkbox', { name: 'Nova matéria é da faixa base' });
+/** Espera o que um clique ou uma tecla ainda poderia tirar e confere que a linha continua ali. */
+async function continua(p: Page, quantas: number) {
+  await p.waitForTimeout(150);
+  await expect(nomeMateria(p)).toHaveCount(quantas);
+}
+
+for (const onde of TELAS) {
+  test(`E08-REQ-37: linha nova, um clique no peso, 10, e o nome depois: a linha fica com os dois (${onde})`, async ({ page, app }) => {
+    await comLinhaVazia(page, app, onde);
+    await clicarComMouse(page, peso(page, 'nova matéria'));
+    await continua(page, 4);
+    await expect(peso(page, 'nova matéria')).toBeFocused();
+    await page.keyboard.type('10');
+    await clicarComMouse(page, nomeMateria(page).last());
+    await page.keyboard.type('Ética');
+    await clicarComMouse(page, titulo(page));
+    await continua(page, 4);
+    expect(await nomesNaTela(page)).toEqual([...AS_TRES, 'Ética']);
+    await expect(peso(page, 'Ética')).toHaveValue('10');
+    if (onde === 'conferência') return;
+    await expect.poll(async () => (await app.ler()).edital.map((m: any) => [m.nome, m.peso]).at(-1)).toEqual(['Ética', 10]);
+  });
+
+  test(`E08-REQ-37: um clique em Base mantém a linha; Base sozinha não a segura quando o foco sai (${onde})`, async ({ page, app }) => {
+    await comLinhaVazia(page, app, onde);
+    await clicarComMouse(page, caixaBase(page));
+    await expect(caixaBase(page)).toBeChecked();
+    await continua(page, 4);
+    const c = (await titulo(page).boundingBox())!;
+    await page.mouse.move(c.x + 5, c.y + 5);
+    await page.mouse.down();
+    await expect(caixaBase(page)).not.toBeFocused();
+    await continua(page, 4);
+    await page.mouse.up();
+    await expect(nomeMateria(page)).toHaveCount(3);
+    expect(await nomesNaTela(page)).toEqual(AS_TRES);
+  });
+
+  test(`E08-REQ-37: Tab por nome, peso, Base e "×" mantém a linha; o seguinte, e Shift+Tab a partir do nome, a tiram na hora (${onde})`, async ({ page, app }) => {
+    await comLinhaVazia(page, app, onde);
+    for (const alvo of [peso(page, 'nova matéria'), caixaBase(page), botao(page, 'Excluir nova matéria')]) {
+      await page.keyboard.press('Tab');
+      await expect(alvo).toBeFocused();
+      await continua(page, 4);
+    }
+    await page.keyboard.press('Tab');
+    await expect(nomeMateria(page)).toHaveCount(3, { timeout: 300 });
+    await expect(botao(page, 'Adicionar matéria')).toBeFocused();
+
+    await novaLinha(page);
+    await page.keyboard.press('Shift+Tab');
+    await expect(nomeMateria(page)).toHaveCount(3, { timeout: 300 });
+
+    // Enter no nome vazio leva ao peso, e "×" pelo teclado tira a linha sem "Desfazer".
+    await novaLinha(page);
+    await page.keyboard.press('Enter');
+    await expect(peso(page, 'nova matéria')).toBeFocused();
+    await continua(page, 4);
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await expect(botao(page, 'Excluir nova matéria')).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(nomeMateria(page)).toHaveCount(3);
+    await expect(botao(page, 'Adicionar matéria')).toBeFocused();
+    await expect(barra(page)).toHaveCount(0);
+  });
+
+  test(`E08-REQ-37: assunto sem nome: Tab até "Adicionar tópico" e Enter põe o tópico nele; o tópico fica no "×" dele (${onde})`, async ({ page, app }) => {
+    await comLinhaVazia(page, app, onde);
+    const assunto = page.getByRole('textbox', { name: 'Nome do assunto' });
+    const topico = page.getByRole('textbox', { name: /^Nome do tópico/ });
+    await nomeMateria(page).first().focus();
+    await expect(nomeMateria(page)).toHaveCount(3);
+    const n = await assunto.count();
+    await botao(page, 'Adicionar assunto').click();
+    await expect(assunto).toHaveCount(n + 1);
+    await expect(assunto.last()).toBeFocused();
+    const id = await assunto.last().getAttribute('id');
+    await page.keyboard.press('Tab');
+    await expect(botao(page, 'Excluir assunto sem nome')).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(botao(page, 'Adicionar tópico').last()).toBeFocused();
+    await page.waitForTimeout(150);
+    await expect(assunto).toHaveCount(n + 1);
+    const t = await topico.count();
+    await page.keyboard.press('Enter');
+    await expect(topico).toHaveCount(t + 1);
+    await expect(topico.last()).toBeFocused();
+    expect(await assunto.last().getAttribute('id')).toBe(id);
+    await page.keyboard.press('Tab');
+    await expect(botao(page, 'Excluir tópico sem nome')).toBeFocused();
+    await page.waitForTimeout(150);
+    await expect(topico).toHaveCount(t + 1);
+    // Ao passar para "Adicionar tópico", sai só o tópico; ao sair também dali, o assunto.
+    await page.keyboard.press('Tab');
+    await expect(topico).toHaveCount(t, { timeout: 300 });
+    await expect(botao(page, 'Adicionar tópico').last()).toBeFocused();
+    await expect(assunto).toHaveCount(n + 1);
+    await page.keyboard.press('Tab');
+    await expect(assunto).toHaveCount(n, { timeout: 300 });
+    await expect(botao(page, 'Adicionar assunto')).toBeFocused();
+  });
+
+  test(`E08-REQ-37: trocar de janela com o foco na linha vazia não a tira (${onde})`, async ({ page, app }) => {
+    await comLinhaVazia(page, app, onde);
+    for (const alvo of [nomeMateria(page).last(), peso(page, 'nova matéria')]) {
+      await alvo.focus();
+      // O navegador de teste não perde o foco da janela: o evento é o que ele manda, sem destino e com o campo ainda ativo.
+      await alvo.evaluate((e) => e.dispatchEvent(new FocusEvent('focusout', { bubbles: true })));
+      await continua(page, 4);
+      await expect(alvo).toBeFocused();
+    }
+  });
+}
+
+test('E08-REQ-37: o nome que chega com o botão do mouse apertado sobre o peso da linha é gravado', async ({ page, app }) => {
+  await comLinhaVazia(page, app, 'tela do edital');
+  const c = (await peso(page, 'nova matéria').boundingBox())!;
+  await page.mouse.move(c.x + c.width / 2, c.y + c.height / 2);
+  await page.mouse.down();
+  await expect(peso(page, 'nova matéria')).toBeFocused();
+  await nomeMateria(page).last().evaluate((e) => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(e, 'Ética');
+    e.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await page.mouse.up();
+  await continua(page, 4);
+  await expect.poll(() => nomes(app)).toEqual([...AS_TRES, 'Ética']);
+});
 
 test('E08-REQ-25: linha vazia e um clique num item da lista de faltas: o foco vai à matéria escolhida', async ({ page, app }) => {
   await page.setViewportSize({ width: 800, height: 900 });

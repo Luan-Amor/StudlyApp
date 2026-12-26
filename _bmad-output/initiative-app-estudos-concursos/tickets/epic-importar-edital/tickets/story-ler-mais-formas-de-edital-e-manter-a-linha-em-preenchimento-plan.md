@@ -3,8 +3,8 @@ title: 'Ler mais formas de edital e manter a linha em preenchimento'
 type: feature
 ticket: 3
 created: '2026-12-26'
-status: ready-for-dev
-baseline_revision: ''
+status: in-progress
+baseline_revision: '03d8a377a5c608c2547ac25c5b13a27325949d7c'
 route: 'full'
 route_source: 'auto'
 risk: 'medium'
@@ -83,10 +83,10 @@ Caminhos a partir de `app/`.
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `app/shared/importar.ts` -- D229 em `chaveNome`; D230 em `limpar`; D231 e D232 em `lerTitulo`, `separarMaterias` e `lerEdital` -- regras nas decisões, detalhes em Design Notes. Atualizar o comentário do topo.
-- [ ] `app/shared/importar.test.ts` -- contagem 74; pares de nomes; casos próprios de cada limite das D229 a D232 e de cada desvio das Design Notes; textos de 300.000 caracteres da segunda leitura (aceita e recusada) e do cabeçalho de quatro linhas.
-- [ ] `app/web/src/Edital.tsx`, `app/web/src/itens.ts` -- D233: a linha vale como um todo, na conferência e na tela do edital.
-- [ ] `app/e2e/importar.spec.ts` -- as linhas da matriz do E08-REQ-37, nas duas telas (`TELAS`), com mouse de verdade (`clicarComMouse`) e com teclado; ajuste autorizado do trecho do Tab, do nome desse teste e do comentário de `materiaSemNome`.
+- [x] `app/shared/importar.ts` -- D229 em `chaveNome`; D230 em `limpar`; D231 e D232 em `lerTitulo`, `separarMaterias` e `lerEdital` -- regras nas decisões, detalhes em Design Notes. Atualizar o comentário do topo.
+- [x] `app/shared/importar.test.ts` -- contagem 74; pares de nomes; casos próprios de cada limite das D229 a D232 e de cada desvio das Design Notes; textos de 300.000 caracteres da segunda leitura (aceita e recusada) e do cabeçalho de quatro linhas.
+- [x] `app/web/src/Edital.tsx`, `app/web/src/itens.ts` -- D233: a linha vale como um todo, na conferência e na tela do edital.
+- [x] `app/e2e/importar.spec.ts` -- as linhas da matriz do E08-REQ-37, nas duas telas (`TELAS`), com mouse de verdade (`clicarComMouse`) e com teclado; ajuste autorizado do trecho do Tab, do nome desse teste e do comentário de `materiaSemNome`.
 
 **Acceptance Criteria:**
 - E08-REQ-03: QUANDO os 5 trechos e os 74 casos forem lidos, o app deve dar a saída escrita no contrato.
@@ -98,6 +98,14 @@ Caminhos a partir de `app/`.
 
 - Antes da mudança, em 03d8a37: 533 testes, 521 passam e 12 falham: a contagem de casos e exatamente os casos 53, 55, 56, 59 a 62 e 67 a 70.
 - A cópia de referência, nos 12 editais: só muda linhas fora do conteúdo programático (tabelas do CPNU, de Paulínia e do TRT-2), pela D230.
+- Construído: nos 12 editais, 7 das leituras mudam, todas só em tabelas fora do conteúdo programático, pela D230.
+- CPU em 300.000 caracteres (`perf.mjs`, ms, antes → depois; metade do texto): sem segunda leitura, `materias` 343 → 393 (190) e `marcadores` 510 → 504 (260); cabeçalho de quatro linhas 190 → 76 (30); com segunda leitura, `numVariado` 121 → 312 (132), `modUm` 194 → 448 (208), `modNomes` 239 → 654 (377, o maior).
+- Escolhas onde as decisões são omissas:
+  - módulo com a conta em 1 conta como título próprio: não há segunda leitura depois dele;
+  - módulo em minúsculas com conteúdo sem "1" na linha é título de seção também se a linha é comprida ou vem depois de linha curta (antes, virava a matéria "Módulo I – …");
+  - na segunda leitura, "1. Conhecimentos Gerais:" sozinho é título de seção, e o 1 recomeça depois dele;
+  - na segunda leitura, a exigência do conteúdo numerado não vale logo depois de título de seção, como na D205, parte 2(d);
+  - "MÓDULO I –" sozinho numa linha, com o nome na de baixo, aparece em "Fora" (D216).
 
 ## Plan Change Log
 
