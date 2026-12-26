@@ -1094,3 +1094,37 @@ Nenhuma decisão muda o esquema do banco nem a API: a leitura roda no navegador,
 - Descartadas: manter as condições "por segurança" — nenhuma entrada testada muda sem elas; corrigir R10 agora — mexe numa regra que protege casos do contrato.
 - Fontes: cópia descartável com a D252 a D256: 5 trechos, 127 casos e 363 testes da leitura passam; 52 recortes dos 12 atos iguais; cada condição retirada, uma de cada vez.
 - Para trocar: cada adiado vira decisão própria, com edital real que o mostre.
+
+## D262 — Fila dos salvamentos da edição: um à espera por aba
+- Data: 2026-12-26 · Marcação: segura · Ticket: correção 4 (R2)
+- Pergunta: A D260 põe no máximo um salvamento à espera. E se o usuário, com um à espera no Edital, salva também a Data da prova? E se descarta?
+- Decisão: Continua um pedido por vez. À espera fica no máximo um **por aba**, e cada um salva a sua como estiver na tela quando chegar a vez.
+  - **"Descartar alterações"** cancela o que está à espera naquela aba. O pedido que já saiu segue a D259.
+  - **Barra "Desfazer":** "já existia no clique" é o clique que pediu aquele salvamento, mesmo que ele tenha esperado.
+  - **Em "Meu ciclo"**, se o ciclo abre, o segundo salvamento à espera é cancelado: levaria o mesmo que o primeiro.
+- Motivo: Ignorar calado o clique em outra aba é o que a D260 já recusou ("o usuário acharia que salvou"). Depois de descartar, gravar sozinho o edital de antes seria uma gravação que ninguém pediu.
+- Descartadas: um só à espera ao todo — perde o clique da outra aba; o mais novo toma o lugar — perde o anterior.
+- Fontes: D259, D260; app/web/src/api.ts (`Fila`, que já serializa as gravações do primeiro acesso e junta pedidos da mesma seção).
+- Para trocar: a fila é uma só; a regra está na chave dela (a aba).
+
+## D263 — Falha ou recusa com outra aba aberta
+- Data: 2026-12-26 · Marcação: segura · Ticket: correção 4 (R2)
+- Pergunta: A D260 manda mostrar a falha e a recusa onde o usuário estiver. O que aparece na outra aba, e o que "Tentar de novo" faz se a aba que falhou agora tem um campo inválido?
+- Decisão:
+  - A lista "Corrija antes de salvar" é a da **aba que foi recusada**, e não a da aba aberta. Cada item leva ao campo, trocando de aba, e a lista continua à vista lá.
+  - O **foco só vai à lista se a aba recusada é a aberta**, como hoje. Em outra aba, a lista é anunciada, sem tirar o usuário do campo.
+  - "Tentar de novo" salva todas as abas da falha à vista. Se uma tem campo inválido, mostra a lista dela.
+  - Salvar uma aba com sucesso só tira os avisos dela. Trocar de aba esconde os avisos, como hoje, e esquece o que "Tentar de novo" refaria; o nome da aba continua com "(não salvo)".
+- Motivo: Sem isso, "Tentar de novo" podia não fazer nada, sem dizer, e a lista de uma aba apareceria misturada com a de outra.
+- Descartadas: levar o usuário à aba que falhou — tira da tela em que ele está; mover o foco sempre — interrompe quem digita.
+- Fontes: app/web/src/App.tsx (`mostrarFaltas`, `irFalta`, `tentarDeNovo`); app/web/src/Faltas.tsx (`role="alert"`); D260.
+- Para trocar: a aba da lista é um campo do estado dela.
+
+## D264 — "Meu ciclo" também espera o salvamento
+- Data: 2026-12-26 · Marcação: segura · Ticket: correção 4 (R2)
+- Pergunta: Quem sai antes da resposta e abre "Meu ciclo" vê o ciclo de antes ou o de depois?
+- Decisão: O de depois. A tela abre na hora, com "Abrindo seu ciclo…", e busca o ciclo quando a resposta chega. Sair antes cancela, como em "Editar cadastro".
+- Motivo: "Meu ciclo" mostra e, se faltam os limites, reenvia a semana salva. Aberto antes, mostraria um ciclo que deixa de valer em seguida ou mandaria de volta a semana antiga.
+- Descartadas: abrir antes e buscar de novo — a lista mudaria sob o olhar do usuário.
+- Fontes: app/web/src/App.tsx (`abrirCiclo`, `abaDoCiclo`); D260.
+- Para trocar: uma espera em `abrirCiclo`.
