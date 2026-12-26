@@ -148,3 +148,6 @@
 
 - Excluir um assunto deixa sem assunto os blocos já feitos dele [app/server/db/schema.sql] — pré-existente (história 1.1); já anotado em deferred-work.md para os épicos 4 e 6. Resolvido em 2026-12-23 no épico 4 (D18, história 4.1): o bloco feito mantém o assunto, guardado como retirado
 - História 2.2 e épico 2 não registram as quatro decisões do plano [story-manter-o-ciclo-em-dia.md] — a correção edita arquivo de ticket; cabe à Sofia (PO)
+- source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/tickets/bug-trocar-o-edital-em-partes-e-mudar-a-tela-durante-salvar-plan.md`
+  summary: Atualizar o próximo bloco na tela inicial quando o usuário sai da edição antes da resposta do salvamento.
+  evidence: A tela busca o bloco ao abrir, talvez antes de o servidor aplicar o salvamento, e a resposta não a faz buscar de novo; ela se acerta ao reabrir. Lido no código, não reproduzido; anterior à correção 8.4 (app/web/src/Inicio.tsx; app/web/src/App.tsx, `salvarSecao`; revisão da correção 8.4, 2026-12-26).

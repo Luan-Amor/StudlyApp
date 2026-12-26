@@ -3,14 +3,14 @@ title: 'Trocar o edital em partes e mudar a tela durante "Salvar" sem perder ví
 type: bugfix
 ticket: 4
 created: '2026-12-26'
-status: in-review
+status: built
 baseline_revision: 'fd380a993db64b6ed6bc4599ff6fa6a6a322d1bf'
 route: 'full'
 route_source: 'auto'
 risk: 'high'
-review: ''
-review_source: ''
-lenses_ran: []
+review: thorough
+review_source: pinned
+lenses_ran: [blind-hunter, edge-case-hunter, verification-gap, intent-alignment]
 review_loop_iteration: 0
 followup_review_recommended: false
 context:
@@ -24,7 +24,14 @@ context:
   - _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/DESIGN.md
   - _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/EXPERIENCE.md
 warnings: [oversized]
-deferred: []
+deferred:
+  - summary: >-
+      A tela inicial pode mostrar o próximo bloco de antes do salvamento, se o usuário sai da edição antes da resposta.
+    evidence: |-
+      `Inicio` busca o próximo bloco ao abrir, e isso pode ocorrer antes de o servidor aplicar o salvamento. A resposta atualiza o salvo e o lembrete, mas não faz a tela buscar de novo; ela se acerta ao reabrir. Lido no código, não reproduzido. É anterior a esta correção.
+    location: >-
+      app/web/src/Inicio.tsx (primeiro useEffect); app/web/src/App.tsx (salvarSecao)
+    severity: low
 ---
 
 <intent-contract>
@@ -119,9 +126,68 @@ Caminhos a partir de `app/`, conferidos em e9abecc.
 
 **Provas em cópia descartável** (cada mudança desfeita sozinha faz falhar pelo menos um teste): volta dos guardados; volta do repetido; tela primeiro; tópico de mesmo nome; `mudou` inteiro, contra o enviado e contra o salvo; ids na barra (na função e no App); a barra do clique some; fila; sessão na resposta e na falha; referência do salvo; aba da lista de faltas; cancelar ao descartar; "Meu ciclo" cancela o segundo. As de `mudou` contra cada lado e as de sessão passavam na primeira rodada; os testes que faltavam foram acrescentados.
 
+**Correções da revisão:** com um pedido em andamento, a aba também é pendente se a tela difere do que foi enviado. Antes, quem voltava ao valor salvo de antes saía sem pergunta, e o banco ficava com o enviado. `pendente` lê sempre as referências (`dadosRef`, `salvoRef`, `envio`).
+
+Prova de falha de cada teste novo, em cópia descartável, com uma mudança por vez em `App.tsx`:
+
+| Teste | Mudança que o faz falhar |
+| --- | --- |
+| Voltar ao valor de antes, não salvo e com pergunta ao sair | `pendente` sem comparar com o enviado; `envio` sem ser limpo na falha |
+| BUG-12, primeiro acesso | passar `salvo.edital` sempre: "Voltam …" em vez de "Entram …" |
+| "Tentar de novo" com duas abas | salvar só a primeira |
+| Trocar de aba esquece a falha | `ir` sem esvaziar `falhas` |
+| Descartar a data mantém a falha do edital | `descartar` com `limparAvisos` |
+| Barra que veio depois do segundo clique | usar a barra da hora do envio, e não a do clique |
+| Sair cancela o que está à espera | `setVista` sem `tirarPendentes`: 2 pedidos |
+| Lembrete conferido depois de sair | conferir só se não saiu |
+
 ## Plan Change Log
 
 ## Review Triage Log
+
+### 2026-12-26 — Review pass
+- verdicts: 40 findings — high 0, medium 5, low 28, false 7, maybe-false 0
+- findings (BH = blind-hunter, EC = edge-case-hunter, VG = verification-gap, IA = intent-alignment):
+  - `[low]` `[reject]` BH1 — com duas abas recusadas, a segunda lista toma o lugar da primeira — real, mas pede duas recusas seguidas; o nome da aba continua com "(não salvo)", e uma lista por aba é estado novo
+  - `[low]` `[reject]` BH2 — a vez do segundo salvamento pode levar o foco à lista de faltas enquanto se digita — pede clique duplo e campo inválido no tempo da resposta local; é o foco de hoje, um pouco depois, e a tela diz o que falta. Fica em riscos
+  - `[false]` `[reject]` BH3 — matéria salva com o nome apagado escaparia da conta — `Nome` (Edital.tsx) só passa adiante nome não vazio: item salvo nunca fica sem nome no estado
+  - `[low]` `[reject]` BH4 — fechar a página perde o salvamento à espera — só no tempo da resposta local; mandá-lo em paralelo duplicaria item novo. Fica em riscos
+  - `[false]` `[reject]` BH5 — `aplicarResposta` lê `chaves` sem guarda — `salvarEdital` devolve o que recebeu, na mesma ordem; a forma diferente não ocorre
+  - `[low]` `[reject]` BH6 — sem sinal na espera de "Editar cadastro" e da importação — servidor local; mesmo caso já recusado na 8.2 e registrado em `deferred-work.md` (R16)
+  - `[low]` `[reject]` BH7 — o aviso de falha não diz de qual aba é — o ticket proíbe mudar os avisos de falha; a D260 manda mostrar o de hoje onde o usuário estiver
+  - `[low]` `[reject]` BH8 — "1" vira "1 h" no campo com foco se nada mudou — a D259 manda receber a resposta "como hoje"
+  - `[low]` `[reject]` BH9 — dupla busca do ciclo, e resposta velha não descartada — pede a virada do dia ou reabrir a tela no meio de um pedido; a busca seguinte acerta
+  - `[low]` `[reject]` BH10 — o sorteio grava em `rascunho` — o que se grava é o mesmo; o modo `aba` é exercitado nos e2e
+  - `[low]` `[reject]` BH11 — o sorteio refaz a ordem dos acontecimentos do App — as regras de dados são as de verdade; fila, sessão e barra têm e2e
+  - `[low]` `[reject]` BH12 — auxiliares de teste repetidos — padrão dos testes do projeto
+  - `[low]` `[reject]` BH13 — testes de ausência com espera fixa — cada um foi visto falhar sem o conserto
+  - `[low]` `[reject]` BH14 — a tela é unida ao salvo a cada tecla da conferência — custo pequeno e só na importação
+  - `[low]` `[patch]` BH15 — `pendente` lê o salvo desenhado, e não o mais novo — lê `salvoRef` e `dadosRef`, no mesmo conserto do EC2
+  - `[low]` `[reject]` EC1 — mesmo caso do BH4
+  - `[medium]` `[patch]` EC2 — voltar ao valor antigo durante o pedido e sair não pergunta, e o banco fica com o valor enviado — a aba também é pendente se difere do que foi enviado; e2e novo
+  - `[low]` `[reject]` EC3 — sair de "Meu ciclo" perde o segundo salvamento à espera — "Meu ciclo" nunca perguntou ao sair; só no tempo da resposta local
+  - `[low]` `[reject]` EC4 — mesmo caso do BH2
+  - `[low]` `[reject]` EC5 — mesmo caso do BH1
+  - `[low]` `[reject]` EC6 — pedido que nunca termina — servidor local, sem limite de tempo em nenhum pedido do app
+  - `[low]` `[reject]` EC7 — mesmo caso do BH9
+  - `[medium]` `[patch]` VG1 — nada prova que o primeiro acesso não passa o salvo à importação — e2e novo
+  - `[low]` `[patch]` VG2 — "Tentar de novo" com duas abas que falharam — e2e novo
+  - `[low]` `[patch]` VG3 — trocar de aba esquece a falha — e2e novo
+  - `[low]` `[patch]` VG4 — "Descartar alterações" mantém a falha de outra aba — e2e novo
+  - `[medium]` `[patch]` VG5 — qual barra "Desfazer" o salvamento que esperou retira — e2e novo
+  - `[medium]` `[patch]` VG6 — sair da edição cancela o salvamento à espera — e2e novo
+  - `[low]` `[patch]` VG7 — o lembrete é conferido quando o usuário já saiu — e2e novo
+  - `[low]` `[defer]` VG8 — a tela inicial pode mostrar o bloco de antes do salvamento — anterior a esta correção; em `deferred`
+  - `[false]` `[reject]` IA1 — com uma matéria digitada e as salvas excluídas, a pergunta aparece — é o certo: os dois modos dão listas diferentes (D225, D258)
+  - `[false]` `[reject]` IA2 — a primeira das repetidas volta vazia — D251 com D226: a primeira das iguais fica sempre, como ao importar tudo de uma vez
+  - `[false]` `[reject]` IA3 — trocar de aba tira "Tentar de novo" — é a D263 e o comportamento de hoje
+  - `[false]` `[reject]` IA4 — falha depois de sair não avisa — a D260 fala de troca de aba, e o usuário já confirmou "Sair sem salvar"
+  - `[false]` `[reject]` IA5 — linhas "Teste automático" só em funções puras — é o método que o ticket pede
+  - `[medium]` `[patch]` IA6 — mesmo caso do VG1
+  - `[low]` `[reject]` IA7 — o sorteio de importações não passa por `Importar.tsx` — a tela tem e2e próprios
+  - `[low]` `[reject]` IA8 — mesmo caso do BH10 e do BH11
+  - `[low]` `[reject]` IA9 — faixa da semana mudada durante o pedido sem e2e — a mesma função pura decide, com teste unitário das chaves e da mudança de limite
+  - `[low]` `[reject]` IA10 — o caso das 85 matérias só com a resposta segurada — segurar é o mesmo caso, sem depender da velocidade da máquina
 
 ## Design Notes
 
@@ -157,3 +223,31 @@ Em `app/`. Encerre só os processos que iniciou. `git stash` só com etiqueta pr
 - `npm run typecheck` -- expected: sem erro
 - `npx vite build` e depois, ao mesmo tempo, `npx playwright test --shard=N/3 --output=<pasta própria>` para N de 1 a 3 -- expected: tudo passa
 - `git diff --stat e9abecc -- app/server ':!app/server/*.test.ts' app/web/src/lembrete.ts app/e2e/app.ts app/shared/importar.ts app/shared/importar.test.ts` -- expected: vazio
+
+## Auto Run Result
+
+Status: built
+
+**Resumo:** Na edição, o que saiu da tela e volta no texto antes de salvar é o próprio item salvo, com id, peso, Base, registros e blocos, e a conferência diz à parte o que entra, volta, sai e já tinha saído. Os salvamentos saem um por vez, e a resposta só põe os ids no que mudou depois do clique.
+
+**Arquivos (`app/`):**
+- `shared/juntar.ts` — guardados, volta, quatro grupos, resumo
+- `web/src/api.ts` — `aplicarResposta`, `barraComIds`, `Fila.cancelar`
+- `web/src/App.tsx` — fila da edição, sessão, esperas, avisos por aba, aba pendente durante o pedido
+- `web/src/Importar.tsx`, `web/src/MeuCiclo.tsx` — recebem o salvo e a mensagem
+- `server/edicao.test.ts`, `e2e/salvar.spec.ts` (novos); `shared/juntar.test.ts`, `server/juntar.test.ts`, `e2e/juntar.spec.ts`, `e2e/importar.spec.ts` — testes
+
+**Revisão:** 40 achados, nenhum `high`. Entradas corrigidas: 4 médias e 4 baixas; só uma mudou o código (`pendente`), as outras são testes. Adiado: 1. Recusados: 29, com o motivo no registro acima.
+
+**Nova revisão recomendada: não.** A única mudança de código foi lida por quem coordena, tem e2e que falha sem ela, e a suíte completa passou depois; não há risco não verificado a nomear.
+
+**Verificação (código final):**
+- `npm test`: 723 testes, 711 passam. As 12 falhas são as da leitura que já falhavam em e9abecc (casos 113, 114, 115, 119, 120, 122, 123, 124, 126 e 127, a contagem de casos e o sorteio de "Fora"), do ticket 8.5.
+- `npm run typecheck`: sem erro.
+- e2e completo, um build e três partes: 316 de 316 (148, 78 e 90).
+- `git diff --stat e9abecc` nos arquivos que não podiam mudar: vazio.
+
+**Riscos que ficam:**
+- Fechar a página, ou sair de "Meu ciclo", com um segundo salvamento à espera perde esse segundo clique.
+- A vez de um segundo salvamento pode levar o foco à lista de faltas, se naquele instante um campo está inválido.
+- Repetidos: a primeira das matérias iguais pode voltar vazia, e "Salvar edital" a recusa até o usuário excluí-la (caso já adiado).
