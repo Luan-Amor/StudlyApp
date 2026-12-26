@@ -3,14 +3,14 @@ title: 'Ler mais formas de edital e manter a linha em preenchimento'
 type: feature
 ticket: 3
 created: '2026-12-26'
-status: in-progress
+status: in-review
 baseline_revision: '03d8a377a5c608c2547ac25c5b13a27325949d7c'
 route: 'full'
 route_source: 'auto'
 risk: 'medium'
-review: ''
-review_source: ''
-lenses_ran: []
+review: thorough
+review_source: pinned
+lenses_ran: [blind-hunter, edge-case-hunter, verification-gap, intent-alignment]
 review_loop_iteration: 0
 followup_review_recommended: false
 context:
@@ -106,8 +106,15 @@ Caminhos a partir de `app/`.
   - na segunda leitura, "1. Conhecimentos Gerais:" sozinho é título de seção, e o 1 recomeça depois dele;
   - na segunda leitura, a exigência do conteúdo numerado não vale logo depois de título de seção, como na D205, parte 2(d);
   - "MÓDULO I –" sozinho numa linha, com o nome na de baixo, aparece em "Fora" (D216).
+- Depois da revisão, com as D236 a D240:
+  - 12 editais: saída idêntica à da primeira versão (as mesmas 7 leituras mudam, só pela D230).
+  - CPU (ms, antes → depois; metade): `materias` 347 → 372 (190), `marcadores` 478 → 534 (236), `cab4` 261 → 153 (43); com segunda leitura, `numVariado` 126 → 308 (129), `modNomes` 220 → 621 (301), `modUm` 193 → 766 (374, o maior: pela D239, agora também tem segunda leitura).
+  - Escolhas acima que mudaram: o módulo com a conta em 1 já não vale como título próprio (D239); a dispensa do conteúdo numerado depois de título de seção saiu; na primeira leitura, módulo em minúsculas com conteúdo sem "1" na linha segue as regras de antes da história, e a matéria que sair daí conta como vinda de módulo (D239).
+  - Escolhas novas: o número de título de seção numerado anda a conta, sem impedir que o 1 recomece nem que a conta de antes siga; módulo genérico (D240) cuja primeira linha numerada não pode ser matéria, porque a primeira do texto veio em maiúsculas, continua sendo a matéria, para o conteúdo não ir para "Fora".
 
 ## Plan Change Log
+
+- 2026-12-26, revisão: a sonda e as lentes mostraram editais comuns que as D230 a D232, ao pé da letra, estragavam (itens de "Conhecimentos específicos" virando matérias; módulo II em "Fora"). O `epico-decisor` respondeu com as D236 a D241, que completam as D230 a D232 sem mudar os 74 casos. Onde as Design Notes divergirem das D236 a D240, valem as decisões. KEEP: D229, D233, cabeçalho, origem da matéria por bloco, segunda leitura sobre as linhas já preparadas.
 
 ## Review Triage Log
 

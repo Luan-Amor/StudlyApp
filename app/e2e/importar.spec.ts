@@ -448,6 +448,19 @@ test('E08-REQ-10/12/13: a conferência do trecho da Caesb, e o resumo acompanha 
   await expect(avisoMesmoNome).toBeVisible();
 });
 
+test('E08-REQ-02/12: matérias numeradas em minúsculas, e um cabeçalho de duas linhas em três páginas, na conferência', async ({ page, app }) => {
+  await page.goto(app.url);
+  const cabecalho = ['Prefeitura de Paulínia', 'Secretaria de Gestão'];
+  const paginas = ['Vírgula.', 'Regência.', 'Ponto.'].flatMap((item, i) => [...cabecalho, `${11 + i}`, item]);
+  await montar(page, ['1. Língua Portuguesa: Crase.', ...paginas, '2. Informática: Redes. Dados.'].join('\n'));
+  expect(await nomesNaTela(page)).toEqual(['Língua Portuguesa', 'Informática']);
+  await expect(page.getByRole('checkbox', { name: 'Língua Portuguesa é da faixa base' })).toBeChecked();
+  await expect(page.getByRole('checkbox', { name: 'Informática é da faixa base' })).not.toBeChecked();
+  await expect(resumo(page)).toContainText('Encontrei 2 matérias, 6 assuntos e 6 tópicos.');
+  await page.getByText('Partes do texto que ficaram de fora (2)', { exact: true }).click();
+  await expect(page.locator('.fora li')).toHaveText(cabecalho);
+});
+
 test('E08-REQ-10: avisos só quando valem, com os nomes em lista e os números no singular', async ({ page, app }) => {
   await page.goto(app.url);
   await montar(page, 'LÍNGUA PORTUGUESA: 1 Crase. 1.1 Uso.\nPORTUGUÊS: 1 Vírgula. 1.1 Uso.\nRACIOCÍNIO LÓGICO: 1 Conjuntos. 1.1 União.');
@@ -1120,13 +1133,17 @@ for (const onde of TELAS) {
 
   test(`E08-REQ-37: trocar de janela com o foco na linha vazia não a tira (${onde})`, async ({ page, app }) => {
     await comLinhaVazia(page, app, onde);
-    for (const alvo of [nomeMateria(page).last(), peso(page, 'nova matéria')]) {
+    for (const alvo of [nomeMateria(page).last(), peso(page, 'nova matéria'), caixaBase(page)]) {
       await alvo.focus();
       // O navegador de teste não perde o foco da janela: o evento é o que ele manda, sem destino e com o campo ainda ativo.
       await alvo.evaluate((e) => e.dispatchEvent(new FocusEvent('focusout', { bubbles: true })));
       await continua(page, 4);
       await expect(alvo).toBeFocused();
     }
+    // Na volta, a linha ainda sai quando o foco a deixa.
+    await nomeMateria(page).last().focus();
+    await page.keyboard.press('Shift+Tab');
+    await expect(nomeMateria(page)).toHaveCount(3, { timeout: 300 });
   });
 }
 
