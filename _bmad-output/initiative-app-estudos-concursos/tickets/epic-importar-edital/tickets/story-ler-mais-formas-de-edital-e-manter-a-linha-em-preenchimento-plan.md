@@ -3,7 +3,7 @@ title: 'Ler mais formas de edital e manter a linha em preenchimento'
 type: feature
 ticket: 3
 created: '2026-12-26'
-status: in-review
+status: built
 baseline_revision: '03d8a377a5c608c2547ac25c5b13a27325949d7c'
 route: 'full'
 route_source: 'auto'
@@ -12,7 +12,7 @@ review: thorough
 review_source: pinned
 lenses_ran: [blind-hunter, edge-case-hunter, verification-gap, intent-alignment]
 review_loop_iteration: 0
-followup_review_recommended: false
+followup_review_recommended: true
 context:
   - .claude/skills/epico-auto/regras.md
   - _bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/tickets/story-ler-mais-formas-de-edital-e-manter-a-linha-em-preenchimento.md
@@ -24,7 +24,14 @@ context:
   - _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/DESIGN.md
   - _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/EXPERIENCE.md
 warnings: [oversized]
-deferred: []
+deferred:
+  - summary: >-
+      Decidir se o cabeçalho de várias linhas pode levar título de matéria ou item que se repete ao lado do número em todas as páginas.
+    evidence: |-
+      Pela D230, ao pé da letra. Rodado: órgão e "LÍNGUA PORTUGUESA" no alto das três páginas, depois do número, dava a matéria certa e agora é recusado; "Legislação do SUS" / "Ética" no fim de três matérias, logo antes do número, perde também a primeira linha (antes, só a segunda). O primeiro caso é limite escrito na D230; o segundo, não. Aparece em "Fora", mas o texto recusado não o mostra. Nenhum dos 12 editais reais traz isso.
+    location: >-
+      app/shared/importar.ts (crescerCabecalho)
+    severity: medium
 ---
 
 <intent-contract>
@@ -118,6 +125,46 @@ Caminhos a partir de `app/`.
 
 ## Review Triage Log
 
+### 2026-12-26 — Review pass
+- verdicts: 36 findings — high 0, medium 11, low 20, false 5, maybe-false 0
+- findings (SO = sonda de editais comuns, minha; BH = blind-hunter, EC = edge-case-hunter, VG = verification-gap, IA = intent-alignment):
+  - `[medium]` `[patch]` SO1 — conteúdo numerado dispensado depois de título de seção põe a matéria 2 dentro da 1 — rodado; dispensa retirada, com teste
+  - `[medium]` `[defer]` SO2 — título ou item repetido em todas as páginas sai como cabeçalho — rodado; é a D230 ao pé da letra, e mudar pede decisão
+  - `[medium]` `[patch]` SO3 — "4. Atualidades.", sem dois-pontos, para a conta — D238
+  - `[low]` `[reject]` BH1 — cabeçalho no alto e número no pé, colado desde o alto — igual a antes da história; limite aceito na D241
+  - `[medium]` `[patch]` BH2 — uma matéria numerada recusada leva todas as seguintes — rodado; D238
+  - `[medium]` `[patch]` BH3 — item que só cita Português liga a segunda leitura — rodado, piorava leitura certa; D236
+  - `[medium]` `[patch]` BH4 — "Módulo 2: Cabos" em lista cortava a matéria — rodado, piora; volta a ser item, com teste
+  - `[low]` `[reject]` BH5 — Safari não dá foco à caixa clicada — real no Safari; o app é local, aberto no Chrome, e a correção pede outro mecanismo
+  - `[low]` `[reject]` BH6 — `preencheu` verdadeiro com item que já saiu — só pede uma gravação que a comparação com a última descarta
+  - `[low]` `[reject]` BH7 — `editar` roda com a linha mantida — só no clique entre controles da linha vazia; a mensagem que apagaria já saiu ao criar a linha
+  - `[low]` `[patch]` BH8 — teste da metade do tempo passa sem medir nada — confere a contagem, folga de 20 ms
+  - `[low]` `[patch]` BH9 — textos grandes não conferem o caminho tomado — passam a conferir o resultado
+  - `[low]` `[patch]` BH10 — nenhuma leitura nova vista na tela — teste e2e com matérias numeradas e cabeçalho
+  - `[low]` `[patch]` BH11 — troca de janela testada pela metade — inclui Base e a saída depois da volta; assunto e tópico usam o mesmo tratamento
+  - `[low]` `[reject]` BH12 — esperas fixas nos e2e — conferem que nada some, e não há evento a esperar; é o padrão do arquivo
+  - `[low]` `[patch]` BH13 — regra de título de módulo escrita duas vezes — `ehDeModulo`
+  - `[low]` `[patch]` BH14 — `propria` não diz o que faz — `temTituloProprio`, e a conta passou a ser a do nome (D239)
+  - `[medium]` `[patch]` EC1 — "1. Ensino da Língua Portuguesa: …" nos específicos — mesma causa do BH3; D236
+  - `[medium]` `[patch]` EC2 — itens dos específicos viram matérias depois de gerais numerados — rodado, piora; D237, com limite aceito quando nada os separa do caso 69
+  - `[false]` `[reject]` EC3 — "BLOCO I – DISCIPLINAS BÁSICAS" impede as numeradas — rodado: "disciplinas" é nome de seção, e as duas matérias saem certas; o caso vizinho, de nome genérico, foi resolvido pela D240
+  - `[medium]` `[patch]` EC4 — número recusado no meio da conta — mesma causa do BH2; D238
+  - `[low]` `[patch]` EC5 — seção numerada no meio não anda a conta — anda, com teste
+  - `[medium]` `[defer]` EC6 — "LÍNGUA PORTUGUESA" em todas as páginas sai — mesma causa do SO2
+  - `[low]` `[reject]` EC7 — "MÓDULO II – CONHECIMENTOS ESPECÍFICOS" vai para "Fora" — a D231 diz que esse nome não serve; o texto era recusado e agora aparece à vista
+  - `[medium]` `[patch]` EC8 — módulos com itens 1.1 e 2.1 — rodado; D239
+  - `[low]` `[reject]` EC9 — "– 10 QUESTÕES" no nome do módulo — a D231 exclui nome com algarismo; igual a antes
+  - `[low]` `[reject]` EC10 — Safari — mesmo motivo do BH5
+  - `[low]` `[patch]` VG1 — a folga do teste de tempo aceita custo quadrático — mesma correção do BH8
+  - `[low]` `[patch]` VG2 — nome de módulo com nível, emprego, especialidade ou ponto sem teste — acrescentado
+  - `[low]` `[patch]` VG3 — pontuação do cabeçalho só com ponto — vírgula, ponto e vírgula e dois-pontos acrescentados
+  - `[low]` `[patch]` IA1 — leituras novas só testadas na função — mesma correção do BH10
+  - `[false]` `[reject]` IA2 — peso e nome gravados só conferidos na tela do edital — a conferência não grava por regra (E08-REQ-11)
+  - `[low]` `[reject]` IA3 — só Chrome — mesmo motivo do BH5
+  - `[false]` `[reject]` IA4 — troca de janela simulada — descrição de limite do teste, sem defeito; anotada nos riscos
+  - `[false]` `[reject]` IA5 — folga de tempo maior que "cerca de metade" — sem defeito no código: medido, a metade leva de 0,35 a 0,55 do tempo na maioria; o teste foi apertado
+  - `[false]` `[reject]` IA6 — D229 não exercitada na história 2 — fora desta história
+
 ## Design Notes
 
 **D229.** "Todo o resto continua virando espaço" e a D202 não conta espaços: "C++11" e "C++ 11" são iguais hoje e devem continuar; mas diferentes de "C11". Na cópia de referência ficam diferentes. Uma saída: o símbolo guardado engole a pontuação que o segue e deixa um espaço. "+++…a" não pode custar mais que linear.
@@ -148,3 +195,33 @@ Em `app/`. Nunca duas suítes completas de e2e ao mesmo tempo; rode juntos os co
 - `npx vite build` e depois, ao mesmo tempo, `npx playwright test --shard=N/3 --output=<pasta própria>` para N de 1 a 3 -- expected: tudo passa. O agente que programa roda só `e2e/importar.spec.ts` e `e2e/cadastro.spec.ts`; a suíte completa é de quem coordena.
 - `node /tmp/claude-1000/s/560539133802/scratchpad/k83/reais.mjs` e `perf.mjs` -- expected: só mudanças explicadas; tempos anotados em Implementation Notes
 - `git diff --stat 03d8a37 -- app/server app/web/src/lembrete.ts app/e2e/app.ts` -- expected: vazio
+
+## Auto Run Result
+
+Status: built
+
+**Resumo:** a leitura separa "C", "C++" e "C#", tira o cabeçalho de até quatro linhas, aceita matéria em título de módulo ou bloco e matéria numerada em minúsculas. A linha nova sem nome fica enquanto o foco estiver em qualquer controle dela, na conferência e na tela do edital.
+
+**Arquivos:**
+- `app/shared/importar.ts` — D229 a D232 e D236 a D240
+- `app/shared/importar.test.ts` — 74 casos do contrato, casos 75 a 96 das decisões, limites e tempo
+- `app/web/src/Edital.tsx`, `app/web/src/itens.ts` — D233
+- `app/e2e/importar.spec.ts` — E08-REQ-37 com mouse e teclado; as leituras novas na tela
+- `decisoes-autonomas.md` — D236 a D241, do `epico-decisor`, a pedido da revisão
+
+**Revisão:** 36 achados. Corrigidos, por causa: 6 médios (portão da Base; itens dos específicos; conta interrompida; módulo como título próprio; módulo em lista; conteúdo numerado depois de seção) e 8 baixos. Adiado: 1 médio (D230 com título ou item repetido em todas as páginas). Recusados, com o motivo no registro acima: BH1, BH5, BH6, BH7, BH12, EC3, EC7, EC9, EC10, IA2 a IA6.
+
+**Nova revisão recomendada: sim.** Risco concreto: o código das D236 a D240 (trecho específico, conta que anda e módulo genérico) foi escrito depois da revisão, e nenhuma lente o leu.
+
+**Verificação:**
+- `npm test`: 621 de 621. `npm run typecheck`: sem erro.
+- e2e completo, um build e três partes: 247 de 247 (148, 42 e 57).
+- D233: com a tela de 03d8a37 numa cópia descartável, 12 dos 13 testes de linha vazia falham. O que passa, "o nome que chega com o botão do mouse apertado", guarda um comportamento que já existia.
+- 12 editais inteiros, em duas extrações: a lista de matérias é a mesma em todos; só mudam linhas de tabelas fora do conteúdo programático (CPNU, Paulínia e TRT-2), pela D230.
+- CPU em 300.000 caracteres: maior tempo, 784 ms (`modUm`; antes, 199), com 385 na metade. Sem segunda leitura, perto de antes (`marcadores` 476 → 558; `materias` 340 → 369).
+- `git diff --stat 03d8a37 -- app/server app/web/src/lembrete.ts app/e2e/app.ts`: vazio.
+
+**Riscos que ficam:**
+- As D230 a D232 e as D236 a D240 têm evidência fraca: nenhum dos 12 editais traz matéria em título de módulo ou numerada em minúsculas.
+- A troca de janela é simulada no e2e, porque o navegador de teste não perde o foco.
+- O módulo genérico em texto cuja primeira matéria veio em maiúsculas continua matéria, e não seção: desvio pequeno da letra da D240, para o conteúdo não ir para "Fora"; sem teste próprio.
