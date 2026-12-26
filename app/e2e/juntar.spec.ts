@@ -531,24 +531,52 @@ for (const modo of MODOS) {
 test('E08-REQ-23: primeiro acesso, a gravação responde com a importação aberta: os itens mantêm os ids gravados', async ({ page, app }) => {
   await page.goto(app.url);
   const pedido = await segurar(page, '/api/cadastro/edital');
-  await novaMateria(page, 'Direito');
+  await novaMateria(page, 'Direito', 'Atos');
+  await botao(page, 'Adicionar tópico').click();
+  await expect(nomeTopico(page, 'Atos')).toBeFocused();
+  await page.keyboard.type('Atributos');
+  await page.keyboard.press('Tab');
   await pedido.chegaram(1);
   // Não espera: a importação abre na hora.
   await montar(page, 'INFORMÁTICA: Redes.');
+  // A primeira gravação leva só a matéria; a seguinte, o assunto e o tópico.
+  await pedido.soltar();
+  await pedido.chegaram(1);
   await pedido.soltar();
   await pedido.parar();
-  await expect.poll(() => nomes(app)).toEqual(['Direito']);
-  const [{ id }] = await edital(app);
+  const gravado = await edital(app);
+  expect(gravado).toMatchObject([
+    { nome: 'Direito', id: expect.any(Number), assuntos: [{ nome: 'Atos', id: expect.any(Number), topicos: [{ nome: 'Atributos', id: expect.any(Number) }] }] },
+  ]);
   await expect(resumo(page)).toHaveText('Entram 1 matéria, 1 assunto e 1 tópico. O que já estava no edital continua.');
-  const ids = async () => (await edital(app)).map((m) => [m.nome, m.id]);
   await usar(page);
   await expect.poll(() => nomes(app)).toEqual(['Direito', 'Informática']);
-  expect((await ids())[0]).toEqual(['Direito', id]);
+  expect((await edital(app))[0]).toEqual(gravado[0]);
   await botao(page, 'Desfazer').click();
-  await expect.poll(ids).toEqual([['Direito', id]]);
+  await expect.poll(() => edital(app)).toEqual(gravado);
   await page.reload();
   await expect(nomeMateria(page)).toHaveCount(1);
   await expect(nomeMateria(page)).toHaveValue('Direito');
+});
+
+test('E08-REQ-23: primeiro acesso, a gravação responde depois de "Usar este edital": desfazer mantém o id gravado', async ({ page, app }) => {
+  await page.goto(app.url);
+  const pedido = await segurar(page, '/api/cadastro/edital');
+  await novaMateria(page, 'Direito');
+  await pedido.chegaram(1);
+  await montar(page, 'INFORMÁTICA: Redes.');
+  await usar(page);
+  await pedido.soltar();
+  // A gravação da importação só sai depois da resposta: até soltá-la, o banco tem só a primeira.
+  await pedido.chegaram(1);
+  const gravado = await edital(app);
+  expect(gravado).toMatchObject([{ nome: 'Direito', id: expect.any(Number) }]);
+  await pedido.soltar();
+  await pedido.parar();
+  await expect.poll(() => nomes(app)).toEqual(['Direito', 'Informática']);
+  await botao(page, 'Desfazer').click();
+  await expect.poll(() => edital(app)).toEqual(gravado);
+  expect(await valores(nomeMateria(page))).toEqual(['Direito']);
 });
 
 test('E08-REQ-23: edição, com dois "Salvar edital" à espera: a importação abre depois das respostas, uma vez, e nada some', async ({ page, app }) => {
@@ -616,6 +644,23 @@ test('E08-REQ-23: quem saiu da tela antes da resposta não cai na importação',
   await expect(titulo(page)).toHaveText('Seu cadastro');
   await page.getByRole('tab', { name: 'Edital', exact: true }).click();
   await expect(entrada(page)).toBeVisible();
+});
+
+test('E08-REQ-23: "Voltar à tela inicial" antes da resposta: a pergunta fica aberta e a importação não aparece', async ({ page, app }) => {
+  await comEdital(page, app, 'edição');
+  await peso(page, DA).fill('30');
+  const pedido = await segurar(page, '/api/cadastro/edital');
+  await botao(page, 'Salvar edital').click();
+  await pedido.chegaram(1);
+  await entrada(page).click();
+  await botao(page, 'Voltar à tela inicial').click();
+  const sair = page.getByRole('dialog', { name: 'Sair sem salvar?' });
+  await expect(sair).toBeVisible();
+  await pedido.soltar();
+  await page.waitForTimeout(200);
+  await expect(page.locator('#imp-texto')).toHaveCount(0);
+  await expect(sair).toBeVisible();
+  await expect(page.getByText('Alterações salvas.')).toBeAttached();
 });
 
 test('E08-REQ-23: primeiro acesso, com a conclusão à espera: a resposta leva à tela inicial, sem abrir a importação', async ({ page, app }) => {

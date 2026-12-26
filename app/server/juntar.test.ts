@@ -13,6 +13,7 @@ import { avisosDeSaida, diferenca, juntar, type Jeito, type Saida } from '../sha
 import { deCadastro, editalParaEnvio, novaChave, type MateriaT } from '../web/src/api.ts';
 import { concluir, lerCadastro, salvarEdital, salvarProva, salvarSemana } from './cadastro.ts';
 import { openDb } from './db/open.ts';
+import { lerEntregas } from './entregas.ts';
 import { diasEstudados } from './registro.ts';
 
 const tmp = mkdtempSync(join(tmpdir(), 'studly-juntar-'));
@@ -110,6 +111,37 @@ test('E08-REQ-30/32/36: trocar e salvar mantém o que ficou e guarda o que saiu 
     assert.deepEqual(registros(db), reg);
     assert.deepEqual(dias(db), estudados);
   }));
+
+test('E08-REQ-32/36: trocar e salvar mantém o peso, o acerto e os dias estudados, ao sair outra matéria ou só um tópico', () => {
+  for (const [texto, sobraram] of [
+    ['LÍNGUA PORTUGUESA: 1 Sintaxe. 1.1 Concordância. 1.2 Regência.', ['Língua Portuguesa']],
+    // Sai só "Concordância", que tem registros.
+    ['LÍNGUA PORTUGUESA: 1 Sintaxe. 1.1 Regência.\nDIREITO ADMINISTRATIVO: 1 Atos. 1.1 Atributos.', ['Língua Portuguesa', 'Direito Administrativo']],
+  ] as const) {
+    com(PARTIDA, (db) => {
+      const antes = emTela(db);
+      const [sintaxe, atos] = [antes[0].assuntos[0], antes[1].assuntos[0]];
+      registrar(db, sintaxe.id!, { topico: sintaxe.topicos[0].id });
+      registrar(db, sintaxe.id!, { topico: sintaxe.topicos[1].id, em: '2026-12-21T08:00:00', novas: 20 });
+      registrar(db, atos.id!, { em: '2026-12-20T08:00:00', novas: 15 });
+      // O acerto como em "Minhas entregas".
+      const ler = () => {
+        const { edital } = lerCadastro(db);
+        return lerEntregas(db, null, HOJE)!.materias.map(({ nome, limpas, novas }, i) => ({ nome, peso: edital[i].peso, limpas, novas }));
+      };
+      const [de, estudados] = [ler(), dias(db)];
+      assert.deepEqual(de, [
+        { nome: 'Língua Portuguesa', peso: 20, limpas: 10, novas: 32 },
+        { nome: 'Direito Administrativo', peso: 25, limpas: 5, novas: 15 },
+      ]);
+      const { dif } = importar(db, antes, texto, 'trocar');
+      assert.equal(dif.saem.topicos, 1);
+      assert.deepEqual(ler(), de.slice(0, sobraram.length));
+      assert.deepEqual(lerCadastro(db).edital.map((m) => m.nome), sobraram);
+      assert.deepEqual(dias(db), estudados);
+    });
+  }
+});
 
 test('E08-REQ-29/32: acrescentar e salvar mantém todos os ids, os registros e os blocos feitos', () =>
   com(PARTIDA, (db) => {
