@@ -3,7 +3,7 @@ title: 'Colar o texto e montar o edital'
 type: feature
 ticket: 1
 created: '2026-12-25'
-status: in-review
+status: built
 baseline_revision: '2c01a7cdc8e37baeebea9cac535836627b4cbf27'
 route: 'full'
 route_source: 'auto'
@@ -12,7 +12,7 @@ review: thorough
 review_source: pinned
 lenses_ran: [blind-hunter, edge-case-hunter, verification-gap, intent-alignment]
 review_loop_iteration: 0
-followup_review_recommended: true
+followup_review_recommended: false
 context:
   - .claude/skills/epico-auto/regras.md
   - _bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/tickets/story-colar-o-texto-e-montar-o-edital.md
@@ -53,6 +53,34 @@ deferred:
     location: >-
       app/web/src/api.ts (enviar, Fila)
     severity: medium (unverified)
+  - summary: >-
+      Decidir se o cabeçalho de página com duas ou mais linhas deve sair inteiro.
+    evidence: |-
+      "PREFEITURA DE PAULÍNIA" / "EDITAL Nº 1" / "11", repetido: só a linha vizinha do número sai, e "Prefeitura de Paulínia" vira matéria e leva o conteúdo seguinte. A D222 diz "vizinho de número de página". Aparece na lista, e o usuário pode corrigir.
+    location: >-
+      app/shared/importar.ts (limpar)
+    severity: medium
+  - summary: >-
+      Decidir se "MÓDULO I – LÍNGUA PORTUGUESA", "BLOCO 1 – …" e "ANEXO I – …" trazem o nome da matéria depois do traço.
+    evidence: |-
+      Rodado: um texto só com títulos assim é recusado. A D205, parte 3, manda tratar toda linha que começa por módulo, bloco ou anexo como título de seção.
+    location: >-
+      app/shared/importar.ts (lerTitulo)
+    severity: medium
+  - summary: >-
+      Decidir se "1. Língua Portuguesa: Crase.", numerada e em minúsculas, é matéria.
+    evidence: |-
+      Um texto em que todas as matérias vêm assim é recusado. A D205, parte 2, só manda ignorar o número no começo ao definir maiúsculas; com romano ("I - Língua Portuguesa: …"), é aceita.
+    location: >-
+      app/shared/importar.ts (lerTitulo)
+    severity: medium
+  - summary: >-
+      Decidir se a linha nova sem nome fica enquanto o usuário preenche o peso ou marca Base dela.
+    evidence: |-
+      Ao clicar no peso ou em Base da própria linha antes de dar o nome, ela some depois do clique. Já era assim antes desta história. A D224 só poupa o item cujo campo do nome está com o foco.
+    location: >-
+      app/web/src/itens.ts (tirarVazio)
+    severity: medium
 ---
 
 <intent-contract>
@@ -129,10 +157,10 @@ Caminhos a partir de `app/`.
 ## Tasks & Acceptance
 
 **Execution (acompanhamento, D222 a D224):**
-- [ ] `app/shared/importar.ts` -- D222 (conta em linhas separadas, cabeçalho mais estreito, cabeçalho uma vez em "Fora") e D223 (palavras curtas, letra de ordem no nome e no fim da linha) -- regras completas nas decisões.
-- [ ] `app/shared/importar.test.ts` -- 52 casos; "Tribunal X" e o teste sorteado como dizem as Notes da história; casos próprios dos limites da D222 e da D223; 300.000 caracteres só de números sozinhos na linha, com e sem item entre eles.
-- [ ] `app/web/src/tocados.ts`, `Edital.tsx`, `Importar.tsx`, `App.tsx` -- D224, um mecanismo só para a marca de tocado e para a retirada.
-- [ ] `app/e2e/importar.spec.ts` -- os testes da D224, com mouse, um clique e sem Tab; e que nenhuma ação lê a lista com o item vazio ainda nela.
+- [x] `app/shared/importar.ts` -- D222 (conta em linhas separadas, cabeçalho mais estreito, cabeçalho uma vez em "Fora") e D223 (palavras curtas, letra de ordem no nome e no fim da linha) -- regras completas nas decisões.
+- [x] `app/shared/importar.test.ts` -- 52 casos; "Tribunal X" e o teste sorteado como dizem as Notes da história; casos próprios dos limites da D222 e da D223; 300.000 caracteres só de números sozinhos na linha, com e sem item entre eles.
+- [x] `app/web/src/tocados.ts`, `Edital.tsx`, `Importar.tsx`, `App.tsx` -- D224, um mecanismo só para a marca de tocado e para a retirada.
+- [x] `app/e2e/importar.spec.ts` -- os testes da D224, com mouse, um clique e sem Tab; e que nenhuma ação lê a lista com o item vazio ainda nela.
 
 **Execution (primeira construção):**
 - [x] `app/shared/importar.ts` (novo) -- `lerEdital(texto)` → `{ materias: [{ nome, faixaBase, mesmoNome, assuntos: [{ nome, topicos }] }], fora: string[] }`, mais `chaveNome` (comparação da D202) e o limite exportados -- pura, em partes legíveis (limpeza, títulos, itens, montagem).
@@ -158,6 +186,11 @@ Caminhos a partir de `app/`.
 - Matéria com peso e sem nome (E08-REQ-20) não se alcança com mouse e teclado: sair do nome vazio já descarta a linha nova. O teste põe o peso sem tirar o foco do nome.
 - Depois da revisão, com a máquina mais livre (carga perto de 4), 19 textos de 300.000 caracteres levaram de 1 a 372 ms: 321 ms com marcadores, 137 ms com título partido em cada linha terminada em "E", 372 ms com 17 mil matérias. Com a metade do tamanho, cerca de metade do tempo.
 - Título em maiúsculas com dois-pontos: se a linha seguinte começa em 1, o resto do título termina na própria linha; sem isso, o "1" colava nele (edital do CPNU).
+- Acompanhamento, com a máquina livre (carga entre 2 e 4): os mesmos 19 textos de 300.000 caracteres, antes e depois das D222 a D224: só "1" por linha, 64 e 152 ms; só "1." por linha, 448 e 526 ms; 1 a 999 por linha, 25 e 65 ms; 1 a 99 com item entre eles, 230 e 287 ms; marcadores, 397 e 406 ms; 17 mil matérias, 589 e 598 ms (o pior). Com metade do tamanho, cerca de metade do tempo em todos. A piora da cópia de referência (3 s) não existe aqui: cada linha é olhada uma vez.
+- Nos 12 editais inteiros da pesquisa, em duas extrações cada, comparados com o código anterior: nenhuma matéria do conteúdo programático mudou de nome ou sumiu. A comparação mostrou um erro da própria correção da revisão ("PARTE 1 – ESTRUTURA TEXTUAL" virava a matéria "Parte"), corrigido e com teste.
+- Prova dos testes da D224, em duas cópias descartáveis: com a retirada na hora (como antes), os 15 testes falham; sem concluir as retiradas antes da ação, falham os de "Usar este edital", "Voltar ao texto"/"Cancelar" e "Salvar edital".
+- No toque, o foco só muda no `mousedown`, depois do `pointerup`: o toque se perdia nos botões. `useTocados` passou a ouvir também `mousedown` e `mouseup`; o teste com toque falha sem isso.
+- Fechar a página logo depois de "Usar este edital" (item adiado 4): descartado. No Chrome, com o servidor local de verdade e um edital de 349 KB (o maior real tem 0,4 MB), fechar a aba, recarregar ou sair da página, na mesma tarefa do clique ou até 100 ms depois, e também com o servidor parado por 2 s, não perdeu nenhuma gravação. O teste sabe ver a perda: com a rede limitada a 200 KB/s, perdeu 4 de 4. O app só atende no próprio computador, onde o corpo já foi entregue ao sistema antes de a página sair. O mecanismo é o mesmo do edital digitado.
 - Nota deixada na 8.2: testar o clique na notificação com a importação aberta sobre um edital sem mudança.
 
 ## Plan Change Log
@@ -212,6 +245,56 @@ Caminhos a partir de `app/`.
   - `[low]` `[reject]` IA11 — resposta da tela com 300.000 caracteres não é medida — mesmo motivo do BH6
   - `[false]` `[reject]` IA12 — EXPERIENCE.md não mudou — a história diz que ela vale nesta tela, e o arquivo é de outro épico
 
+### 2026-12-26 — Review pass
+- verdicts: 46 findings — high 0, medium 26, low 19, false 1, maybe-false 0
+- findings (BH = blind-hunter, EC = edge-case-hunter, VG = verification-gap, IA = intent-alignment; os confirmados foram rodados no código):
+  - `[medium]` `[patch]` BH1 — "LÍNGUA PORTUGUESA 1 CRASE. 2 …" todo em maiúsculas virava um título só — o item 1 passa a separar o nome, salvo com traço ("PARTE 1 – …")
+  - `[medium]` `[patch]` BH2 — "CONHECIMENTOS ESPECÍFICOS 1 …" sem dois-pontos punha o conteúdo no nome — mesma separação
+  - `[medium]` `[patch]` BH3 — "CONHECIMENTOS GERAIS" / "1" / "Ética" era recusado — o número sozinho é lido com a linha de baixo ao olhar os títulos
+  - `[medium]` `[patch]` BH4 — título em minúsculas seguido de "1." sozinho era recusado — mesma correção do BH3
+  - `[medium]` `[patch]` BH5 — "2" / "Planilhas: fórmulas" virava matéria — mesma correção, e a linha depois do número sozinho não é título em minúsculas
+  - `[medium]` `[patch]` BH6 — número de página acima de "Redação:" ficava como item — sai se a linha de baixo termina em dois-pontos e a outra é o 1
+  - `[medium]` `[patch]` BH7 — "EDITAL Nº 5" acima do 1 começava a conta e virava matéria — cabeçalho de edital não começa conta
+  - `[medium]` `[defer]` BH8 — cabeçalho de duas linhas só perde a vizinha do número — é a D222 ao pé da letra; já era assim; pede decisão
+  - `[medium]` `[patch]` BH9 — "a) ATOS NULOS" virava matéria — letra minúscula com parêntese é marcador
+  - `[medium]` `[patch]` BH10 — linha que fecha um parêntese aberto duas linhas acima virava matéria — não é título
+  - `[medium]` `[patch]` BH11 — resto comprido em minúsculas engolia o item 1 — a regra das maiúsculas vale também para ele
+  - `[medium]` `[defer]` BH12 — "MÓDULO I – LÍNGUA PORTUGUESA" descarta a matéria — é a D205, parte 3, ao pé da letra; pede decisão
+  - `[medium]` `[defer]` BH13 — linha nova some ao clicar no peso ou em Base dela — anterior à história, e a D224 só poupa o campo do nome; pede decisão
+  - `[medium]` `[patch]` BH14 — com toque, a retirada vinha antes do clique — reproduzido no Chrome; `mousedown` e `mouseup` também contam, com teste
+  - `[medium]` `[patch]` EC1 — "2" repetido ao lado de número de página saía como cabeçalho — número sozinho nunca é cabeçalho
+  - `[low]` `[patch]` EC2 — número de página que segue a conta da matéria anterior virava o assunto "3" — nome feito só de número não entra
+  - `[medium]` `[patch]` EC3 — número sozinho depois de "lei" não separava — sozinho na linha, vale como item
+  - `[medium]` `[patch]` EC4 — título comprido em maiúsculas seguido de "1" sozinho — mesma correção do BH3
+  - `[medium]` `[patch]` EC5 — "CONHECIMENTOS GERAIS" com "1" sozinho — mesmo item do BH3
+  - `[medium]` `[patch]` EC6 — título em minúsculas com "1." sozinho — mesmo item do BH4
+  - `[medium]` `[patch]` EC7 — "I - Crime: conceito." em texto em minúsculas virava matéria — romano só abre matéria se a primeira veio com ele
+  - `[medium]` `[patch]` EC8 — "Desfazer" perdia o item se o de cima, sem nome, esperava o clique — nesse caso, devolve antes de concluir
+  - `[false]` `[reject]` EC9 — ": forma; prazo." some — rodado: os dois entram como tópicos de "Atos"
+  - `[low]` `[patch]` VG1 — letra de ordem sem teste para anexo, módulo, bloco, emprego e linha em minúsculas — dois testes
+  - `[low]` `[patch]` VG2 — recomeço e número fora da conta sem teste — teste acrescentado
+  - `[low]` `[patch]` VG3 — "edital" terminado em traço sem teste — teste acrescentado
+  - `[low]` `[patch]` VG4 — Enter em tópico vazio com matéria e assunto sem nome sem teste — e2e nas duas telas
+  - `[low]` `[patch]` VG5 — clique na lista de faltas com linha vazia à espera sem teste — e2e acrescentado
+  - `[medium]` `[patch]` IA-A1 — mesmo item do BH3
+  - `[medium]` `[patch]` IA-A2 — mesmo item do BH5
+  - `[medium]` `[patch]` IA-A3 — mesmo item do BH4
+  - `[low]` `[patch]` IA-A4 — mesmo item do EC2
+  - `[low]` `[reject]` IA-A5 — cabeçalho repetido acima das páginas 1 e 2 vira matéria — o caso 45 tem a mesma forma e exige o contrário; só acontece com as páginas 1 e 2 a até 10 linhas uma da outra
+  - `[low]` `[reject]` IA-B1 — "CONHECIMENTOS ESPECÍFICOS: REDES E DADOS" é lido como seção — com maiúsculas e sem ponto, não se distingue de "…: ANALISTA"; aparece em "Fora"
+  - `[medium]` `[defer]` IA-B2 — "1. Língua Portuguesa: Crase." é recusado — a D205 não diz; pede decisão
+  - `[low]` `[reject]` IA-B3 — "DIREITO PENAL." depois de linha sem ponto vira tópico — sem o ponto antes, pode ser o fim de um item em maiúsculas; na dúvida, fica no item (D205)
+  - `[medium]` `[patch]` IA-C1 — mesmo item do EC7
+  - `[low]` `[reject]` IA-C2 — "I - NULIDADE" vira matéria — maiúsculas sozinhas na linha e marcador valem os dois, e a D205 põe a matéria primeiro
+  - `[low]` `[reject]` IA-D — linha vazia ao lado de número de página não encerra a observação — é a vazia da quebra de página; o texto aparece em "Fora"
+  - `[low]` `[patch]` IA-E1 — regras de título nunca testadas com número em linha separada — testes acrescentados com o BH3 ao BH5
+  - `[low]` `[reject]` IA-E2 — teste sorteado não vê texto no lugar errado — ele prova só que nada some; o lugar é conferido pelos casos
+  - `[low]` `[reject]` IA-E3 — carried: ciclo igual testado pelas funções do servidor — o método pedido é teste automático; o corpo do PUT da tela é conferido no e2e
+  - `[low]` `[reject]` IA-E4 — carried: servidor parado simulado cortando os pedidos — a tela vê a mesma falha de rede
+  - `[low]` `[reject]` IA-E5 — rede desligada também corta o servidor local — o navegador simulado não separa os dois; o teste usa "Tentar de novo" e diz por quê
+  - `[low]` `[patch]` IA-E6 — "Adicionar tópico" sem teste com item vazio à espera — coberto no e2e do VG4
+  - `[low]` `[reject]` IA-E7 — limite de 8 s nos testes de tempo — folgado de propósito, para máquina carregada; a medida está nas notas
+
 ## Design Notes
 
 - **"Fora" por posição.** Cada linha carrega sua posição e o texto depois da limpeza dentro da linha. Marque as linhas de onde saiu algo para a lista; "Fora" são as outras (menos vazias, número de página e cabeçalho), na ordem. Título partido, parêntese e matéria vazia saem dessa conta sem caso especial. Item repetido marca a linha como usada; parêntese em linha própria, não. Os pedaços juntados precisam saber de que linhas vieram.
@@ -223,7 +306,7 @@ Caminhos a partir de `app/`.
 - **Clique depois do item vazio (D224).** Generalizar o adiamento de `useTocados`: uma ação que espera o clique, com uma forma de concluir já o que espera. Quem retira confere de novo na lista atual, pela chave, e depois confere o item de cima. As ações que leem ou deixam a lista concluem antes; as de adicionar rodam antes da retirada. Atenção a estado lido na hora do desenho (`vista`, `dados`, `pendente`) em vez de `dadosRef`: depois de concluir as retiradas, a ação precisa ver a lista nova.
 - **Números sozinhos (D222).** `/tmp/claude-1000/s/560539133802/scratchpad/d222/novo.ts` é referência das regras, não código pronto: levou cerca de 3 s com 300.000 caracteres só de números, contra 0,5 s antes. Achar a causa e não piorar.
 - **Consolidar.** `App.tsx` já concentra excluir/desfazer; extrair essas duas regras evita copiar 60 linhas. Não refatorar mais que isso.
-- Numeração de decisão nova, se surgir: D222 em diante.
+- Numeração de decisão nova, se surgir: D225 em diante.
 
 ## Verification
 
@@ -242,29 +325,32 @@ Em `app/`. Rode em paralelo os comandos lentos independentes. Nunca dois `test:e
 
 Status: built
 
-**Resumo:** com o edital vazio, no primeiro acesso e na edição, dá para colar o conteúdo programático, conferir e corrigir a lista numa cópia em memória e usá-la, com "Desfazer". Entraram também os dois itens da D211 (clique perdido depois de peso inválido e palavra longa em "Meu ciclo").
+**Resumo:** com o edital vazio, no primeiro acesso e na edição, dá para colar o conteúdo programático, conferir e corrigir a lista numa cópia em memória e usá-la, com "Desfazer". Este acompanhamento aplicou as D222 a D224: a limpeza protege números de item e mostra uma vez o cabeçalho que tira; palavras curtas e "Cargo A" saem certos no nome; o clique depois de deixar um item sem nome não se perde.
 
 **Arquivos (em `app/`, salvo indicação):**
 - `shared/importar.ts` — leitura do texto, comparação de nomes e limite de caracteres
-- `shared/importar.test.ts` — contrato de `exemplos-de-edital.md`, regras e tempo
+- `shared/importar.test.ts` — contrato (5 trechos e 52 casos), regras e tempo
 - `server/importar.test.ts` — ciclo igual ao do edital digitado
 - `web/src/Importar.tsx` — as duas etapas
-- `web/src/itens.ts`, `web/src/BarraDesfazer.tsx` — excluir, devolver, contar e a barra, usados pelas duas telas
-- `web/src/tocados.ts` — clique perdido
+- `web/src/itens.ts`, `web/src/BarraDesfazer.tsx` — excluir, tirar o vazio, devolver, contar e a barra, usados pelas duas telas
+- `web/src/tocados.ts`, `ctx.ts` — o que espera o clique terminar
 - `web/src/App.tsx`, `Edital.tsx`, `SeuCadastro.tsx`, `styles.css` — entrada, uso, lembrete, Enter no peso, larguras
-- `e2e/importar.spec.ts` — 35 testes
+- `e2e/importar.spec.ts` — 56 testes
 - `deferred-work.md` — dois itens resolvidos; história 8.2 — uma nota
 
-**Revisão:** 42 achados de quatro revisores: 9 médios, 27 baixos, 4 falsos, 2 sem prova; nenhum alto. Corrigidos 9 problemas (3 médios, 6 baixos). Adiados 4 (em `deferred`). Os recusados, com o motivo de cada um, estão em "Review Triage Log".
+**Revisão de acompanhamento:** 46 achados de quatro revisores, que leram o `importar.ts` inteiro: nenhum alto, 26 médios, 19 baixos, 1 falso. Corrigidos: 14 problemas médios e 6 baixos (mais de um achado aponta o mesmo). Adiados: 4, novos na lista `deferred`, todos à espera de decisão. Recusados: 11, com o motivo em "Review Triage Log".
 
-**Nova revisão recomendada: sim**, porque três correções foram de gravidade média. O risco que falta conferir: as mudanças na leitura dos títulos (maiúsculas com dois-pontos e numeração romana) foram feitas depois da revisão, e nenhum outro revisor as leu.
+**Itens adiados da primeira passada:** os três primeiros foram resolvidos pelas D224, D222 e D223, nesta ordem. O quarto (fechar a página) foi descartado com evidência, em Implementation Notes.
+
+**Nova revisão recomendada: não.** Nenhuma correção foi de gravidade alta.
 
 **Verificação, no código final:**
-- `npm test` — 451 passaram, 0 falhas
+- `npm test` — 511 passaram, 0 falhas
 - `npm run typecheck` — sem erro
-- `npm run test:e2e` — 214 passaram, com os specs antigos sem mudança
+- e2e completo (`vite build` e 3 partes em paralelo) — 235 passaram, 0 falhas, com os specs antigos sem mudança
 - `git diff` em `app/server`, `lembrete.ts` e `e2e/app.ts` — só o teste novo em `server/`
 
 **Riscos que sobram:**
-- Linha em maiúsculas com dois-pontos que não é matéria entra como matéria falsa. Na comparação com editais inteiros, surgiu uma a mais na Caesb ("Somente para o Cargo 27") e uma no TJRR ("Especialidade"). O usuário a exclui na conferência.
+- As correções desta revisão na leitura dos títulos foram conferidas por testes e nos 12 editais inteiros, mas não por outro revisor.
+- Linha em maiúsculas com dois-pontos que não é matéria entra como matéria falsa. O usuário a exclui na conferência.
 - Não foi testado com cópia de um leitor de PDF real, com Firefox nem com leitor de tela.
