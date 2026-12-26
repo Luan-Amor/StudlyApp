@@ -3,7 +3,7 @@ title: 'Colar o texto e montar o edital'
 type: feature
 ticket: 1
 created: '2026-12-25'
-status: built
+status: in-review
 baseline_revision: '2c01a7cdc8e37baeebea9cac535836627b4cbf27'
 route: 'full'
 route_source: 'auto'
@@ -63,15 +63,16 @@ deferred:
 
 **Problem:** Hoje o edital só entra digitado item por item, e um edital real tem centenas de itens.
 
-**Approach:** Com o edital vazio, no primeiro acesso e na edição, o usuário cola o conteúdo programático. Uma função pura monta a lista, o usuário a confere e corrige numa cópia em memória e a usa. Requisitos detalhados, textos, focos e verificação são os da história (em `context:`), com as decisões D202 a D219; valem ao pé da letra.
+**Approach:** Com o edital vazio, no primeiro acesso e na edição, o usuário cola o conteúdo programático. Uma função pura monta a lista, o usuário a confere e corrige numa cópia em memória e a usa. Requisitos detalhados, textos, focos e verificação são os da história (em `context:`), com as decisões D202 a D219 e D222 a D224; valem ao pé da letra.
 
 ## Boundaries & Constraints
 
 **Always:**
 - INV-11: a barra "% do edital fechado" fica à vista com a importação aberta. INV-12: sem raspagem.
-- Se a D205 e `exemplos-de-edital.md` divergirem, valem os exemplos. O "Fora" segue a D216, e não o protótipo.
+- Se a D205 e `exemplos-de-edital.md` divergirem, valem os exemplos. O "Fora" segue a D216, com o cabeçalho uma vez (D222), e não o protótipo.
 - O texto colado nunca vai ao servidor nem ao banco. Até usar (edição: até "Salvar edital"), a importação não faz pedido nenhum.
-- Ler 300.000 caracteres sem custo quadrático, inclusive no pior caso de título partido.
+- Ler 300.000 caracteres sem custo quadrático, inclusive no pior caso de título partido e no de números sozinhos na linha.
+- Item novo sem nome só sai da lista depois do clique; usar, salvar ou deixar a lista conclui antes a retirada (D224).
 
 **Never:**
 - Mudar banco, API, `server/` (fora teste novo), `web/src/lembrete.ts`, `e2e/app.ts`, regras de exclusão ou de ciclo; dependência nova; Web Worker.
@@ -84,7 +85,7 @@ deferred:
 | ID | Scenario | Input / State | Expected Output / Behavior | Error Handling |
 |----|----------|--------------|---------------------------|----------------|
 | E08-REQ-01 | Entrada | Edital vazio; com matéria; única excluída, nos dois modos | Botão à vista; sem botão; botão de volta | — |
-| E08-REQ-02, 03, 06, 07, 08, 09 | Contrato | 5 trechos e 34 casos | Árvore, Base, contagens e "Fora" iguais; sem "Fora" escrito, vazio | — |
+| E08-REQ-02, 03, 06, 07, 08, 09 | Contrato | 5 trechos e 52 casos | Árvore, Base, contagens e "Fora" iguais; sem "Fora" escrito, vazio | — |
 | E08-REQ-04 | Pedidos | Roteiro da D215, nos dois modos | Só `GET /api/edital-fechado` até usar/salvar; depois o `PUT` sem o texto colado; nada para outra origem | Reprova qualquer outro pedido ou WebSocket |
 | E08-REQ-05 | Recusas | Vazio; só espaços; sem matéria; 300.001; 300.000 válido | Três recusas com o texto intacto; o último monta | `alert` ligado ao campo, foco nele |
 | E08-REQ-10, 12, 13 | Caesb | Montar | 3 matérias, 15 assuntos, 33 tópicos; aviso de Base; 4 linhas de fora; "Falta o peso de 3 matérias. …" | — |
@@ -102,6 +103,9 @@ deferred:
 | E08-REQ-15, 23 | Exclusão anterior | Excluir a única, abrir, cancelar, desfazer; repetir, usar, desfazer | Barra escondida, volta e funciona; ao usar, só a da importação; vazio, foco em "Adicionar matéria" | — |
 | E08-REQ-24 | Ciclo | Digitado × importado, em dois bancos | Blocos iguais | — |
 | E08-REQ-25 | Clique | "0" no peso e um clique de mouse nos três botões | Faltas; lista usada; passo 2 | — |
+| E08-REQ-25 | Item sem nome, conferência | 800 px, matéria nova sem nome, um clique de mouse em "Usar este edital", "Adicionar matéria", "×" dela e "Cancelar" | Tabela da D224: usada sem o item e com a barra; uma linha nova só, com foco; sai sem "Desfazer"; sai direto, sem diálogo | — |
+| E08-REQ-25 | Item sem nome, tela do edital | Idem em "Salvar edital", "Continuar para data da prova" e "Adicionar assunto" | Ação no primeiro clique, sem o item; o assunto entra na matéria sem nome, com foco | — |
+| E08-REQ-25 | Ganhou nome; Tab | Nome antes de o botão subir; sair do vazio com Tab | Continua na lista; some na hora | — |
 | E08-REQ-26 | 375 px | Endereço de 80 caracteres | Página da largura da janela nas duas etapas, no edital e em "Meu ciclo" | — |
 | E08-REQ-27 | Foco e papéis | Tabela de foco da história | Cada destino; `status`; `alert`; edição sem "Seu cadastro" e link | — |
 | INV-11 | Barra | Duas etapas | À vista | — |
@@ -124,7 +128,13 @@ Caminhos a partir de `app/`.
 
 ## Tasks & Acceptance
 
-**Execution:**
+**Execution (acompanhamento, D222 a D224):**
+- [ ] `app/shared/importar.ts` -- D222 (conta em linhas separadas, cabeçalho mais estreito, cabeçalho uma vez em "Fora") e D223 (palavras curtas, letra de ordem no nome e no fim da linha) -- regras completas nas decisões.
+- [ ] `app/shared/importar.test.ts` -- 52 casos; "Tribunal X" e o teste sorteado como dizem as Notes da história; casos próprios dos limites da D222 e da D223; 300.000 caracteres só de números sozinhos na linha, com e sem item entre eles.
+- [ ] `app/web/src/tocados.ts`, `Edital.tsx`, `Importar.tsx`, `App.tsx` -- D224, um mecanismo só para a marca de tocado e para a retirada.
+- [ ] `app/e2e/importar.spec.ts` -- os testes da D224, com mouse, um clique e sem Tab; e que nenhuma ação lê a lista com o item vazio ainda nela.
+
+**Execution (primeira construção):**
 - [x] `app/shared/importar.ts` (novo) -- `lerEdital(texto)` → `{ materias: [{ nome, faixaBase, mesmoNome, assuntos: [{ nome, topicos }] }], fora: string[] }`, mais `chaveNome` (comparação da D202) e o limite exportados -- pura, em partes legíveis (limpeza, títulos, itens, montagem).
 - [x] `app/shared/importar.test.ts` (novo) -- contrato lendo o `.md` original, afirmando 5 trechos e 34 casos, contagens e "Fora"; casos próprios da D205, D214 e D216 que os exemplos não cobrem; tempo com 300.000 caracteres (muitos assuntos numa matéria; muitos ";"; título partido em milhares de linhas), com limite folgado.
 - [x] `app/server/importar.test.ts` (novo) -- E08-REQ-24.
@@ -151,6 +161,8 @@ Caminhos a partir de `app/`.
 - Nota deixada na 8.2: testar o clique na notificação com a importação aberta sobre um edital sem mudança.
 
 ## Plan Change Log
+
+- 2026-12-25, acompanhamento: as D222, D223 e D224 responderam aos itens adiados 1 a 3 e autorizaram atualizar o `<intent-contract>`. Entraram as tarefas do acompanhamento. Antes da correção, 13 casos novos (35, 40 a 49, 51 e 52), o trecho 2 e o caso 25 reprovavam no código da primeira construção. KEEP: "Fora" por posição da linha, leitura linear, `Vista` sem tipo novo, barra da importação comparada sem ids.
 
 ## Review Triage Log
 
@@ -208,6 +220,8 @@ Caminhos a partir de `app/`.
 - **Barra da importação.** Tipo novo em `Desfazer` com o edital inteiro de antes; `idsNoItem` não serve a ele. Some quando o conteúdo muda, comparado **sem ids** (chegam do servidor logo depois de usar), porque sair de um nome chama `editar` sem mudar nada.
 - **Barra antiga.** Continua no estado, só não é desenhada com a importação aberta; ao usar, é trocada.
 - **Contagens (D218).** Uma função que ignora item sem nome e o que há nele serve ao resumo, aos pesos e à barra. A região `status` existe vazia desde a etapa 1.
+- **Clique depois do item vazio (D224).** Generalizar o adiamento de `useTocados`: uma ação que espera o clique, com uma forma de concluir já o que espera. Quem retira confere de novo na lista atual, pela chave, e depois confere o item de cima. As ações que leem ou deixam a lista concluem antes; as de adicionar rodam antes da retirada. Atenção a estado lido na hora do desenho (`vista`, `dados`, `pendente`) em vez de `dadosRef`: depois de concluir as retiradas, a ação precisa ver a lista nova.
+- **Números sozinhos (D222).** `/tmp/claude-1000/s/560539133802/scratchpad/d222/novo.ts` é referência das regras, não código pronto: levou cerca de 3 s com 300.000 caracteres só de números, contra 0,5 s antes. Achar a causa e não piorar.
 - **Consolidar.** `App.tsx` já concentra excluir/desfazer; extrair essas duas regras evita copiar 60 linhas. Não refatorar mais que isso.
 - Numeração de decisão nova, se surgir: D222 em diante.
 

@@ -44,7 +44,7 @@ import { Entregas } from './Entregas.tsx';
 import { Faltas, type ItemFalta } from './Faltas.tsx';
 import { Importar } from './Importar.tsx';
 import { Inicio } from './Inicio.tsx';
-import { conteudo, devolverItem, guardarItem, semPeso, textoContagem, tirarItem, type Excluido } from './itens.ts';
+import { conteudo, devolverItem, guardarItem, semPeso, textoContagem, tirarItem, voltaParaVazio, type Excluido } from './itens.ts';
 import { useLembrete } from './lembrete.ts';
 import { Limites } from './Limites.tsx';
 import { MeuCiclo, type EstadoCiclo } from './MeuCiclo.tsx';
@@ -87,7 +87,7 @@ export function App() {
   const dadosRef = useRef<Dados>(VAZIO);
   const [salvo, setSalvo] = useState<Dados>(VAZIO);
   const [sel, setSel] = useState<string | null>(null);
-  const { tocados, tocar, limpar: limparTocados } = useTocados();
+  const { tocados, tocar, aposClique, concluir: concluirEspera, limpar: limparTocados } = useTocados();
   const [mostrarFaltas, setMostrarFaltas] = useState(false);
   const [errosServidor, setErrosServidor] = useState<string[]>([]);
   const [desfazer, setDesfazer] = useState<Desfazer | null>(null);
@@ -257,6 +257,7 @@ export function App() {
 
   /** Troca de passo (primeiro acesso) ou de aba (edição). */
   const ir = (i: number) => {
+    concluirEspera();
     setDesfazer(null);
     setForm(() => formVazio());
     if (vista.t === 'edicao') {
@@ -271,13 +272,15 @@ export function App() {
   };
 
   const irFalta = (alvo: Alvo) => {
+    // A posição é a da lista na tela: a matéria é achada antes de sair o item vazio que espera o clique.
+    const materia = alvo.aba === 'edital' && alvo.campo !== 'materia' ? dadosRef.current.edital[alvo.materia]?.chave : undefined;
+    concluirEspera();
     // Na edição, uma falta da aba já aberta só leva ao campo: a lista e os erros continuam à vista.
     // "Meu ciclo" só tem os campos que está pedindo, então também não sai do lugar.
     const mesmaAba = vista.t === 'ciclo' || (vista.t === 'edicao' && vista.aba === ABAS.indexOf(alvo.aba));
     if (!mesmaAba) ir(ABAS.indexOf(alvo.aba));
     if (alvo.aba === 'edital') {
-      if (alvo.campo === 'materia') return focar('add-materia');
-      const m = dadosRef.current.edital[alvo.materia];
+      const m = dadosRef.current.edital.find((x) => x.chave === materia);
       if (!m) return focar('add-materia');
       setSel(m.chave);
       focar(alvo.campo === 'peso' ? `peso-${m.chave}` : 'add-assunto');
@@ -293,8 +296,9 @@ export function App() {
 
   // Edital: excluir sem confirmação, com Desfazer.
   const excluir = (chave: string) => {
+    concluirEspera();
     const r = guardarItem(dadosRef.current.edital, chave);
-    if (!r) return;
+    if (!r) return focar('add-materia'); // era o item vazio que esperava o clique para sair
     editar((d) => tirarItem(d.edital, chave));
     gravar('edital');
     if (r.excluido) setDesfazer(r.excluido);
@@ -304,12 +308,15 @@ export function App() {
   const acionarDesfazer = () => {
     if (!desfazer) return;
     const u = desfazer;
+    // O item de cima, vazio e sem nome, pode estar esperando o clique para sair: aí ele recebe o filho de volta e fica.
+    if (u.tipo === 'importacao' || !voltaParaVazio(dadosRef.current.edital, u)) concluirEspera();
     setDesfazer(null);
     let devolveu = true;
     editar((d) => {
       if (u.tipo === 'importacao') d.edital = copia(u.antes);
       else devolveu = devolverItem(d.edital, u);
     });
+    concluirEspera();
     if (!devolveu) return;
     gravar('edital');
     focar('add-materia');
@@ -317,6 +324,7 @@ export function App() {
 
   // Importação: o edital só muda, e só é gravado, em "Usar este edital".
   const abrirImportacao = () => {
+    concluirEspera();
     setImportando(true);
     focar('imp-texto');
   };
@@ -480,6 +488,7 @@ export function App() {
   const salvarAba = async () => {
     if (vista.t !== 'edicao' && vista.t !== 'ciclo') return;
     const aba = vista.t === 'ciclo' ? abaDoCiclo : ABAS[vista.aba];
+    concluirEspera();
     setMsg('');
     if (aba === 'semana' && temHorario(formRef.current) && !adicionarFaixa()) return;
     const d = dadosRef.current;
@@ -519,11 +528,18 @@ export function App() {
     }
   };
 
-  const pendente = (i: number) => assinatura(dados, ABAS[i]) !== assinatura(salvo, ABAS[i]);
+  const pendente = (i: number, d = dados) => assinatura(d, ABAS[i]) !== assinatura(salvo, ABAS[i]);
+
+  const voltarAoInicio = () => {
+    concluirEspera();
+    if (ABAS.some((_, j) => pendente(j, dadosRef.current))) setSairAberto(true);
+    else sairEdicao();
+  };
 
   const descartar = () => {
     if (vista.t !== 'edicao') return;
     const aba = ABAS[vista.aba];
+    concluirEspera();
     editar((x) => trocarSecao(x, salvo, aba));
     limparAvisos();
     limparTocados();
@@ -626,6 +642,7 @@ export function App() {
     mostrarErros: mostrarFaltas,
     tocados,
     tocar,
+    aposClique,
   };
 
   const itens: ItemFalta[] = [];
@@ -731,7 +748,7 @@ export function App() {
         pendentes={ABAS.map((_, j) => pendente(j))}
         msg={msg}
         aoAba={ir}
-        aoVoltar={() => (ABAS.some((_, j) => pendente(j)) ? setSairAberto(true) : sairEdicao())}
+        aoVoltar={voltarAoInicio}
         aoSalvar={() => void salvarAba()}
         aoDescartar={descartar}
         sairAberto={sairAberto}

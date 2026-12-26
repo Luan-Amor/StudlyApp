@@ -32,12 +32,12 @@ const arvore = (l: EditalLido): string =>
     })
     .join('\n');
 
-test('E08-REQ-03: o documento tem 5 trechos e 34 casos', () => {
+test('E08-REQ-03: o documento tem 5 trechos e 52 casos', () => {
   assert.equal(TRECHOS.length, 5);
-  assert.equal(CASOS.length, 34);
+  assert.equal(CASOS.length, 52);
   assert.deepEqual(
     CASOS.map((c) => c.n),
-    Array.from({ length: 34 }, (_, i) => i + 1),
+    Array.from({ length: 52 }, (_, i) => i + 1),
   );
 });
 
@@ -57,7 +57,7 @@ for (const trecho of TRECHOS) {
   });
 }
 
-// Os 34 casos -----------------------------------------------------------------
+// Os 52 casos -----------------------------------------------------------------
 
 const CASOS = [...parteCasos.matchAll(/^\| (\d+) \| `(.*)` \| (.*) \|$/gm)].map(([, n, entrada, saida]) => ({ n: Number(n), entrada, saida }));
 
@@ -94,7 +94,7 @@ conferir([
   ['D205-1: espaços repetidos, hífen invisível, espaço de largura zero e quebra de página', '  INFORMÁTICA:\u00a0 Re\u00add\u200bes   locais.\f  Planilhas. ', '**Informática**: Redes locais / Planilhas *(=)*'],
   ['D205-1: letra com acento separado dá o mesmo nome', 'INFORMA\u0301TICA: Redes.', REDES],
   ['D205-1: formas de número de página e linha sem letra nem número', 'INFORMÁTICA⏎- 12 -⏎12/40⏎Página 3 de 10⏎pág. 7⏎____⏎* * *⏎Redes.', REDES],
-  ['D205-1: cabeçalho que se repete sempre ao lado de número de página sai', 'DIREITO CIVIL⏎Bens.⏎Tribunal X⏎1⏎Posse.⏎⏎2⏎⏎Tribunal X⏎Prazos.', '**Direito Civil**: Bens / Posse / Prazos *(=)*'],
+  ['D205-1: cabeçalho que se repete sempre ao lado de número de página sai', 'DIREITO CIVIL⏎Bens.⏎Tribunal X⏎1⏎Posse.⏎⏎2⏎⏎Tribunal X⏎Prazos.', '**Direito Civil**: Bens / Posse / Prazos *(=)*<br>Fora: Tribunal X'],
   ['D205-1: linha repetida que uma vez está longe do número é conteúdo', 'DIREITO CIVIL⏎Bens.⏎Prazos.⏎1⏎Posse.⏎Prazos.⏎Danos.', '**Direito Civil**: Bens / Prazos / Posse / Danos *(=)*'],
   ['D205-1: linha com "edital" ao lado do número, terminada em ponto, é conteúdo', 'DIREITO CIVIL⏎Bens.⏎Regras do edital.⏎7⏎Posse.', '**Direito Civil**: Bens / Regras do edital / Posse *(=)*'],
   ['D205-1: título partido em três linhas', 'NOÇÕES DE DIREITO,⏎ECONOMIA E⏎FINANÇAS: Juros.', '**Noções de Direito, Economia e Finanças**: Juros *(=)*'],
@@ -104,7 +104,42 @@ conferir([
   ['D205-1: título com o parêntese partido em minúsculas', 'MATEMÁTICA (apenas para os cargos de⏎analista e técnico): 1 Juros. 2 Razão.', '**Matemática**: Juros / Razão *(=)*'],
   ['D205-1: parêntese do título que cita cargo com número no começo da linha', 'MATEMÁTICA (CARGOS 1: ANALISTA,⏎2: MÉDICO,⏎3: DENTISTA E⏎4: ENFERMEIRO E⏎7: CONTADOR): 1 Juros.', '**Matemática**: Juros *(=)*<br>Fora: 2: MÉDICO, / 3: DENTISTA E / 4: ENFERMEIRO E'],
 
+  // 1. Limpeza que não apaga conteúdo em silêncio (D222)
+  ['D222: conta depois de linha terminada em dois-pontos, com "2.", "3)" e níveis', 'Informática:⏎1⏎Redes⏎1.1⏎LAN⏎2.⏎Planilhas⏎3)⏎Bancos', '**Informática**: Redes [LAN] / Planilhas / Bancos'],
+  ['D222: a conta começa por número sem forma de número de página', 'DIREITO⏎Parte geral⏎1.⏎Atos⏎2⏎Penas', '**Direito**: Parte geral / Atos / Penas *(=)*'],
+  ['D222: "1" sem linha em maiúsculas nem dois-pontos acima não começa a conta', 'DIREITO⏎Atos.⏎1⏎Penas.⏎2⏎Danos.', '**Direito**: Atos / Penas / Danos *(=)*'],
+  ['D222: a conta vai até 10 linhas abaixo do número anterior', `DIREITO⏎1⏎${'Atos⏎'.repeat(9)}2⏎Penas`, `**Direito**: ${Array(9).fill('Atos').join(' ')} / Penas *(=)*`],
+  ['D222: …e não 11', `DIREITO⏎1⏎Atos.⏎${'Bens.⏎'.repeat(9)}2⏎Penas.`, '**Direito**: Atos / Bens / Penas *(=)*'],
+  ['D222: a conta não pula número', 'DIREITO⏎1⏎Atos.⏎3⏎Penas.', '**Direito**: Atos / Penas *(=)*'],
+  ['D222: item entre aspas e entre parênteses continua a conta', 'DIREITO⏎1⏎“Habeas corpus”⏎2⏎(Novo) Júri⏎3⏎Fim', '**Direito**: “Habeas corpus” / (Novo) Júri / Fim *(=)*'],
+  ['D222: o número acima de um título é de página, e a matéria nova recomeça a conta', 'DIREITO⏎1⏎Atos⏎2⏎Penas⏎3⏎INFORMÁTICA⏎1⏎Redes⏎2⏎Dados', '**Direito**: Atos / Penas *(=)*<br>**Informática**: Redes / Dados *(=)*'],
+  ['D222: "- 2 -", "2/40" e "Página 2" nunca são item', 'DIREITO⏎1⏎Atos.⏎- 2 -⏎Penas.⏎2/40⏎Danos.⏎Página 2⏎Bens.', '**Direito**: Atos / Penas / Danos / Bens *(=)*'],
+  ['D222: linha com "edital" que começa em minúscula é conteúdo, mesmo com número', 'DIREITO⏎Bens.⏎regras do edital 5⏎7⏎Posse.', '**Direito**: Bens. regras do edital 5 / Posse *(=)*'],
+  ['D222: linha com "edital" terminada em preposição, traço ou dois-pontos é conteúdo', 'DIREITO⏎Bens.⏎Edital 1 de⏎7⏎Abril.⏎Edital 2:⏎8⏎Prazos.', '**Direito**: Bens / Edital 1 de Abril / Edital 2: Prazos *(=)*'],
+  ['D222: linha com "edital" em maiúsculas ou com número é cabeçalho, uma vez cada texto', 'DIREITO⏎Bens.⏎EDITAL DE ABERTURA⏎7⏎Posse.⏎Edital 5⏎8⏎Danos.⏎EDITAL DE ABERTURA⏎9⏎Penas.', '**Direito**: Bens / Posse / Danos / Penas *(=)*<br>Fora: EDITAL DE ABERTURA / Edital 5'],
+  ['D222: o cabeçalho aparece no lugar dele, entre as outras partes de fora', 'ANEXO I⏎EDITAL Nº 1⏎1⏎Leia.⏎INFORMÁTICA: Redes.', `${REDES}<br>Fora: ANEXO I / EDITAL Nº 1 / Leia.`],
+
+  ['D222: número que não continua a conta é ignorado, e ela segue; um novo "1." recomeça', 'INFORMÁTICA⏎1⏎Redes⏎7.⏎Dados⏎2⏎Planilhas⏎REDAÇÃO⏎1.⏎Atos.⏎2⏎Penas.⏎1.⏎Danos.⏎2⏎Júri.', '**Informática**: Redes 7. Dados / Planilhas *(=)*<br>**Redação**: Atos / Penas / Danos / Júri *(=)*'],
+  ['D222: linha com "edital" terminada em traço é conteúdo', 'DIREITO⏎Bens.⏎Edital 3 –⏎9⏎Multas.', '**Direito**: Bens / Edital 3 – Multas *(=)*'],
+  ['D222: número de item repetido ao lado do de página não é cabeçalho', 'DIREITO⏎1⏎Atos⏎7⏎2⏎Penas⏎INFORMÁTICA⏎1⏎Redes⏎8⏎2⏎Dados', '**Direito**: Atos / Penas *(=)*<br>**Informática**: Redes / Dados *(=)*'],
+  ['D222: cabeçalho de edital não começa a conta', 'DIREITO CIVIL⏎Bens.⏎EDITAL Nº 5⏎1⏎Posse.⏎EDITAL Nº 5⏎2⏎Danos.', '**Direito Civil**: Bens / Posse / Danos *(=)*<br>Fora: EDITAL Nº 5'],
+  ['D222: número de página que segue a conta da matéria anterior não vira assunto', 'DIREITO⏎1⏎Atos.⏎2⏎Penas.⏎INFORMÁTICA: Redes.⏎3⏎Planilhas.', '**Direito**: Atos / Penas *(=)*<br>**Informática**: Redes / Planilhas *(=)*'],
+  ['D222: número de página acima de título em minúsculas com a conta na linha de baixo', 'Informática:⏎1⏎Redes⏎2⏎Dados⏎3⏎Redação:⏎1⏎Coesão⏎2⏎Estilo', '**Informática**: Redes / Dados *(=)*<br>**Redação**: Coesão / Estilo *(=)*'],
+  ['D222: item terminado em dois-pontos continua a conta', 'INFORMÁTICA⏎1⏎Redes⏎2⏎Crimes:⏎a) furto⏎b) roubo⏎3⏎Penas', '**Informática**: Redes / Crimes [Furto · Roubo] / Penas'],
+  ['D222: número sozinho na linha é item mesmo depois de "lei"', 'DIREITO⏎1⏎Conceito de lei⏎2⏎Decreto⏎3⏎Fim', '**Direito**: Conceito de lei / Decreto / Fim *(=)*'],
+  ['D222: "Nome: …" depois do número sozinho na linha é item', 'Informática:⏎1⏎Redes⏎2⏎Planilhas: fórmulas⏎3⏎Dados', '**Informática**: Redes / Planilhas: fórmulas / Dados *(=)*'],
+  ['D222: conta em linhas separadas depois de "CONHECIMENTOS GERAIS"', 'CONHECIMENTOS GERAIS⏎1⏎Políticas públicas⏎1.1⏎Conceitos⏎2⏎Ética', '**Conhecimentos Gerais**: Políticas públicas [Conceitos] / Ética'],
+  ['D222: conta em linhas separadas depois de título em minúsculas', 'Língua Portuguesa⏎1.⏎Crase⏎2.⏎Pontuação', '**Língua Portuguesa** (Base): Crase / Pontuação *(=)*'],
+  ['D222: …e depois de título comprido com dois-pontos', 'GESTÃO PÚBLICA: RISCOS, INOVAÇÃO, PARTICIPAÇÃO SOCIAL, LOGÍSTICA E OUTROS⏎1⏎Processo⏎2⏎Controle', '**Gestão Pública**: RISCOS, INOVAÇÃO, PARTICIPAÇÃO SOCIAL, LOGÍSTICA E OUTROS / Processo / Controle *(=)*'],
+
   // 2. Matéria
+  ['D205-2: maiúsculas seguidas de 1, com os itens também em maiúsculas', 'LÍNGUA PORTUGUESA 1 CRASE. 2 PONTUAÇÃO.⏎INFORMÁTICA 1 REDES. 2 DADOS.', '**Língua Portuguesa** (Base): CRASE / PONTUAÇÃO *(=)*<br>**Informática**: REDES / DADOS *(=)*'],
+  ['D205-2: em maiúsculas, o 1 seguido de traço é do título', 'PARTE 1 – ESTRUTURA TEXTUAL⏎Coesão.', '**Parte 1 – Estrutura Textual**: Coesão *(=)*'],
+  ['D205-2/3: "CONHECIMENTOS ESPECÍFICOS 1 …" sem dois-pontos', 'REDAÇÃO: Coesão.⏎CONHECIMENTOS ESPECÍFICOS 1 Redes. 2 Dados.⏎3 Bancos.', '**Redação**: Coesão *(=)*<br>**Conhecimentos Específicos**: Redes / Dados / Bancos *(=)*'],
+  ['D205-2: resto comprido do título em minúsculas acaba na linha se a conta começa na outra', 'DIREITO PENAL: Parte geral e parte especial do Código Penal brasileiro⏎1 Crime. 2 Pena.', '**Direito Penal**: Parte geral e parte especial do Código Penal brasileiro / Crime / Pena *(=)*'],
+  ['D205-2: linha que fecha um parêntese aberto duas linhas acima não é matéria', 'DIREITO⏎Regras (ver a lei⏎sobre prazos⏎CÓDIGO CIVIL)⏎Danos.', '**Direito**: Regras (ver a lei sobre prazos CÓDIGO CIVIL) / Danos *(=)*'],
+  ['D205-5: "a)" antes de maiúsculas é marcador', 'DIREITO⏎Atos⏎a) ATOS NULOS⏎b) ATOS ANULÁVEIS⏎Penas', '**Direito**: Atos [ATOS NULOS · ATOS ANULÁVEIS] / Penas'],
+  ['D205-5: romano com dois-pontos é marcador, se a primeira matéria não veio com romano', 'Direito: Atos.⏎I - Crime: conceito.⏎II - Pena: tipos.', '**Direito**: Atos [Crime: conceito · Pena: tipos]'],
   ['D205-2: número de 3 algarismos e menos de 5 letras não são matéria', 'INFORMÁTICA⏎NBR ISO/IEC 27005⏎SUS⏎Redes', '**Informática**: NBR ISO/IEC 27005 / SUS / Redes *(=)*'],
   ['D205-2: número no começo é ignorado, e maiúsculas seguidas de 1, 1. e 1)', '1. INFORMÁTICA 1 Redes.⏎REDAÇÃO 1. Coesão.⏎MATEMÁTICA 1) Juros.', `${REDES}<br>**Redação**: Coesão *(=)*<br>**Matemática**: Juros *(=)*`],
   ['D205-2: o "1" de dentro do parêntese não começa o conteúdo', 'INFORMÁTICA (PARTE 1 GERAL) 1 Redes.', '**Informática (PARTE 1 GERAL)**: Redes *(=)*'],
@@ -189,6 +224,11 @@ conferir([
 
   // D214: nomes
   ['D214: siglas, romanos, ligações e LEI e USO', 'DIREITO CIVIL VIII E USO DO SUS NA LEI DE TI: Bens.', '**Direito Civil VIII e Uso do SUS na Lei de TI**: Bens *(=)*'],
+  ['D223: a lista de palavras curtas, e a palavra com acento, til ou cedilha', 'ATO, BEM, COR, LEI, LUZ, MAR, RIO, SER, SOL, SOM, SUL, USO, VIA, SÃO, GÁS, REI, OAB E TI: Bens.', '**Ato, Bem, Cor, Lei, Luz, Mar, Rio, Ser, Sol, Som, Sul, Uso, Via, São, Gás, REI, OAB e TI**: Bens *(=)*'],
+  ['D223: letra de ordem antes de pontuação e no fim; no meio, é artigo ou "e"', 'DIREITO DO GRUPO A, CLASSE E; NÍVEL O: Bens.⏎REDAÇÃO DO CARGO A ANALISTA: Coesão.⏎REDAÇÃO E ARTE A: Cores.', '**Direito do Grupo A, Classe E; Nível O**: Bens *(=)*<br>**Redação do Cargo a Analista**: Coesão *(=)*<br>**Redação e Arte a**: Cores *(=)*'],
+  ['D223: letra de ordem no fim da linha não junta o título de baixo; "e" e "a" comuns, sim', 'PARTE E⏎DIREITO PENAL: Crime.⏎REDAÇÃO E⏎ESTILO: Coesão.', '**Direito Penal**: Crime *(=)*<br>**Redação e Estilo**: Coesão *(=)*<br>Fora: PARTE E'],
+  ['D223: letra de ordem depois das outras palavras da lista, no fim da linha', 'ANEXO A⏎DIREITO PENAL: Crime.⏎MÓDULO A⏎DIREITO CIVIL: Bens.⏎BLOCO A⏎INFORMÁTICA: Redes.⏎EMPREGO A⏎REDAÇÃO: Coesão.', '**Direito Penal**: Crime *(=)*<br>**Direito Civil**: Bens *(=)*<br>**Informática**: Redes *(=)*<br>**Redação**: Coesão *(=)*<br>Fora: ANEXO A / MÓDULO A / BLOCO A / EMPREGO A'],
+  ['D223: letra de ordem no fim de um item', 'DIREITO⏎Atribuições do cargo A⏎Penas', '**Direito**: Atribuições do cargo A / Penas *(=)*'],
   ['D214: ligação no começo do nome', 'DAS PENAS: Multa.', '**Das Penas**: Multa *(=)*'],
   ['D214: só sai o parêntese de cargo, nível ou especialidade', 'DIREITO (NÍVEL SUPERIOR) PENAL (PARTE Geral): Bens.⏎REDAÇÃO (NÍVEIS I E II): Coesão.', '**Direito Penal (PARTE Geral)**: Bens *(=)*<br>**Redação**: Coesão *(=)*'],
   ['D214: matéria em minúsculas e assunto em maiúsculas mantêm a grafia', 'Direito das coisas: BPM; sgbd.', '**Direito das coisas**: BPM / Sgbd *(=)*'],
@@ -242,16 +282,17 @@ test('E08-REQ-12: em textos sorteados, "Fora" segue a ordem do texto e nada some
     });
     let j = 0;
     for (const l of linhas) {
-      if (l.trim() && l.replace(/\s+/g, ' ').trim() === r.fora[j]) {
+      const limpa = l.replace(/\s+/g, ' ').trim();
+      if (limpa && limpa === r.fora[j]) {
         j++;
         continue;
       }
-      // Fora da lista de fora: número de página, cabeçalho, ou alguma palavra dela está num nome.
+      // Fora da lista de fora: número sozinho, cabeçalho que já apareceu ali, ou alguma palavra dela está num nome.
       // Palavras inteiras, de 4 letras ou mais; as curtas só contam na linha que não tem outras.
       const todas = chaveNome(l).split(' ');
       const longas = todas.filter((p) => /^\p{L}{4,}$/u.test(p));
       const palavras = [...(longas.length ? longas : todas), ...coladas.filter((c) => c.de.includes(l)).map((c) => c.palavra)];
-      const sumiu = !/^\d*$/.test(l) && !/CONCURSO|EDITAL|Edital|Página|^\d+[.)]?$/.test(l) && !cabecalho(l) && !palavras.some((p) => nomes.has(p));
+      const sumiu = !/^\d*$/.test(l) && !/Página|^\d+(?:\.\d+)*[.)]?$/.test(l) && !r.fora.slice(0, j).includes(limpa) && !palavras.some((p) => nomes.has(p));
       assert.ok(!sumiu, `"${l}" sumiu de:\n${texto}`);
     }
     assert.equal(j, r.fora.length, `fora da ordem em:\n${texto}`);
@@ -285,6 +326,11 @@ const GRANDES: [string, string][] = [
   ['número com muitos níveis', encher('DIREITO: ', () => '1.')],
   ['marcadores sem numeração', encher('DIREITO', (i) => `\n• Item ${i.toString(36)}`)],
   ['marcadores dentro de item numerado', encher('DIREITO\n1 Atos', (i) => `\n• Item ${i.toString(36)}`)],
+  ['só números de página', encher('DIREITO', () => '\n1')],
+  ['só números de item', encher('DIREITO', (i) => `\n${1 + (i % 999)}.`)],
+  ['números em linhas separadas, com item entre eles', encher('DIREITO', (i) => `\n${1 + (i % 999)}\nItem`)],
+  ['números com muitos níveis, um por linha', encher('DIREITO', (i) => `\n${'1.'.repeat(1 + (i % 40))}1`)],
+  ['cabeçalhos diferentes entre números de página', encher('DIREITO', (i) => `\n7\nEDITAL ${i}`)],
   ['uma palavra só', encher('DIREITO: ', () => 'a')],
 ];
 for (const [nome, texto] of GRANDES) {

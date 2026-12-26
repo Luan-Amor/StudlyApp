@@ -45,6 +45,21 @@ export function tirarItem(edital: MateriaT[], chave: string): void {
   (r.lista as unknown[]).splice((r.lista as unknown[]).indexOf(item), 1);
 }
 
+/** Item novo que ficou sem nome e sem nada dentro: sai da lista quando o usuário o deixa. */
+export const estaVazio = (edital: MateriaT[], chave: string): boolean => guardarItem(edital, chave)?.excluido === null;
+
+/**
+ * Tira o item se ele ainda está vazio e, então, também o de cima que ficou vazio (modifica no lugar).
+ * `emUso` diz se o nome do item está com o foco: esse fica. Falso se nada saiu.
+ */
+export function tirarVazio(edital: MateriaT[], chave: string, emUso: (chave: string) => boolean = () => false): boolean {
+  const r = achar(edital, chave);
+  if (!r || !estaVazio(edital, chave) || emUso(chave)) return false;
+  tirarItem(edital, chave);
+  if (r.tipo !== 'm') tirarVazio(edital, r.tipo === 't' ? r.a.chave : r.m.chave, emUso);
+  return true;
+}
+
 /**
  * Devolve o item na posição antiga do edital atual, limitada ao tamanho da lista (modifica no lugar).
  * Falso se o pai também saiu: não há onde devolver.
@@ -61,6 +76,9 @@ export function devolverItem(edital: MateriaT[], u: Excluido): boolean {
   else return false;
   return true;
 }
+
+/** O item excluído era o único conteúdo de um item sem nome, que ficou vazio. */
+export const voltaParaVazio = (edital: MateriaT[], u: Excluido): boolean => u.tipo !== 'm' && estaVazio(edital, u.pai);
 
 /** Item sem nome não vai para o servidor, nem o que há dentro dele: também não conta (D218). */
 const comNome = <T extends { nome: string }>(l: T[]): T[] => l.filter((x) => x.nome.trim());

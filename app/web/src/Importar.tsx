@@ -4,7 +4,7 @@ import { copia, novaChave, type Dados, type MateriaT } from './api.ts';
 import { BarraDesfazer } from './BarraDesfazer.tsx';
 import type { Ctx } from './ctx.ts';
 import { Edital } from './Edital.tsx';
-import { conteudo, devolverItem, guardarItem, materiasComNome, semPeso, textoContagem, tirarItem, type Excluido } from './itens.ts';
+import { conteudo, devolverItem, guardarItem, materiasComNome, semPeso, textoContagem, tirarItem, voltaParaVazio, type Excluido } from './itens.ts';
 import { useTocados } from './tocados.ts';
 
 const VAZIO = 'Cole o texto antes de continuar.';
@@ -48,7 +48,7 @@ export function Importar({ modo, hoje, texto, setTexto, focar, aoCancelar, aoUsa
   const [desfazer, setDesfazer] = useState<Excluido | null>(null);
   const [usouVazia, setUsouVazia] = useState(false);
   const [pergunta, setPergunta] = useState<'cancelar' | 'voltar' | null>(null);
-  const { tocados, tocar, limpar } = useTocados();
+  const { tocados, tocar, aposClique, concluir, limpar } = useTocados();
 
   const trocar = (novo: MateriaT[]) => {
     editalRef.current = novo;
@@ -101,8 +101,9 @@ export function Importar({ modo, hoje, texto, setTexto, focar, aoCancelar, aoUsa
   };
 
   const excluir = (chave: string) => {
+    concluir();
     const r = guardarItem(editalRef.current, chave);
-    if (!r) return;
+    if (!r) return focar('add-materia'); // era o item vazio que esperava o clique para sair
     editar((d) => tirarItem(d.edital, chave));
     if (r.excluido) setDesfazer(r.excluido);
     focar(r.excluido ? 'desfazer' : 'add-materia');
@@ -110,20 +111,25 @@ export function Importar({ modo, hoje, texto, setTexto, focar, aoCancelar, aoUsa
 
   const acionarDesfazer = () => {
     if (!desfazer) return;
+    // O item de cima, vazio e sem nome, pode estar esperando o clique para sair: aí ele recebe o filho de volta e fica.
+    if (!voltaParaVazio(editalRef.current, desfazer)) concluir();
     setDesfazer(null);
     editar((d) => void devolverItem(d.edital, desfazer));
+    concluir();
     focar('add-materia');
   };
 
   const voltarAoTexto = () => {
     setPergunta(null);
     setMontagem(null);
+    limpar();
     trocar([]);
     focar('imp-texto');
   };
 
   const corrigiu = () => !!montagem && conteudo(editalRef.current) !== montagem.conteudo;
   const sair = (para: 'cancelar' | 'voltar') => {
+    concluir();
     if (corrigiu()) setPergunta(para);
     else if (para === 'cancelar') aoCancelar();
     else voltarAoTexto();
@@ -134,6 +140,7 @@ export function Importar({ modo, hoje, texto, setTexto, focar, aoCancelar, aoUsa
   };
 
   const usar = () => {
+    concluir();
     if (!materiasComNome(editalRef.current).length) {
       setUsouVazia(true);
       focar('add-materia');
@@ -153,6 +160,7 @@ export function Importar({ modo, hoje, texto, setTexto, focar, aoCancelar, aoUsa
     mostrarErros: false,
     tocados,
     tocar,
+    aposClique,
   };
 
   return (

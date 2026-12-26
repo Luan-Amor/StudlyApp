@@ -1,6 +1,6 @@
 // Leitura do conteúdo programático colado (história 8.1): texto → matérias, assuntos e tópicos.
 // Função pura, sem rede. Regras na D205, com a D202 (iguais), a D206 (tópico de mesmo nome), a D208 (Base),
-// a D214 (nomes) e a D216 (partes de fora). O contrato é exemplos-de-edital.md: se divergir da D205, vale ele.
+// a D214 e a D223 (nomes), a D216 (partes de fora) e a D222 (o que a limpeza tira). O contrato é exemplos-de-edital.md: se divergir da D205, vale ele.
 //
 // O texto tem até 300 mil caracteres. Nada aqui relê o que veio antes: cada passo olha uma janela curta ou
 // guarda o estado, e não usa expressão regular que varra a linha inteira a partir de cada posição.
@@ -20,7 +20,7 @@ export interface MateriaLida {
 }
 export interface EditalLido {
   materias: MateriaLida[];
-  /** Cada linha do texto da qual nada foi para a lista, na ordem do texto (D216). */
+  /** Cada linha do texto da qual nada foi para a lista, na ordem do texto (D216). Cabeçalho de página, uma vez só (D222). */
   fora: string[];
 }
 
@@ -83,10 +83,15 @@ class Caixa {
 }
 const caixaAlta = (s: string): boolean => new Caixa().ler(s).alta;
 
+/** "Cargo A", "Parte E": a letra do fim identifica o cargo ou a parte, e não é artigo nem "e" (D223). */
+const LETRA_DE_ORDEM = /(?:^|[^\p{L}])(?:cargo|emprego|parte|anexo|m[óo]dulo|bloco|grupo|n[íi]vel|classe) $/iu;
+const ehLetraDeOrdem = (letra: string, antes: string): boolean => /^[AEO]$/.test(letra) && LETRA_DE_ORDEM.test(antes.slice(-12));
+
 /** A linha termina em preposição, artigo, "e", "ou", vírgula ou traço: a próxima a continua. */
 function terminaAberta(s: string): boolean {
   const fim = s.slice(-20);
   if (/[,\-–—]$/.test(fim)) return true;
+  if (ehLetraDeOrdem(fim.slice(-1), fim.slice(0, -1))) return false;
   const palavra = /(?:^|[^\p{L}])(\p{L}+)$/u.exec(fim)?.[1];
   return !!palavra && LIGACOES.has(palavra.toLowerCase());
 }
@@ -114,11 +119,66 @@ interface Linha {
   texto: string;
   /** Há linha vazia antes dela (a da quebra de página não conta). */
   vazia: boolean;
+  /** Cabeçalho ou rodapé de página: não é lido, só aparece em "Fora" (D222). */
+  cabecalho: boolean;
 }
 
 const NUMERO_DE_PAGINA = /^(?:[-–—]\s*)?(?:p[áa]g(?:ina)?\.?\s*)?\d{1,4}(?:\s*(?:\/|de)\s*\d{1,4})?(?:\s*[-–—])?$/iu;
 
-/** As linhas que contam, sem vazias, número de página e cabeçalho ou rodapé de página. */
+/** Linha só com o número do item: "1", "2.", "3)", "1.1". */
+const SO_NUMERO = /^\d{1,3}(?:\.\d{1,3})*[.)]?$/;
+/** Até quantas linhas abaixo do número anterior a conta em linhas separadas continua. */
+const LINHAS_DA_CONTA = 10;
+
+/** Até os dois-pontos, a linha está toda em maiúsculas. */
+function pareceTitulo(s: string): boolean {
+  const dp = doisPontos(s);
+  return caixaAlta(dp >= 0 ? s.slice(0, dp) : s);
+}
+
+/**
+ * As linhas só com número que são de item, e não de página: as que fazem uma conta em linhas separadas, "1" / "Redes" /
+ * "2" / "Planilhas" (D222). Um "1" sem continuação não faz conta. Cada linha é olhada uma vez só.
+ */
+function numerosDeItem(linhas: string[]): Uint8Array {
+  const deItem = new Uint8Array(linhas.length);
+  /** O último número da conta e a linha dele. */
+  let conta = null as { numero: number[]; linha: number } | null;
+  linhas.forEach((l, i) => {
+    if (!SO_NUMERO.test(l)) return;
+    const acima = linhas[i - 1] ?? '';
+    const abaixo = linhas[i + 1] ?? '';
+    // "3" / "Redação:" / "1": abaixo do 3 há um título, mesmo em minúsculas.
+    const tituloAbaixo = pareceTitulo(abaixo) || (abaixo.endsWith(':') && /^1[.)]?$/.test(linhas[i + 2] ?? ''));
+    if (!/^["“'‘«(]?\p{Lu}/u.test(abaixo) || tituloAbaixo || terminaAberta(acima)) return;
+
+    const numero = l.replace(/[.)]$/, '').split('.').map(Number);
+    if (conta && i - conta.linha > LINHAS_DA_CONTA) conta = null;
+    if (conta && continuaSequencia(conta.numero, numero, false)) {
+      deItem[conta.linha] = deItem[i] = 1;
+      conta = { numero, linha: i };
+      return;
+    }
+    // O que não continua a conta é ignorado, a não ser que comece outra. No meio de uma, só o 1 recomeça.
+    const depoisDeTitulo = numero.length === 1 && numero[0] === 1 && ((caixaAlta(acima) && !pareceCabecalho(acima)) || acima.endsWith(':'));
+    const semFormaDePagina = !NUMERO_DE_PAGINA.test(l) && (!conta || numero.every((n) => n === 1));
+    if (depoisDeTitulo || semFormaDePagina) conta = { numero, linha: i };
+  });
+  return deItem;
+}
+
+/** A linha tem cara de cabeçalho de edital: "EDITAL Nº 1 – CONCURSO PÚBLICO", e não "Fases do edital" nem "Concurso público". */
+const pareceCabecalho = (s: string): boolean =>
+  /^\p{Lu}/u.test(s) &&
+  !/[.;:]$/.test(s) &&
+  !terminaAberta(s) &&
+  /(?:^|[^\p{L}])(?:concurso p[úu]blico|edital)(?!\p{L})/iu.test(s) &&
+  (/\d/.test(s) || caixaAlta(s));
+
+/**
+ * As linhas que contam, sem as vazias e os números de página. O cabeçalho ou rodapé de página vem marcado, e só na
+ * primeira vez de cada texto.
+ */
 function limpar(texto: string): Linha[] {
   const todas = texto
     .normalize('NFC')
@@ -128,7 +188,8 @@ function limpar(texto: string): Linha[] {
     .split('\n')
     .map((l) => l.replace(/\s+/g, ' ').trim());
   const cheias = todas.map((l, i) => ({ texto: l, i })).filter((x) => temAlgo(x.texto));
-  const pagina = cheias.map((x) => NUMERO_DE_PAGINA.test(x.texto));
+  const deItem = numerosDeItem(cheias.map((x) => x.texto));
+  const pagina = cheias.map((x, i) => !deItem[i] && NUMERO_DE_PAGINA.test(x.texto));
   const juntoDePagina = (i: number) => !!pagina[i - 1] || !!pagina[i + 1];
 
   const vezes = new Map<string, { total: number; junto: number }>();
@@ -139,22 +200,27 @@ function limpar(texto: string): Linha[] {
     if (juntoDePagina(i)) v.junto++;
     vezes.set(x.texto, v);
   });
-  const cabecalho = (i: number): boolean => {
-    if (!juntoDePagina(i)) return false;
-    const l = cheias[i].texto;
-    const v = vezes.get(l)!;
-    if (v.total > 1 && v.junto === v.total) return true;
-    return !/[.;:,]$/.test(l) && /(?:^|[^\p{L}])(?:concurso p[úu]blico|edital)(?![\p{L}])/iu.test(l);
+  const ehCabecalho = (i: number): boolean => {
+    // Número de item não é cabeçalho, mesmo se repetido ao lado do de página.
+    if (!juntoDePagina(i) || SO_NUMERO.test(cheias[i].texto)) return false;
+    const v = vezes.get(cheias[i].texto)!;
+    return (v.total > 1 && v.junto === v.total) || pareceCabecalho(cheias[i].texto);
   };
 
   const out: Linha[] = [];
+  const mostrados = new Set<string>();
   let depoisDePagina = false;
   cheias.forEach((x, i) => {
-    if (pagina[i] || cabecalho(i)) {
+    const cabecalho = !pagina[i] && ehCabecalho(i);
+    if (cabecalho && !mostrados.has(x.texto)) {
+      mostrados.add(x.texto);
+      out.push({ texto: x.texto, vazia: false, cabecalho });
+    }
+    if (pagina[i] || cabecalho) {
       depoisDePagina = true;
       return;
     }
-    out.push({ texto: x.texto, vazia: x.i > 0 && !todas[x.i - 1] && !depoisDePagina });
+    out.push({ texto: x.texto, vazia: x.i > 0 && !todas[x.i - 1] && !depoisDePagina, cabecalho });
     depoisDePagina = false;
   });
   return out;
@@ -321,6 +387,8 @@ interface Contexto {
   estilo: Estilo | null;
   /** A primeira matéria veio com marcador ("• Língua Portuguesa: …"). */
   comMarcador: boolean;
+  /** …ou com número romano ("I - Língua Portuguesa: …"). */
+  comRomano: boolean;
   temMateria: boolean;
 }
 
@@ -340,12 +408,24 @@ function lerTitulo(linha: string, c: Contexto): Titulo | null {
   // Linha que continua a anterior nunca é título.
   if (c.anterior && !c.depoisDeTitulo && (terminaAberta(c.anterior) || new Caixa().ler(c.anterior).aberto)) return null;
 
+  // "a) ATOS NULOS" é item, e "CÓDIGO CIVIL)" fecha um parêntese aberto antes, talvez várias linhas acima.
+  if (/^\p{Ll}\)\s/u.test(s) || (c.anterior && !c.depoisDeTitulo && /^[^()]*\p{L}{2}\)/u.test(s))) return null;
+
   const depoisDeFrase = !c.anterior || c.depoisDeTitulo || terminaFrase(c.anterior);
   const toda = caixaAlta(s);
   const nomeAlto = dp > 0 && caixaAlta(nome);
   const k = chaveNome(s.slice(0, 200));
 
+  const alta = toda || nomeAlto;
+  /** "LÍNGUA PORTUGUESA 1 Crase.": maiúsculas seguidas do item 1. */
+  const item = primeiroItem(s);
+  const comItem =
+    item && caixaAlta(s.slice(0, item.fimDoNome))
+      ? { t: 'materia' as const, nome: s.slice(0, item.fimDoNome).trim(), resto: s.slice(item.item), alta: true }
+      : null;
+
   if (CONHECIMENTOS.test(k)) {
+    if (comItem && dp < 0 && CONHECIMENTOS_COM_CONTEUDO.test(k)) return comItem;
     const comeca = /^\p{Lu}+ \p{Lu}{4,}/u.test(s);
     const comConteudo = !!resto && !(toda && !COMECA_EM_UM.test(resto) && !terminaFrase(resto));
     if (comeca || nomeAlto) {
@@ -363,7 +443,6 @@ function lerTitulo(linha: string, c: Contexto): Titulo | null {
     }
   }
 
-  const alta = toda || nomeAlto;
   const secaoMinuscula =
     !alta && !numerada && !romana && SECAO_MINUSCULA.test(k) && (depoisDeFrase || c.vazia) && s.length <= 120 && (SECAO_NUMERADA.test(k) || !/[.;,]$/.test(s));
   if ((alta && SECAO.test(k)) || secaoMinuscula) {
@@ -376,19 +455,19 @@ function lerTitulo(linha: string, c: Contexto): Titulo | null {
 
   if (nomeAlto) {
     // "DIREITO PENAL: PARTE GERAL" / "1 Crime.": o resto do título acaba na linha, mesmo comprida, e a conta começa na outra.
-    const acaba = toda && !!resto && !terminaFrase(resto) && !terminaAberta(resto) && LINHA_COMECA_EM_UM.test(c.proxima);
+    const acaba = (toda || !COMECA_EM_UM.test(resto)) && !!resto && !terminaFrase(resto) && !terminaAberta(resto) && LINHA_COMECA_EM_UM.test(c.proxima);
     return { t: 'materia', nome, resto: acaba ? `${resto}.` : resto, alta: true };
   }
+  // Com traço, o número é do título: "PARTE 1 – ESTRUTURA TEXTUAL".
+  if (comItem && dp < 0 && !/^1\s?[-–]/.test(comItem.resto)) return comItem;
   if (toda && dp < 0 && !/[,;]$/.test(s) && (!s.endsWith('.') || depoisDeFrase || c.vazia)) return { t: 'materia', nome: s, resto: '', alta: true };
-  const item = primeiroItem(s);
-  if (item && caixaAlta(s.slice(0, item.fimDoNome))) {
-    return { t: 'materia', nome: s.slice(0, item.fimDoNome).trim(), resto: s.slice(item.item), alta: true };
-  }
+  if (comItem) return comItem;
 
   // Em minúsculas, só se a primeira matéria do texto não veio em maiúsculas.
-  if (c.estilo === 'alta' || numerada || !/^\p{Lu}/u.test(s)) return null;
+  // Depois do número sozinho na linha vem o texto do item, e não um título.
+  if (c.estilo === 'alta' || numerada || SO_NUMERO.test(c.anterior) || !/^\p{Lu}/u.test(s)) return null;
   // Marcador é de item, a não ser que as matérias venham com ele.
-  if (marcada && c.estilo && !c.comMarcador) return null;
+  if (c.estilo && ((marcada && !c.comMarcador) || (romana && !c.comRomano))) return null;
   if (dp > 0) {
     const semParenteses = nome.replace(/\([^()]*\)/g, '').trim();
     const nova = depoisDeFrase || c.anterior.length <= LINHA_CURTA;
@@ -403,6 +482,12 @@ function lerTitulo(linha: string, c: Contexto): Titulo | null {
 }
 
 // Nomes (D214) ------------------------------------------------------------------
+
+/** Palavras comuns de até 3 letras. As outras, sem acento nem cedilha, são tratadas como sigla: "SUS", "TI" (D223). */
+const PALAVRAS_CURTAS = new Set('ATO BEM COR LEI LUZ MAR RIO SER SOL SOM SUL USO VIA'.split(' '));
+const pareceSigla = (p: string): boolean => /^[A-Z]{1,3}$/.test(p) && !PALAVRAS_CURTAS.has(p);
+/** Fim do nome, pontuação ou traço com espaço. */
+const FIM_DE_PARTE = /^(?:$|\s*[,;:]|\s+[-–—]|[-–—]\s)/;
 
 const ROMANO = /^(?=[IVXLCDM])M{0,3}(?:CM|CD|D?C{0,3})(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3})$/;
 
@@ -432,13 +517,14 @@ function nomeMateria(bruto: string): string {
   s = aparar((s + bruto.slice(de)).replace(/\s+/g, ' '), ' .:;,–—-', ' .:;,–—-');
   if (!caixaAlta(s)) return s;
   let primeira = true;
-  return s.replace(/\([^)]*\)|\p{L}+/gu, (p) => {
+  return s.replace(/\([^)]*\)|\p{L}+/gu, (p, onde: number) => {
     if (p[0] === '(') return p;
     const comeco = primeira;
     primeira = false;
+    if (ehLetraDeOrdem(p, s.slice(Math.max(0, onde - 12), onde)) && FIM_DE_PARTE.test(s.slice(onde + 1, onde + 4))) return p;
     const b = p.toLowerCase();
     if (LIGACOES.has(b)) return comeco ? b[0].toUpperCase() + b.slice(1) : b;
-    if ((p.length <= 3 && p !== 'LEI' && p !== 'USO') || ROMANO.test(p)) return p;
+    if (pareceSigla(p) || ROMANO.test(p)) return p;
     return p[0] + b.slice(1);
   });
 }
@@ -496,8 +582,10 @@ function numeracao(txt: string): Marca[] {
     const janela = txt.slice(Math.max(0, ini - JANELA), ini);
     const comeco = ini === 0;
     const pontuacao = comeco || /[.;:)]\s*$/.test(janela);
+    // Sozinho na linha, é o número que a limpeza guardou por ser de item (D222).
+    const sozinho = /\n\s*$/.test(janela) && espaco.includes('\n');
     const vale =
-      !REFERENCIA.test(janela) &&
+      (sozinho || !REFERENCIA.test(janela)) &&
       (ultimo
         ? continuaSequencia(ultimo, numero, pontuacao)
         : comeco || ((pontuacao || /\n\s*$/.test(janela)) && numero.every((x) => x === 1)));
@@ -691,6 +779,7 @@ function separarMaterias(linhas: Linha[]): EmMontagem[] {
   const porChave = new Map<string, EmMontagem>();
   let estilo: Estilo | null = null;
   let comMarcador = false;
+  let comRomano = false;
   /** Título que ainda espera conteúdo. */
   let pendente: { titulo: Exclude<Titulo, { t: 'obs' }>; trecho: Trecho } | null = null;
   let atual: Bloco | null = null;
@@ -704,8 +793,17 @@ function separarMaterias(linhas: Linha[]): EmMontagem[] {
     const k = chaveNome(nome);
     let m = porChave.get(k);
     if (!m) porChave.set(k, (m = { nome, blocos: [] }));
-    if (!estilo) comMarcador = trecho.texto.startsWith('•');
+    if (!estilo) {
+      comMarcador = trecho.texto.startsWith('•');
+      comRomano = ROMANO_INICIAL.test(trecho.texto.replace(/^•\s*/, '').replace(NUMERO_INICIAL, ''));
+    }
     m.blocos.push((atual = { linhas: linhasDoTitulo(trecho, linhas), conteudo: [] }));
+  };
+
+  /** O texto do trecho. O número de item sozinho na linha vem com o texto dele, que está na de baixo. */
+  const comItemDeBaixo = (i: number): string => {
+    const s = trechos[i]?.texto ?? '';
+    return SO_NUMERO.test(s) ? `${s} ${trechos[i + 1]?.texto ?? ''}` : s;
   };
 
   trechos.forEach((x, i) => {
@@ -715,7 +813,7 @@ function separarMaterias(linhas: Linha[]): EmMontagem[] {
       puladaAte = sozinhoAte[x.linha];
       return;
     }
-    const proxima = trechos[i + 1]?.texto ?? '';
+    const proxima = comItemDeBaixo(i + 1);
     const t = lerTitulo(x.texto, {
       anterior,
       depoisDeTitulo,
@@ -724,6 +822,7 @@ function separarMaterias(linhas: Linha[]): EmMontagem[] {
       vazia: x.vazia,
       estilo: pendente?.titulo.t === 'materia' && pendente.titulo.alta ? 'alta' : estilo,
       comMarcador,
+      comRomano,
       temMateria: porChave.size > 0,
     });
     anterior = x.texto;
@@ -756,11 +855,11 @@ function separarMaterias(linhas: Linha[]): EmMontagem[] {
       const vira =
         titulo.t === 'materia' ||
         (titulo.vira !== 'nunca' && outra) ||
-        (titulo.vira === 'comNumeroOuOutra' && LINHA_COMECA_EM_NUMERO.test(x.texto));
+        (titulo.vira === 'comNumeroOuOutra' && LINHA_COMECA_EM_NUMERO.test(comItemDeBaixo(i)));
       if (vira) {
         abrir(titulo.nome, trecho);
         const alta = titulo.t === 'materia' ? titulo.alta : caixaAlta(titulo.nome);
-        estilo ??= alta ? 'alta' : trecho.texto.endsWith(':') && COMECA_EM_UM.test(x.texto) ? 'nomeEUm' : 'livre';
+        estilo ??= alta ? 'alta' : trecho.texto.endsWith(':') && COMECA_EM_UM.test(comItemDeBaixo(i)) ? 'nomeEUm' : 'livre';
       }
     }
     if (!atual) return;
@@ -775,11 +874,11 @@ class Assuntos {
   readonly lista: AssuntoLido[] = [];
   private porChave = new Map<string, { assunto: AssuntoLido; topicos: Set<string> }>();
 
-  /** Devolve se o item tinha nome. */
+  /** Devolve se o item tinha nome. Um número só não é nome: é de página, guardado como se fosse de item. */
   juntar(bruto: ItemBruto): boolean {
     const nome = nomeItem(bruto.nome);
     const k = chaveNome(nome);
-    if (!k) return false;
+    if (!k || (SO_NUMERO.test(nome) && !bruto.topicos.length)) return false;
     let e = this.porChave.get(k);
     if (!e) {
       e = { assunto: { nome, topicos: [] }, topicos: new Set() };
@@ -799,15 +898,16 @@ class Assuntos {
 
 /** Lê o conteúdo programático. Sem nenhuma matéria com conteúdo, `materias` vem vazia, e o texto é recusado. */
 export function lerEdital(texto: string): EditalLido {
-  const linhas = limpar(texto);
-  const usadas = new Uint8Array(linhas.length);
+  const todas = limpar(texto);
+  const linhas = todas.filter((l) => !l.cabecalho);
+  const usadas = new Set<Linha>();
   const materias: MateriaLida[] = [];
   for (const m of separarMaterias(linhas)) {
     const assuntos = new Assuntos();
     for (const b of m.blocos) {
       let deuAlgo = false;
       for (const item of lerItens(b.conteudo)) deuAlgo = assuntos.juntar(item) || deuAlgo;
-      if (deuAlgo) for (const l of b.linhas) usadas[l] = 1;
+      if (deuAlgo) for (const l of b.linhas) usadas.add(linhas[l]);
     }
     const { lista } = assuntos;
     if (!lista.length) continue;
@@ -815,5 +915,5 @@ export function lerEdital(texto: string): EditalLido {
     if (mesmoNome) for (const a of lista) a.topicos.push(a.nome);
     materias.push({ nome: m.nome, faixaBase: EH_BASE.test(chaveNome(m.nome)), mesmoNome, assuntos: lista });
   }
-  return { materias, fora: linhas.filter((_, i) => !usadas[i]).map((l) => l.texto) };
+  return { materias, fora: todas.filter((l) => !usadas.has(l)).map((l) => l.texto) };
 }

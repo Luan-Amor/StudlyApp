@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { participacoes, pesoErro, pesoNumero, plural } from '../../shared/cadastro.ts';
 import { novaChave, type MateriaT } from './api.ts';
 import { achar, contarTopicos, type Achado, type Ctx } from './ctx.ts';
-import { tirarItem } from './itens.ts';
+import { estaVazio, tirarVazio } from './itens.ts';
 
 interface NomeProps {
   id: string;
@@ -80,21 +80,24 @@ export function Edital({ ctx, sel, setSel, excluir, aoColar, semAbertura }: Prop
       if (r) itemDe(r).nome = nome;
     });
 
-  /** Ao sair de um nome: item novo sem nome é descartado; com nome, grava. */
+  /** Ao sair de um nome: item novo sem nome é descartado, depois do clique (D224); com nome, grava. */
   const sair = (chave: string) => {
-    let descartou = false;
+    let vazio = false;
     editar((d) => {
-      const r = achar(d.edital, chave);
-      if (!r || itemDe(r).nome.trim()) return;
-      if (r.tipo === 'm' && (r.m.pesoTexto.trim() || r.m.assuntos.length)) return;
-      if (r.tipo === 'a' && r.a.topicos.length) return;
-      tirarItem(d.edital, chave);
-      descartou = true;
+      vazio = estaVazio(d.edital, chave);
     });
-    if (!descartou) gravar('edital');
+    if (!vazio) return gravar('edital');
+    ctx.aposClique(() => {
+      // Enquanto esperava, o item pode ter ganhado nome ou conteúdo, saído da lista ou voltado a ter o foco.
+      let tirou = false;
+      editar((d) => {
+        tirou = tirarVazio(d.edital, chave, (k) => document.activeElement?.id === `n-${k}`);
+      });
+      if (!tirou) gravar('edital');
+    });
   };
 
-  const remover = (chave: string) => editar((d) => tirarItem(d.edital, chave));
+  const remover = (chave: string) => editar((d) => void tirarVazio(d.edital, chave));
 
   const novaMateria = () => {
     const k = novaChave();
@@ -298,8 +301,9 @@ export function Edital({ ctx, sel, setSel, excluir, aoColar, semAbertura }: Prop
                           aoSair={() => sair(t.chave)}
                           aoEnter={(vazio) => {
                             if (vazio) {
-                              remover(t.chave);
+                              // Nesta ordem: o assunto novo mantém a matéria sem nome em que ele entra.
                               novoAssunto(m.chave, a.chave);
+                              remover(t.chave);
                             } else novoTopico(a.chave, t.chave);
                           }}
                         />

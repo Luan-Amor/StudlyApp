@@ -823,6 +823,277 @@ for (const fim of ['nenhum', 'pointercancel'] as const) {
   });
 }
 
+// Item novo sem nome, deixado com um clique de mouse (D224). Numa coluna só, a linha que sai puxa os botões para cima.
+
+const TELAS = ['conferência', 'tela do edital'] as const;
+/** Abre a tela, com uma coluna, três matérias e uma nova sem nome, com o foco nela. */
+async function comLinhaVazia(p: Page, app: App, onde: (typeof TELAS)[number], modo: Modo = 'primeiro acesso') {
+  await p.setViewportSize({ width: 800, height: 900 });
+  await comEditalVazio(p, app, modo);
+  await montar(p, TRES);
+  if (onde === 'tela do edital') await usar(p);
+  await novaLinha(p);
+}
+async function novaLinha(p: Page) {
+  const n = await nomeMateria(p).count();
+  await botao(p, 'Adicionar matéria').click();
+  await expect(nomeMateria(p)).toHaveCount(n + 1);
+  await expect(nomeMateria(p).last()).toBeFocused();
+}
+const AS_TRES = ['Direito Civil', 'Informática', 'Redação'];
+
+for (const modo of MODOS) {
+  test(`E08-REQ-25: linha vazia e um clique em "Usar este edital": usa sem ela, e a barra fica (${modo})`, async ({ page, app }) => {
+    await comLinhaVazia(page, app, 'conferência', modo);
+    await clicarComMouse(page, botao(page, 'Usar este edital'));
+    await expect(barra(page)).toContainText('Edital importado: 3 matérias');
+    expect(await nomesNaTela(page)).toEqual(AS_TRES);
+    // Sair do campo chama a edição sem mudar nada: a barra continua.
+    await expect(peso(page, 'Direito Civil')).toBeFocused();
+    await page.keyboard.press('Tab');
+    await page.waitForTimeout(200);
+    await expect(barra(page)).toContainText('Edital importado: 3 matérias');
+    await botao(page, 'Desfazer').click();
+    await expect(nomeMateria(page)).toHaveCount(0);
+  });
+
+  test(`E08-REQ-25: linha vazia e um clique em "Cancelar" ou "Voltar ao texto": sai direto, sem diálogo (${modo})`, async ({ page, app }) => {
+    await comLinhaVazia(page, app, 'conferência', modo);
+    await clicarComMouse(page, botao(page, 'Voltar ao texto'));
+    await expect(titulo(page)).toHaveText('Cole o texto do edital');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await botao(page, 'Montar a lista').click();
+    await expect(titulo(page)).toHaveText('Confira o edital');
+    expect(await nomesNaTela(page)).toEqual(AS_TRES);
+    await novaLinha(page);
+    await clicarComMouse(page, botao(page, 'Cancelar'));
+    await expect(entrada(page)).toBeFocused();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+}
+
+test('E08-REQ-20/25: a única matéria é a vazia e um clique em "Usar este edital": a lista está vazia', async ({ page, app }) => {
+  await page.setViewportSize({ width: 800, height: 900 });
+  await page.goto(app.url);
+  await montar(page, 'INFORMÁTICA: Redes.');
+  await botao(page, 'Excluir Informática').click();
+  await novaLinha(page);
+  await clicarComMouse(page, botao(page, 'Usar este edital'));
+  await expect(alerta(page)).toHaveText('A lista está vazia. Adicione uma matéria ou volte ao texto.');
+  await expect(botao(page, 'Adicionar matéria')).toBeFocused();
+  await expect(nomeMateria(page)).toHaveCount(0);
+});
+
+for (const onde of TELAS) {
+  test(`E08-REQ-25: linha vazia e um clique em "Adicionar matéria": uma linha nova só, com o foco (${onde})`, async ({ page, app }) => {
+    await comLinhaVazia(page, app, onde);
+    const antes = await nomeMateria(page).last().getAttribute('id');
+    await clicarComMouse(page, botao(page, 'Adicionar matéria'));
+    await expect.poll(() => nomeMateria(page).last().getAttribute('id')).not.toBe(antes);
+    await expect(nomeMateria(page)).toHaveCount(4);
+    await expect(nomeMateria(page).last()).toBeFocused();
+    await page.keyboard.type('Ética');
+    await expect.poll(() => nomesNaTela(page)).toEqual([...AS_TRES, 'Ética']);
+  });
+
+  test(`E08-REQ-25: linha vazia e um clique no "×" dela ou no de outra (${onde})`, async ({ page, app }) => {
+    await comLinhaVazia(page, app, onde);
+    if (onde === 'tela do edital') await expect(barra(page)).toHaveCount(0); // a da importação saiu com a linha nova
+    await clicarComMouse(page, botao(page, 'Excluir nova matéria'));
+    await expect(nomeMateria(page)).toHaveCount(3);
+    await expect(botao(page, 'Adicionar matéria')).toBeFocused();
+    await expect(barra(page)).toHaveCount(0);
+    await novaLinha(page);
+    await clicarComMouse(page, botao(page, 'Excluir Informática'));
+    await expect(barra(page)).toContainText('“Informática” excluída com 1 assunto e 1 tópico.');
+    expect(await nomesNaTela(page)).toEqual(['Direito Civil', 'Redação']);
+    // "Desfazer" também conclui a retirada que espera.
+    await novaLinha(page);
+    await clicarComMouse(page, botao(page, 'Desfazer'));
+    await expect.poll(() => nomesNaTela(page)).toEqual(AS_TRES);
+    await expect(barra(page)).toHaveCount(0);
+  });
+
+  test(`E08-REQ-25: um clique em "Adicionar assunto" com a matéria sem nome: o assunto entra nela (${onde})`, async ({ page, app }) => {
+    await comLinhaVazia(page, app, onde);
+    const assunto = page.getByRole('textbox', { name: 'Nome do assunto' });
+    await clicarComMouse(page, botao(page, 'Adicionar assunto'));
+    await expect(assunto).toBeFocused();
+    await expect(page.getByRole('heading', { name: 'Nova matéria' })).toBeVisible();
+    await expect(assunto).toHaveCount(1);
+    await expect(nomeMateria(page)).toHaveCount(4);
+    // O assunto também fica vazio: saem os dois, depois do clique.
+    await clicarComMouse(page, titulo(page));
+    await expect.poll(() => nomesNaTela(page)).toEqual(AS_TRES);
+    // Com o clique no nome da matéria sem nome, sai só o assunto.
+    await novaLinha(page);
+    await clicarComMouse(page, botao(page, 'Adicionar assunto'));
+    await expect(assunto).toBeFocused();
+    await clicarComMouse(page, nomeMateria(page).last());
+    await expect(assunto).toHaveCount(0);
+    await expect(nomeMateria(page)).toHaveCount(4);
+    await expect(nomeMateria(page).last()).toBeFocused();
+    // Enter no assunto vazio sobe um nível, e a matéria vazia não fica para trás.
+    await clicarComMouse(page, botao(page, 'Adicionar assunto'));
+    await expect(assunto).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(botao(page, 'Adicionar matéria')).toBeFocused();
+    expect(await nomesNaTela(page)).toEqual(AS_TRES);
+  });
+
+  test(`E08-REQ-25: a linha vazia espera o clique; a que ganha nome antes de o botão subir fica; com Tab, sai na hora (${onde})`, async ({ page, app }) => {
+    await comLinhaVazia(page, app, onde);
+    const c = (await titulo(page).boundingBox())!;
+    await page.mouse.move(c.x + 5, c.y + 5);
+    await page.mouse.down();
+    await expect(nomeMateria(page).last()).not.toBeFocused();
+    await page.waitForTimeout(150);
+    await expect(nomeMateria(page)).toHaveCount(4);
+    await page.mouse.up();
+    await expect(nomeMateria(page)).toHaveCount(3);
+
+    await novaLinha(page);
+    await page.mouse.move(c.x + 5, c.y + 5);
+    await page.mouse.down();
+    await expect(nomeMateria(page).last()).not.toBeFocused();
+    await nomeMateria(page).last().evaluate((e) => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(e, 'Ética');
+      e.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await page.mouse.up();
+    await page.waitForTimeout(150);
+    expect(await nomesNaTela(page)).toEqual([...AS_TRES, 'Ética']);
+    // O nome que chegou depois de o foco sair também é gravado.
+    if (onde === 'tela do edital') await expect.poll(() => nomes(app)).toEqual([...AS_TRES, 'Ética']);
+
+    await novaLinha(page);
+    await page.keyboard.press('Tab');
+    await expect(nomeMateria(page)).toHaveCount(4, { timeout: 300 });
+  });
+}
+
+for (const onde of TELAS) {
+  test(`E08-REQ-25: Enter num tópico vazio, com matéria e assunto sem nome, deixa a matéria com um assunto novo (${onde})`, async ({ page, app }) => {
+    await comLinhaVazia(page, app, onde);
+    const assunto = page.getByRole('textbox', { name: 'Nome do assunto' });
+    const topico = page.getByRole('textbox', { name: /^Nome do tópico/ });
+    await clicarComMouse(page, botao(page, 'Adicionar assunto'));
+    await expect(assunto).toBeFocused();
+    // Um clique com o assunto vazio à espera: o tópico entra nele.
+    await clicarComMouse(page, botao(page, 'Adicionar tópico'));
+    await expect(topico).toBeFocused();
+    const antes = await assunto.getAttribute('id');
+    await page.keyboard.press('Enter');
+    await expect(topico).toHaveCount(0);
+    await expect(assunto).toHaveCount(1);
+    await expect(assunto).toBeFocused();
+    expect(await assunto.getAttribute('id')).not.toBe(antes);
+    await expect(nomeMateria(page)).toHaveCount(4);
+  });
+
+  test(`E08-REQ-25: "Desfazer" devolve o tópico ao assunto sem nome que esperava o clique (${onde})`, async ({ page, app }) => {
+    await comLinhaVazia(page, app, onde);
+    const assunto = page.getByRole('textbox', { name: 'Nome do assunto' });
+    await clicarComMouse(page, botao(page, 'Adicionar assunto'));
+    await clicarComMouse(page, botao(page, 'Adicionar tópico'));
+    await page.keyboard.type('Cores');
+    await clicarComMouse(page, botao(page, 'Excluir tópico Cores'));
+    await expect(barra(page)).toContainText('“Cores” excluído.');
+    await assunto.click();
+    await clicarComMouse(page, botao(page, 'Desfazer'));
+    await expect(page.getByRole('textbox', { name: /^Nome do tópico/ })).toHaveValue('Cores');
+    await expect(nomeMateria(page)).toHaveCount(4);
+    await expect(barra(page)).toHaveCount(0);
+  });
+}
+
+test('E08-REQ-25: linha vazia e um clique num item da lista de faltas: o foco vai à matéria escolhida', async ({ page, app }) => {
+  await page.setViewportSize({ width: 800, height: 900 });
+  await app.semear({ concluir: true });
+  await page.goto(app.url);
+  await botao(page, 'Editar cadastro').click();
+  await materiaSemNome(page, '10');
+  await peso(page, 'nova matéria').focus();
+  await novaLinha(page);
+  await page.keyboard.type('Redação');
+  await botao(page, 'Salvar edital').click();
+  await expect(page.locator('#faltas')).toBeFocused();
+  await peso(page, 'nova matéria').fill('');
+  await nomeMateria(page).nth(2).focus();
+  await clicarComMouse(page, page.locator('#faltas').getByRole('button', { name: /Redação.*peso/ }));
+  await expect(peso(page, 'Redação')).toBeFocused();
+  await expect(nomeMateria(page)).toHaveCount(3);
+});
+
+test.describe('com toque', () => {
+  test.use({ hasTouch: true });
+  test('E08-REQ-25: linha vazia ou peso "0" e um toque só no botão', async ({ page, app }) => {
+    const tocar = async (alvo: Locator) => {
+      await alvo.scrollIntoViewIfNeeded();
+      const c = (await alvo.boundingBox())!;
+      await page.touchscreen.tap(c.x + c.width / 2, c.y + c.height / 2);
+    };
+    await comLinhaVazia(page, app, 'conferência');
+    const antes = await nomeMateria(page).last().getAttribute('id');
+    await tocar(botao(page, 'Adicionar matéria'));
+    await expect.poll(() => nomeMateria(page).last().getAttribute('id')).not.toBe(antes);
+    await expect(nomeMateria(page)).toHaveCount(4);
+    await expect(nomeMateria(page).last()).toBeFocused();
+    await tocar(botao(page, 'Usar este edital'));
+    await expect(barra(page)).toContainText('Edital importado: 3 matérias');
+    expect(await nomesNaTela(page)).toEqual(AS_TRES);
+    await peso(page, 'Informática').fill('0');
+    await tocar(botao(page, 'Continuar para data da prova'));
+    await expect(titulo(page)).toHaveText('Quando é a prova?');
+  });
+});
+
+test('E08-REQ-25: linha vazia e um clique em "Continuar para data da prova"', async ({ page, app }) => {
+  await comLinhaVazia(page, app, 'tela do edital');
+  await clicarComMouse(page, botao(page, 'Continuar para data da prova'));
+  await expect(titulo(page)).toHaveText('Quando é a prova?');
+  await botao(page, 'Voltar').click();
+  await expect.poll(() => nomesNaTela(page)).toEqual(AS_TRES);
+});
+
+test('E08-REQ-25: linha vazia e um clique em "Salvar edital", numa aba, em "Descartar alterações" e em "Voltar à tela inicial"', async ({ page, app }) => {
+  await page.setViewportSize({ width: 800, height: 900 });
+  await app.semear({ concluir: true });
+  await page.goto(app.url);
+  await botao(page, 'Editar cadastro').click();
+  const DUAS = ['Língua Portuguesa', 'Direito Administrativo'];
+  await peso(page, 'Direito Administrativo').fill('30');
+  await novaLinha(page);
+  const [r] = await Promise.all([
+    page.waitForRequest((q) => q.method() === 'PUT'),
+    clicarComMouse(page, botao(page, 'Salvar edital')),
+  ]);
+  expect(r.postDataJSON().edital.map((m: any) => m.nome)).toEqual(DUAS);
+  await expect(page.getByText('Alterações salvas.')).toBeVisible();
+  await page.waitForTimeout(150);
+  await expect(page.getByText('Alterações salvas.')).toBeVisible();
+  expect(await nomesNaTela(page)).toEqual(DUAS);
+
+  await novaLinha(page);
+  await clicarComMouse(page, page.getByRole('tab', { name: /^Data da prova/ }));
+  await expect(page.getByRole('tab', { name: /^Data da prova/ })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tab', { name: 'Edital', exact: true })).toBeVisible(); // sem "(não salvo)"
+  await page.getByRole('tab', { name: 'Edital', exact: true }).click();
+  expect(await nomesNaTela(page)).toEqual(DUAS);
+
+  await peso(page, 'Direito Administrativo').fill('40');
+  await novaLinha(page);
+  await clicarComMouse(page, botao(page, 'Descartar alterações'));
+  await expect(peso(page, 'Direito Administrativo')).toHaveValue('30');
+  expect(await nomesNaTela(page)).toEqual(DUAS);
+
+  // Só a linha vazia não é alteração: sai sem perguntar.
+  await novaLinha(page);
+  await clicarComMouse(page, botao(page, 'Voltar à tela inicial'));
+  await expect(botao(page, 'Editar cadastro')).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
 test('E08-REQ-04: sem rede nenhuma, dá para colar, montar, corrigir e usar; depois, o primeiro acesso segue até o ciclo', async ({ page, app }) => {
   await page.goto(app.url);
   await expect(entrada(page)).toBeVisible();
