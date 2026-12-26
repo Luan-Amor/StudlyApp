@@ -367,7 +367,7 @@ conferir([
   ['D236: …e "Noções Básicas de Português"', '1. Noções Básicas de Português: Crase.⏎2. Informática: Redes.', `**Noções Básicas de Português** (Base): Crase *(=)*<br>${REDES}`],
 ]);
 
-// Correção 8.5: um teste por condição das D246, D247 e D252 a D256 (D261).
+// Correção 8.5: um teste por condição das D246, D247, D252, D253, D256 e D265 a D267. As D254 e D255 estão nos casos 122 a 126.
 conferir([
   ['D246: o número sozinho na linha anda a conta com o texto da linha de baixo', '1. Língua Portuguesa: Crase.⏎2.⏎Atualidades.⏎3. Informática: Redes.', '**Língua Portuguesa** (Base): Crase / Atualidades *(=)*<br>**Informática**: Redes *(=)*'],
   ['D246: número seguido de minúscula não anda a conta', '1. Língua Portuguesa: Crase, em no mínimo⏎2 textos.⏎3. Verbo: tempos.⏎2. Informática: Redes.', '**Língua Portuguesa** (Base): Crase, em no mínimo / 2 textos / Verbo: tempos *(=)*<br>**Informática**: Redes *(=)*'],
@@ -380,9 +380,13 @@ conferir([
   ['D252: o título com conteúdo na linha continua matéria', 'Informática: Redes⏎1. Língua Portuguesa: Crase.⏎2. Direito Penal: Crime.', '**Informática**: Redes / Língua Portuguesa: Crase / Direito Penal: Crime *(=)*'],
   ['D253: logo abaixo de título de seção, o número é de matéria', 'ANEXO⏎1 Língua Portuguesa: Crase.⏎2 Informática: Redes.', '**Língua Portuguesa** (Base): Crase *(=)*<br>**Informática**: Redes *(=)*<br>Fora: ANEXO'],
   ['D253: …e anda a conta', 'ANEXO⏎1 Atualidades.⏎2 Língua Portuguesa: Crase.⏎3 Informática: Redes.', '**Língua Portuguesa** (Base): Crase *(=)*<br>**Informática**: Redes *(=)*<br>Fora: ANEXO / 1 Atualidades.'],
-  ['D265: …e também depois de "cargo A", que não pede número', '1 Língua Portuguesa: redação oficial, atribuições do cargo A⏎2 Informática: Redes.', '**Língua Portuguesa** (Base): Redação oficial, atribuições do cargo A *(=)*<br>**Informática**: Redes *(=)*'],
+  ['D265: "cargo A" no fim da linha não pede o número de baixo', '1 Língua Portuguesa: redação oficial, atribuições do cargo A⏎2 Informática: Redes.', '**Língua Portuguesa** (Base): Redação oficial, atribuições do cargo A *(=)*<br>**Informática**: Redes *(=)*'],
+  ['D266: "número" no fim do conteúdo não pede o número de baixo', '1 Língua Portuguesa: flexão de gênero e número⏎2 Informática: Redes.', '**Língua Portuguesa** (Base): Flexão de gênero e número *(=)*<br>**Informática**: Redes *(=)*'],
+  ['D267: "1. Conhecimentos Específicos" abaixo do título de cargo, depois de matéria, é título', '1. Língua Portuguesa: Crase.⏎Cargo 1: Analista⏎1. Conhecimentos Específicos⏎1. Direito Penal: Crime.⏎2. Direito Civil: Bens.', '**Língua Portuguesa** (Base): Crase *(=)*<br>**Direito Penal**: Crime *(=)*<br>**Direito Civil**: Bens *(=)*<br>Fora: Cargo 1: Analista / 1. Conhecimentos Específicos'],
+  ['D238/D261: o item "01" também é numeração própria da matéria', '01. Língua Portuguesa: Crase.⏎02. Informática:⏎01. Redes.⏎02. Dados: tipos.⏎03. Direito Penal: Crime.', '**Língua Portuguesa** (Base): Crase *(=)*<br>**Informática**: Redes / Dados: tipos *(=)*<br>**Direito Penal**: Crime *(=)*'],
   ['D246: a conta anda também depois de matéria sem número', 'Módulo I – Língua Portuguesa⏎Crase.⏎2. Conhecimentos Básicos:⏎3. Atualidades.⏎4. Informática: Redes.', '**Língua Portuguesa** (Base): Crase *(=)*<br>**Informática**: Redes *(=)*<br>Fora: 2. Conhecimentos Básicos: / 3. Atualidades.'],
   ['D256: subitens numerados de um item só com símbolos viram assuntos', 'PORTUGUÊS⏎1 Crase.⏎2 “...”.⏎2.1 Reticências.⏎2.2 Supressão.', '**Português** (Base): Crase / Reticências / Supressão *(=)*'],
+  ['D256: …e a matéria que só tem esse item não vai para "Fora"', 'PORTUGUÊS⏎...: reticências; supressão.', '**Português** (Base): Reticências / Supressão *(=)*'],
 ]);
 
 test('E08-REQ-05: texto vazio ou só com espaços não tem matéria nem parte de fora', () => {

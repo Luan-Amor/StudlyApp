@@ -61,6 +61,7 @@
 - source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/tickets/story-ler-mais-formas-de-edital-e-manter-a-linha-em-preenchimento-plan.md`
   summary: Reconhecer "Todos os cargos", sem ponto, logo acima de "1. …", como linha solta, e não como matéria.
   evidence: Rodado: "NÍVEL MÉDIO" com duas matérias numeradas e, depois, "NÍVEL SUPERIOR", "Todos os cargos" e "1. …": a linha vira matéria com título próprio, a segunda leitura não acontece e as matérias do primeiro nível ficam em "Fora", à vista. É a regra da D205, anterior à história. É a de maior efeito das adiadas (D250; app/shared/importar.ts, lerTitulo; revisão de acompanhamento da história 8.3, 2026-12-26).
+  resolved: 2026-12-26, épico 8 (D252, correção 8.5) — a linha em minúsculas logo acima de "1. Língua Portuguesa: …" vai para "Fora", e as numeradas são matérias (caso 115).
 - source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/tickets/story-ler-mais-formas-de-edital-e-manter-a-linha-em-preenchimento-plan.md`
   summary: Decidir o que fazer com a linha de uma matéria que não traz conta própria no meio de matérias que trazem.
   evidence: Rodado: "1. Língua Portuguesa: 1. Crase. 2. Vírgula.", "2. Atualidades: fatos.", "3. Informática: 1. Redes.": a conta não anda, pela letra da D238, e as matérias seguintes entram na primeira (D250; app/shared/importar.ts, separarMaterias e lerNumerada; revisão de acompanhamento da história 8.3, 2026-12-26).
@@ -151,3 +152,12 @@
 - source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/tickets/bug-trocar-o-edital-em-partes-e-mudar-a-tela-durante-salvar-plan.md`
   summary: Atualizar o próximo bloco na tela inicial quando o usuário sai da edição antes da resposta do salvamento.
   evidence: A tela busca o bloco ao abrir, talvez antes de o servidor aplicar o salvamento, e a resposta não a faz buscar de novo; ela se acerta ao reabrir. Lido no código, não reproduzido; anterior à correção 8.4 (app/web/src/Inicio.tsx; app/web/src/App.tsx, `salvarSecao`; revisão da correção 8.4, 2026-12-26).
+- source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/tickets/bug-linha-solta-item-1-e-numero-de-titulo-na-leitura-numerada-plan.md`
+  summary: Aceitar uma linha entre parênteses entre o título em minúsculas e as matérias numeradas.
+  evidence: Rodado: "Conteúdo Programático:", "(comum a todos)" e "1. Língua Portuguesa: …" dão só a matéria "Conteúdo Programático", com as outras como assuntos. Já era assim antes da correção 8.5 (D252; app/shared/importar.ts, `lerTitulo`; revisão da correção 8.5, 2026-12-26).
+- source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/tickets/bug-linha-solta-item-1-e-numero-de-titulo-na-leitura-numerada-plan.md`
+  summary: Manter como matéria a linha solta em minúsculas quando as numeradas embaixo não podem ser matérias.
+  evidence: Rodado: "1. Língua Portuguesa: 1. Crase.", "Comunicação", "1. Português: variação." e "2. Redação: Coesão.": as três últimas linhas vão para "Fora", à vista. Antes da correção 8.5, "Comunicação" ficava, e a primeira linha ia para "Fora" (D232 e D252; app/shared/importar.ts, `lerTitulo` e `lerNumerada`; revisão da correção 8.5, 2026-12-26).
+- source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/tickets/bug-linha-solta-item-1-e-numero-de-titulo-na-leitura-numerada-plan.md`
+  summary: Ler "1. Conhecimentos Específicos" logo abaixo de "2. Informática:" como item dela.
+  evidence: Rodado: vira título de seção, e "2. Informática:" vai para "Fora". Já era assim antes da correção 8.5 (D254 e D255; app/shared/importar.ts, `lerTitulo`; revisão da correção 8.5, 2026-12-26).

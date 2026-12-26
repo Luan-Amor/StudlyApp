@@ -956,7 +956,7 @@ Nenhuma decisão muda o esquema do banco nem a API: a leitura roda no navegador,
 
 ## D253 — Número que é da palavra que acabou a linha de cima
 - Data: 2026-12-26 · Marcação: segura · Ticket: correção B (R5)
-- (Palavras de ligação da lista não contam: D265.)
+- (Estreitada pela D266: só "Título", sem a exceção de título de seção.)
 - Pergunta: Em "…, Título⏎3 Municípios: competências.", o 3 é de matéria?
 - Decisão: **Não**, se a linha de cima acaba em palavra que pede número ("Título", "nº", "Lei"; a lista `REFERENCIA`, que já existe) e o número vem **sem** ponto, parêntese ou traço. A linha também não anda a conta. Logo abaixo de título de seção, a regra não vale. Fora isso, a D245 fica.
 - Motivo: Hoje nasce a matéria "Municípios", e a verdadeira número 3 se perde.
@@ -988,6 +988,7 @@ Nenhuma decisão muda o esquema do banco nem a API: a leitura roda no navegador,
 
 ## D255 — "2. Conhecimentos…" sozinho na linha: só os específicos
 - Data: 2026-12-26 · Marcação: revisar · Ticket: correção B (R8, R9)
+- ("Matéria aberta" quer dizer que alguma já abriu no texto: D267.)
 - Pergunta: Que nomes "Conhecimentos…", numerados e sem dois-pontos, são título de seção?
 - Decisão: Só **"Conhecimentos Específicos"**, e só depois de uma matéria aberta. "Básicos" e "Gerais" numerados e sem dois-pontos voltam a ser item. No alto do texto, a linha segue a regra comum e fica em "Fora". Estreita a D247.
 - Motivo: A regra larga estragava textos comuns, e a forma protegida pela D247 é a dos específicos. Resolve R8 e R9 com uma exceção menor.
@@ -1132,9 +1133,27 @@ Nenhuma decisão muda o esquema do banco nem a API: a leitura roda no navegador,
 
 ## D265 — "Cargo A" não pede número
 - Data: 2026-12-26 · Marcação: segura · Ticket: correção 8.5
+- (A separação da lista em duas foi substituída pela D266; o resultado continua.)
 - Pergunta: A lista `REFERENCIA`, que a D253 usa, também traz palavras de ligação ("e", "de", "a"). Elas valem ali?
-- Decisão: **Não.** Na D253 contam só as palavras de lei, artigo ou parte de um texto ("Título", "nº", "Lei", "Anexo"). Na numeração dos itens (D205, parte 4), a lista inteira continua valendo.
-- Motivo: "a" casava com a letra de "cargo A", e a matéria "2 Informática: …" logo abaixo se perdia; antes da D253 era lida certo. A linha que acaba em preposição, artigo ou "e" já impede matéria por outra regra (D223 e D238).
-- Descartadas: excluir a letra de ordem com mais uma condição — mesma leitura com uma exceção a mais.
-- Fontes: app/shared/importar.ts (`PEDE_NUMERO`, `PEDE_DATA`, `numeroDaPalavraAcima`); teste "D265" em app/shared/importar.test.ts.
-- Para trocar: juntar as duas listas.
+- Decisão: **Não.** "2 Informática: …" abaixo de "…atribuições do cargo A" é matéria.
+- Motivo: "a" casava com a letra do cargo, e a matéria se perdia; antes da D253 era lida certo.
+- Fontes: teste "D265" em app/shared/importar.test.ts.
+- Para trocar: a palavra aceita em `numeroDoTituloAcima`.
+
+## D266 — Só "Título" pede o número da linha de baixo
+- Data: 2026-12-26 · Marcação: segura · Ticket: correção 8.5
+- Pergunta: Na D253, a lista traz palavras que também fecham conteúdo comum ("flexão de gênero e número", "costume, lei"). Manter?
+- Decisão: **Não.** A regra da D253 vale só para a palavra **"Título"**. Sai também a exceção "logo abaixo de título de seção", que só servia para "ANEXO". Na numeração dos itens (D205, parte 4), a lista `REFERENCIA` continua inteira.
+- Motivo: Com a lista inteira, "1 Língua Portuguesa: …número⏎2 Informática: Redes.⏎3 Ética: Valores." virava uma matéria só, sem nada em "Fora"; antes da D253 eram três. Sem as outras palavras, a leitura volta a ser a de antes, e sai uma condição.
+- Limites aceitos: "…, Capítulo⏎3 Municípios: competências." (também Seção, Anexo, "Lei nº") abre a matéria "Municípios", como antes da correção 8.5. Matéria que acabe em "título" sem ponto, seguida de numerada sem ponto, ainda engole as seguintes.
+- Descartadas: manter a lista — perda calada em conteúdo comum; manter "Título", "nº", "art." e "§" — guarda a exceção de seção por um ganho sem caso real.
+- Fontes: app/shared/importar.ts (`numeroDoTituloAcima`, `lerNumerada`, `separarMaterias`); casos 119 a 121; teste "D266".
+- Para trocar: acrescentar a palavra à expressão. Com "nº" ou "Anexo", a exceção de título de seção precisa voltar.
+
+## D267 — "Conhecimentos Específicos" numerado abaixo de título de cargo
+- Data: 2026-12-26 · Marcação: segura · Ticket: correção 8.5
+- Pergunta: A D255 pede matéria aberta. Em "1. Língua Portuguesa: …⏎Cargo 1: Analista⏎1. Conhecimentos Específicos", nenhuma está aberta. É título?
+- Decisão: **Sim.** Basta já ter aberto alguma matéria no texto, que é a letra do BUG-04 ("depois de matéria"). No alto do texto, nada muda (caso 123).
+- Motivo: Com matéria aberta exigida, "Cargo 1: Analista" virava matéria e engolia as específicas; antes da correção 8.5 eram lidas certo.
+- Fontes: app/shared/importar.ts (`lerTitulo`, `temMateria`); casos 108, 123 e 125; teste "D267".
+- Para trocar: a condição em `lerTitulo`.
