@@ -4,6 +4,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { agoraLocal } from '../shared/cadastro.ts';
 import {
+  aplicarFalha,
   aplicarLeitura,
   FOCO_MIN,
   PAUSA_MIN,
@@ -15,6 +16,7 @@ import {
   type BlocoContado,
   type Cronometro,
   type ModoCronometro,
+  type MudancaDeUso,
   type Pausa,
 } from '../shared/cronometro.ts';
 
@@ -70,7 +72,16 @@ export function iniciarCronometro(db: DatabaseSync, blocoId: number, iniciadoEm:
 /** Põe o cronômetro em dia com uma leitura do uso do computador, feita em `em`: o último uso foi em `sinal`. */
 export function aplicarUso(db: DatabaseSync, blocoId: number, b: BlocoContado, em: Date, sinal: Date): void {
   const a = achar(db, blocoId, b.iniciadoEm);
-  const mudanca = a && aplicarLeitura(a.cronometro, b, a.sinalEm, em, sinal);
+  if (a) gravarMudanca(db, a, aplicarLeitura(a.cronometro, b, a.sinalEm, em, sinal));
+}
+
+/** O mesmo com a leitura que falhou em `em`; `semDeteccao`: já são três ou mais seguidas (D101). */
+export function aplicarFalhaDeUso(db: DatabaseSync, blocoId: number, b: BlocoContado, em: Date, semDeteccao: boolean): void {
+  const a = achar(db, blocoId, b.iniciadoEm);
+  if (a) gravarMudanca(db, a, aplicarFalha(a.cronometro, b, a.sinalEm, em, semDeteccao));
+}
+
+function gravarMudanca(db: DatabaseSync, a: Achado, mudanca: MudancaDeUso | null): void {
   if (!mudanca) return;
   const { sinalEm, fechar, novas } = mudanca;
   if (fechar !== undefined) fecharPausa(db, a.id, fechar);

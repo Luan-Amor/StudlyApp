@@ -28,10 +28,10 @@ async function portaLivre(): Promise<number> {
 
 /**
  * Sobe `node server/index.ts` (o mesmo do `npm start`, telas já geradas) num banco dado. Com `hora`, sobe o
- * servidor de `servidor-relogio.ts`, que só muda de hora quando o teste manda.
+ * servidor de `servidor-relogio.ts`, que só muda de hora quando o teste manda. Sem `porta`, usa uma livre.
  */
-export async function subir(dbPath: string, hora?: Date, cenario?: Cenario): Promise<Servidor> {
-  const porta = await portaLivre();
+export async function subir(dbPath: string, hora?: Date, cenario?: Cenario, porta?: number): Promise<Servidor> {
+  porta ??= await portaLivre();
   const filho: ChildProcess = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', ...(hora ? ['e2e/servidor-relogio.ts', String(hora.getTime()), JSON.stringify(cenario)] : ['server/index.ts'])], {
     cwd: APP,
     env: { ...process.env, PORT: String(porta), STUDLY_DB: dbPath },

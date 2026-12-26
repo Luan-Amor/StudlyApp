@@ -3,16 +3,16 @@ title: 'Falha ao ler o uso ou ao salvar grava o tempo errado'
 type: bugfix
 ticket: '4'
 created: '2026-12-25'
-status: in-progress
+status: built
 baseline_revision: '02fc9187e4b478ec8fd129c427bd991e15d9c054'
 route: 'full'
 route_source: 'auto'
 risk: 'medium'
-review: ''
-review_source: ''
-lenses_ran: []
+review: thorough
+review_source: pinned
+lenses_ran: [blind-hunter, edge-case-hunter, verification-gap, intent-alignment]
 review_loop_iteration: 0
-followup_review_recommended: false
+followup_review_recommended: true
 context:
   - _bmad-output/initiative-app-estudos-concursos/tickets/epic-cronometro/tickets/bug-falha-ao-ler-o-uso-ou-ao-salvar-grava-o-tempo-errado.md
   - _bmad-output/initiative-app-estudos-concursos/tickets/epic-cronometro/epic-cronometro-retrospective.md
@@ -110,15 +110,15 @@ Caminhos a partir de `app/`, conferidos em `02fc918`.
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `shared/cronometro.ts`, `server/cronometro.ts`, `server/uso.ts` -- repetir a leitura e aplicar a falha (Design Notes, R1)
-- [ ] `server/registro.ts` -- gravar o menor; não comparar o tempo no pedido repetido (R2, servidor)
-- [ ] `shared/cronometro.ts`, `web/src/Registro.tsx`, `web/src/Inicio.tsx` -- soltar o campo (R2, tela)
-- [ ] `web/src/lembrete.ts`, `web/src/Inicio.tsx` -- hora da falha do clique, em todas as abas (R3)
-- [ ] `e2e/uso-simulado.ts`, `e2e/app.ts`, `e2e/servidor.ts` -- o mínimo para falhar só a primeira tentativa e reabrir na mesma porta, sem mudar o que os testes atuais recebem
-- [ ] `server/uso.test.ts`, `server/pomodoro.test.ts`, `server/cronometro.test.ts`, `shared/cronometro.test.ts`, `e2e/inatividade.spec.ts`, `e2e/cronometro.spec.ts` -- cada linha da matriz, com o id BUG no nome; adaptar só os dois testes nomeados
-- [ ] `e2e/pomodoro.spec.ts` -- teste instável (Design Notes)
-- [ ] `_bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md` -- os quatro trechos de "Documento de arquitetura" do ticket, com o texto exato dele
-- [ ] Comentários do código que descrevem a regra antiga (D69, D83, `fixo`) -- atualizar
+- [x] `shared/cronometro.ts`, `server/cronometro.ts`, `server/uso.ts` -- repetir a leitura e aplicar a falha (Design Notes, R1)
+- [x] `server/registro.ts` -- gravar o menor; não comparar o tempo no pedido repetido (R2, servidor)
+- [x] `shared/cronometro.ts`, `web/src/Registro.tsx`, `web/src/Inicio.tsx` -- soltar o campo (R2, tela)
+- [x] `web/src/lembrete.ts`, `web/src/Inicio.tsx` -- hora da falha do clique, em todas as abas (R3)
+- [x] `e2e/uso-simulado.ts`, `e2e/app.ts`, `e2e/servidor.ts` -- o mínimo para falhar só a primeira tentativa e reabrir na mesma porta, sem mudar o que os testes atuais recebem
+- [x] `server/uso.test.ts`, `server/pomodoro.test.ts`, `server/cronometro.test.ts`, `shared/cronometro.test.ts`, `e2e/inatividade.spec.ts`, `e2e/cronometro.spec.ts` -- cada linha da matriz, com o id BUG no nome; adaptar só os dois testes nomeados
+- [x] `e2e/pomodoro.spec.ts` -- teste instável (Design Notes)
+- [x] `_bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md` -- os quatro trechos de "Documento de arquitetura" do ticket, com o texto exato dele
+- [x] Comentários do código que descrevem a regra antiga (D69, D83, `fixo`) -- atualizar
 
 **Acceptance Criteria:**
 - BUG-33: O teste "servidor sem resposta nas trocas" deve passar 40 vezes seguidas com o computador sob carga e, com atraso de rede de 50, 150 e 300 ms no navegador, pelo menos 5 vezes em cada.
@@ -129,9 +129,62 @@ Caminhos a partir de `app/`, conferidos em `02fc918`.
 
 ## Implementation Notes
 
+- R1, R2 e R3 no código, com o documento de arquitetura e os comentários. `npm test` com os testes antigos: 454 de 456; só falharam os dois que mudam por decisão.
+- R1: `aplicarFalha` em `shared/cronometro.ts`; a hora da falha é a da última tentativa (mudou na revisão). R2: `minutosNaHora` em `shared/`, `soltarEnvio` e `envioSolto` em `Registro.tsx`; o rascunho ganhou `enviadoEm`. R3: `lembrete.clicar` devolve o que chamar na falha, e cada clique tem uma `chave`, para a falha só alterar o próprio.
+- Auxiliares: `UsoSimulado.falham` (quantas tentativas ainda falham) e `app.fechar()`/`app.abrir(hora)` (mesma porta, com as páginas abertas). Testes de unidade escritos: `uso`, `pomodoro`, `cronometro` do servidor e `cronometro` de `shared/`, 170 de 170.
+- Teste instável (BUG-33, 34): vai às 14:29 em um salto e corta o servidor, nas duas vezes, só sem busca em curso (`cortar`, contadas na página). Conferências e horários iguais. 40 de 40 seguidas sob carga (8 processos ocupando 8 núcleos, carga média de 13 a 18). Com atraso de rede de 50, 150 e 300 ms: 10 de 10 em cada. O teste antigo falhou nos três atrasos (1 de 1 em cada). Causa só no teste (BUG-35).
+- BUG-36, testes novos no código de `02fc918`: falharam, em `npm test`, os de BUG-01, 02, 04, 06, 09, 20 e 22; no e2e, os de BUG-04, 10/11, 13, 14/20, 15, 16, 18, 20, 22 e 24. Passaram lá, como esperado, BUG-05/08, 12, 19, 21/23, 25, 27, 28 e 30 a 32. `shared/cronometro.test.ts` não carrega lá: importa funções novas.
+- BUG-27 a 31, uma regra quebrada por vez, e o teste que falhou: `achar` sem o início → BUG-27; `contadoNoComeco` sem descontar as pausas → BUG-28 (e BUG-29); só a primeira troca avisa → BUG-29; sem `uso.rearmar()` na rota → BUG-30; botões sem `comDeteccao` → BUG-31.
+- Revisão: a falha passa a valer na hora da última tentativa (o computador pode dormir na primeira); `ultima` não muda. Testes novos disso, da hora da segunda tentativa, de encerrar no meio, de Pomodoro sem detecção, do menor na revisão do caderno, de `!s.ajustado` em `igual` e da `chave` do clique; cada um falha com a sua regra quebrada.
+- Na quebra do BUG-27, "devolução atendida às 15:08" falhou junto uma vez, em 11 s, com o computador carregado por outra sessão. Não se repetiu em 3 rodadas da mesma quebra, em 3 sem ela, nem nas suítes inteiras. A mensagem da falha não foi guardada, e a causa não foi provada.
+
 ## Plan Change Log
 
 ## Review Triage Log
+
+### 2026-12-26 — Review pass
+
+- verdicts: 39 findings — high 0, medium 10, low 16, false 13, maybe-false 0
+- findings:
+  - `[false]` `[reject]` intenção: o campo solta também pelo contado na hora do envio, mais do que o texto literal do BUG-14 — é o que o BUG-16 ("de vez") pede e as Design Notes dizem; `minutosNaHora` tem teste.
+  - `[low]` `[reject]` intenção: pedido preso, que só falha depois da volta, cala o aviso — é o critério da D103 (fim da pausa contra a hora da falha); servidor preso não lê o uso nem termina a pausa.
+  - `[low]` `[reject]` intenção: BUG-09 é testado pela rota, e não pela tela — a tabela do ticket pede "Teste automático"; painel e título têm e2e.
+  - `[false]` `[reject]` intenção: BUG-29 é testado na função pura — o ticket pede só que `npm test` falhe, e falhou com a regra quebrada.
+  - `[false]` `[reject]` intenção: BUG-22 não confere o texto do resumo com 20 — `textoResumo` não mostra minutos; o e2e confere o banco e "Corrigir registro".
+  - `[low]` `[reject]` intenção: BUG-23 compara só as linhas de registro — o pedido repetido volta antes de qualquer escrita em `registrar`.
+  - `[false]` `[reject]` intenção: BUG-04 em Pomodoro, 05, 06, 08, 12 e 32 são testados no servidor — é o método da tabela do ticket.
+  - `[medium]` `[patch]` intenção: nenhum teste com a primeira tentativa lenta — testes novos de `acompanharUso`: a primeira gasta 2 s, e o computador suspenso no meio.
+  - `[false]` `[reject]` intenção: as provas de BUG-27 a 31, 33 e 36 estão só no plano — é onde o ticket manda registrar.
+  - `[false]` `[reject]` intenção: o plano não trazia as suítes inteiras — rodavam durante a revisão; resultado em Auto Run Result.
+  - `[false]` `[reject]` intenção: auxiliares e2e novos — previstos nas tarefas do plano.
+  - `[medium]` `[patch]` intenção: a `chave` do clique não tem teste — mesmo conserto da lacuna de cliques em duas abas.
+  - `[low]` `[patch]` às cegas: computador suspenso durante a leitura: a falha era medida antes da suspensão — `uso.ts` aplica a falha na hora da última tentativa. Com uma tentativa só, a leitura seguinte, imediata, corrige.
+  - `[false]` `[reject]` às cegas: falha sem detecção poderia levar `sinal_em` para trás — as rotas esperam a leitura em curso antes de gravar um clique, e só há uma leitura por vez: nenhum sinal mais novo entra no meio.
+  - `[low]` `[reject]` às cegas: `foiClique` erra se a conexão cai durante a leitura, ou se o uso volta com o pedido pendente — janela de até 4 s com queda do servidor local; separar os casos pede dado novo do servidor, que a D103 descartou.
+  - `[medium]` `[patch]` às cegas: a `chave` não tem teste — e2e com cliques sobrepostos em duas abas.
+  - `[false]` `[reject]` às cegas: o mesmo segundo não teria teste próprio — BUG-25 roda com os relógios parados: fim e falha caem às 14:26:00 sempre, e não por acaso.
+  - `[medium]` `[patch]` às cegas: as duas tentativas sem teste de encerramento nem da hora da segunda — testes novos em `uso.test.ts`.
+  - `[medium]` `[patch]` às cegas: `aplicarFalha` pouco testada em Pomodoro — caso novo sem detecção do começo ao fim; as duas primeiras falhas na troca já tinham teste.
+  - `[low]` `[reject]` às cegas: rascunho de versão anterior não solta de vez — só com um envio falho guardado na aba no instante da atualização do app.
+  - `[low]` `[reject]` às cegas: `enviadoEm` e `devolvidas` sobram no rascunho solto — sem efeito: só são lidos com `fixo`, e um envio novo os troca.
+  - `[low]` `[patch]` às cegas: `fechado` só voltava a falso em `abrir` — volta sempre que o servidor sobe.
+  - `[low]` `[reject]` às cegas: `abrir` pode perder a porta para outra parte — a mesma corrida de `portaLivre`, com chance mínima; reservar a porta pede mecanismo novo.
+  - `[low]` `[reject]` às cegas: `contarBuscas` poderia parar de contar se a chamada mudasse — o teste voltaria a falhar à vista, sem aprovar nada errado.
+  - `[low]` `[reject]` às cegas: `falhaAoSalvar` com o mesmo nome em dois arquivos — funções locais, sem uso cruzado.
+  - `[false]` `[reject]` às cegas: o plano sem a verificação final — achado sobre o plano, escrito antes do fim.
+  - `[false]` `[reject]` às cegas: metadados da revisão antes da triagem — achado sobre o plano, em revisão naquele momento.
+  - `[low]` `[reject]` às cegas: a arquitetura não descreve a soltura do campo nem a D103 — o ticket fixa os quatro trechos; o resto está em `decisoes-autonomas.md`.
+  - `[low]` `[reject]` borda: o próprio clique que falhou é o último uso: fim no mesmo segundo cala a volta — a igualdade a favor do clique é o que separa o BUG-25; só ocorre se o usuário não mexer em nada depois de clicar.
+  - `[low]` `[reject]` borda: a pausa terminou antes do clique, sem a tela saber — a D103 avisa a que termina depois da falha; a janela é a de uma busca, 10 s.
+  - `[false]` `[reject]` borda: outra aba vê a volta com o clique pendente, e depois chega a falha — essa pausa terminou antes da falha: pela D103, não avisa.
+  - `[low]` `[reject]` borda: aba recarregada com o clique pendente — já era assim antes; pedido local dura no máximo 4 s.
+  - `[low]` `[patch]` borda: computador suspenso durante a leitura — o mesmo de cima.
+  - `[false]` `[reject]` borda: sem `primeiraFalha`, três falhas às 14:24:40, 14:24:59 e 14:25:00 pausam — é o BUG-04 ao pé da letra (5 min desde o ponto de medida), que prevalece sobre o BUG-08.
+  - `[medium]` `[patch]` lacunas: Pomodoro com três ou mais falhas — caso novo até 15:06.
+  - `[medium]` `[patch]` lacunas: o menor tempo no bloco de revisão — teste com 12 pedidos e 10 contados.
+  - `[medium]` `[patch]` lacunas: pedido repetido contra sessão ajustada — teste com 30 digitados e 36 contados.
+  - `[medium]` `[patch]` lacunas: falha atrasada de um clique depois do clique de outra aba — e2e novo.
+  - `[medium]` `[patch]` lacunas: encerrar no meio da leitura não conferia `pausa` nem as tentativas — comparação e caso novos.
 
 ## Design Notes
 
@@ -168,3 +221,34 @@ Com menos de 5 min, as duas primeiras falhas não gravam nada, nem a troca do Po
 
 **Manual checks:**
 - `git diff` de `server/db/schema.sql` e `package.json` vazio; quatro trechos da arquitetura idênticos aos do ticket.
+
+## Auto Run Result
+
+Status: built
+
+**Resumo.** Leitura do uso que falha é repetida, pode pausar por inatividade e nunca termina uma pausa (R1). O tempo do envio que falhou solta ao devolver tempo, com o contado menor ou em "Voltar", e o servidor grava o menor entre o enviado e o contado (R2). Só cala "Cronômetro de volta" o clique que terminou a pausa (R3). R5 e R7 ganharam testes, e o teste instável do Pomodoro foi corrigido na causa, que era do teste.
+
+**Arquivos.**
+- `app/shared/cronometro.ts`: `aplicarFalha` e `minutosNaHora`.
+- `app/server/uso.ts`, `app/server/cronometro.ts`: a repetição da leitura e a gravação da falha.
+- `app/server/registro.ts`: o menor tempo e a comparação do pedido repetido.
+- `app/web/src/Registro.tsx`, `Inicio.tsx`, `lembrete.ts`: soltar o campo e a hora da falha do clique, em todas as abas.
+- `app/e2e/app.ts`, `servidor.ts`, `uso-simulado.ts`: fechar e abrir o app na mesma porta; falhar só as próximas tentativas.
+- `app/server/uso.test.ts`, `pomodoro.test.ts`, `cronometro.test.ts`, `app/shared/cronometro.test.ts`, `app/e2e/inatividade.spec.ts`, `cronometro.spec.ts`, `pomodoro.spec.ts`: os testes do ticket e os da revisão.
+- `decisao-tecnologia-e-dados.md`: os quatro trechos do ticket.
+
+**Revisão.** 39 achados de quatro revisores: 0 altos, 10 médios, 16 baixos, 13 falsos. Corrigidos 13 achados, reunidos em 8 consertos: um no código do app (a hora da falha é a da última tentativa), um em auxiliar de teste e seis de testes que faltavam. Nenhum adiado. Os 26 rejeitados estão, com o motivo, em Review Triage Log.
+
+**Nova revisão recomendada: sim**, pela regra (mais de um conserto médio; por gravidade: 0 altos, 6 médios, 2 baixos). Os médios eram só falta de teste, e cada teste novo falha com a sua regra quebrada. Risco não verificado: a mudança em `fazerLeitura` e os testes novos entraram depois da revisão e não foram lidos por outro revisor.
+
+**Verificação, no código final.**
+- `npm run typecheck`: sem erros.
+- `npm test`: 488 de 488, 0 pulados.
+- `npx vite build` e e2e em três partes: 111, 93 e 71; 275 de 275, 0 pulados, sem repetição. Antes dos consertos da revisão, 274 de 274.
+- `schema.sql` e `package.json` sem mudança. BUG-38: só os dois testes nomeados mudaram de expectativa; "encerrar abandona a leitura em curso" passou a comparar também `pausa`.
+- BUG-27 a 31, BUG-33 e BUG-36: em Implementation Notes.
+
+**Riscos que ficam.**
+- As 40 rodadas sob carga e as de atraso de rede são de antes dos consertos em `uso.ts` e `e2e/app.ts`; o teste não mudou desde então e passou na rodada final.
+- A leitura lenta de verdade (`gdbus` sem responder, até 4 s) só foi testada com leitor simulado.
+- Pedido de clique preso que só falha depois da volta não avisa "Cronômetro de volta": é o critério da D103.

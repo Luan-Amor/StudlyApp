@@ -28,13 +28,16 @@ export interface Rascunho extends DoBloco, Record<CampoTexto, string> {
   tempo: string | null;
   /**
    * Só com cronômetro: o tempo está fixo sem o usuário ter mexido nele, então continua a ser o contado.
-   * `envio`: o do primeiro envio, que falhou. `correcao`: o gravado, até o cronômetro voltar a contar.
+   * `envio`: o do primeiro envio, que falhou, até uma pausa ser devolvida, o contado ficar menor ou "Voltar" (D102).
+   * `correcao`: o gravado, até o cronômetro voltar a contar.
    */
   fixo?: 'envio' | 'correcao';
   /** Com `correcao`: a parada a que o tempo gravado pertence. Outra parada é de outra aba, que contou mais. */
   paradoEm?: string | null;
-  /** Com `correcao`: quantas pausas já tinham sido devolvidas. Outro número: "Eu estava estudando" mudou o contado. Ausente = 0. */
+  /** Quantas pausas já tinham sido devolvidas quando o tempo ficou fixo. Outro número: "Eu estava estudando" mudou o contado. Ausente = 0. */
   devolvidas?: number;
+  /** Com `envio`: a hora dele, em milissegundos. */
+  enviadoEm?: number;
   comeco: Comeco;
   topico: number | null;
 }
@@ -105,6 +108,8 @@ export const rascunhoGravado = ({ id, iniciadoEm }: DoBloco, v: ValoresGravados,
   comeco: v.comeco,
   topico: v.topico,
 });
+/** "Voltar": o tempo do envio que falhou deixa de valer, e o campo segue o cronômetro (D102). O digitado e o da correção ficam. */
+export const soltarEnvio = (r: Rascunho): Rascunho => (r.fixo === 'envio' ? { ...r, tempo: null, fixo: undefined } : r);
 export function lerRascunho(): Rascunho | null {
   const r = ler<Rascunho>(RASCUNHO, (v) => [v.feitas, v.certas, v.chute, v.consulta].every((x) => typeof x === 'string'));
   // Uma versão anterior guardava sem as refeitas.
@@ -155,6 +160,8 @@ export interface TempoContado {
   paradoEm: string | null;
   /** Quantas pausas foram devolvidas. */
   devolvidas: number;
+  /** Os minutos contados numa hora que já passou, com as pausas conhecidas agora. */
+  naHora(hora: Date): number;
 }
 
 interface Props {
@@ -194,7 +201,16 @@ export function Registro({ bloco, topicos, agora, contado, rascunho: r, enviando
    */
   const contouMais =
     !!contado && (contado.paradoEm === null || (!!r.paradoEm && contado.paradoEm !== r.paradoEm) || contado.devolvidas !== (r.devolvidas ?? 0));
-  const segue = r.tempo === null || (r.fixo === 'correcao' && contouMais);
+  /**
+   * O envio falhou, e o tempo dele deixou de ser o contado: uma pausa foi devolvida, ou apareceu uma ausência. Sai sempre do
+   * que está guardado, e a pausa descoberta fica no banco: depois de solto, o campo não volta a ficar fixo sozinho.
+   */
+  const envioSolto =
+    !!contado &&
+    (contado.devolvidas !== (r.devolvidas ?? 0) ||
+      contado.minutos < Number(r.tempo) ||
+      (r.enviadoEm !== undefined && contado.naHora(new Date(r.enviadoEm)) < Number(r.tempo)));
+  const segue = r.tempo === null || (r.fixo === 'correcao' && contouMais) || (r.fixo === 'envio' && envioSolto);
   const tempo = segue ? String(contado ? contado.minutos : tempoPronto(r.iniciadoEm, bloco.duracao, agora)) : r.tempo!;
   const comeco = bloco.leitura ? r.comeco : 'direto';
   const refeitas = bloco.revisao ? { refeitas: r.refeitas, refeitasCertas: r.refeitasCertas } : {};
@@ -224,10 +240,12 @@ export function Registro({ bloco, topicos, agora, contado, rascunho: r, enviando
     e.preventDefault();
     if (enviando) return;
     if (Object.keys(erros).length) return recusar();
-    // O tempo mostrado fica fixo a partir do envio, mesmo que ele falhe (D29).
+    // O tempo mostrado fica fixo a partir do envio, mesmo que ele falhe (D29); com cronômetro, só até `envioSolto` (D102).
     // Fixo pela correção, continua assim: "Continuar" ainda o faz seguir o cronômetro (E07-REQ-19).
     const fixo = !semMexer ? undefined : r.fixo === 'correcao' && !segue ? 'correcao' : 'envio';
-    aoMudar({ ...r, tempo, ...(contado ? { fixo } : {}) });
+    // Uma nova tentativa com o campo ainda fixo mantém a hora do primeiro envio.
+    const envio = contado && fixo === 'envio' && segue ? { enviadoEm: Date.now(), devolvidas: contado.devolvidas } : {};
+    aoMudar({ ...r, tempo, ...(contado ? { fixo } : {}), ...envio });
     const { id, iniciadoEm, topico } = r;
     const pedido: PedidoRegistro = { id, iniciadoEm, ...refeitas, feitas, certas, chute, consulta, tempo, topico };
     if (bloco.leitura) pedido.comeco = comeco;

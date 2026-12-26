@@ -144,7 +144,8 @@ function igual(c: Cadastro, s: Sessao, p: PedidoRegistro, n: Numeros): boolean {
     n.certas === s.certas &&
     n.chute === s.chutes &&
     n.consulta === s.consultadas &&
-    n.tempo === s.minutos
+    // Contado pelo cronômetro nas duas vezes: vale o que o servidor contou, e a tela pode já mostrar outro (D102).
+    ((!s.ajustado && p.tempoContado === true) || n.tempo === s.minutos)
   );
 }
 
@@ -221,14 +222,15 @@ export function registrar(db: DatabaseSync, pedido: unknown, agora: Date): Proxi
     // Os registros entram antes de o ciclo ser posto em dia: o ciclo seguinte já os vê.
     const inicio = pedido.iniciadoEm ?? agoraLocal(agora);
     // Medido antes de parar o cronômetro e de o ciclo mudar a duração de um parcial. O servidor não
-    // acredita em um tempo maior do que contou, mas também não o recusa (D83).
+    // acredita em um tempo maior do que contou: grava o menor (D102). A tela pode não saber ainda de uma pausa.
     const { cronometro } = atual.estado;
     const contado = { iniciadoEm: inicio, duracao: bloco.duracao };
-    const aceito = cronometro && pedido.tempoContado === true && n.tempo <= minutosContados(cronometro, contado, agora);
+    const aceito = cronometro && pedido.tempoContado === true;
+    const tempo = aceito ? Math.min(n.tempo, minutosContados(cronometro, contado, agora)) : n.tempo;
     if (cronometro) pararCronometro(db, bloco.id, contado, agora);
     const partes = bloco.revisao
-      ? [{ atividade: 'revisao', minutos: n.tempo }]
-      : dividirMinutos(bloco, pedido.comeco ?? 'direto', n.feitas, n.tempo);
+      ? [{ atividade: 'revisao', minutos: tempo }]
+      : dividirMinutos(bloco, pedido.comeco ?? 'direto', n.feitas, tempo);
     const refeitas = bloco.revisao ? [n.refeitas ?? 0, n.refeitasCertas ?? 0] : [0, 0];
     const grava = db.prepare(
       `INSERT INTO registro_bloco (bloco_id, assunto_id, topico_id, atividade, tempo_tipo, iniciado_em, minutos,

@@ -5,7 +5,7 @@ import { execFile } from 'node:child_process';
 import type { DatabaseSync } from 'node:sqlite';
 import { proximaLeitura, type BlocoContado } from '../shared/cronometro.ts';
 import { lerCadastro } from './cadastro.ts';
-import { achar, aplicarUso } from './cronometro.ts';
+import { achar, aplicarFalhaDeUso, aplicarUso } from './cronometro.ts';
 import { transacao } from './db/open.ts';
 import { emAndamento } from './proximo.ts';
 
@@ -53,8 +53,8 @@ export function acompanharUso(db: DatabaseSync, relogio: () => Date, ler: LerSem
   let emCurso: Promise<void> | undefined;
   /** Hora da última leitura feita, com ou sem resposta. */
   let ultima: Date | null = null;
+  /** Leituras seguidas que falharam. É do computador, e não do bloco: só uma certa a zera. */
   let falhas = 0;
-  let primeiraFalha = new Date(0);
 
   /** O bloco em andamento, se tem cronômetro. Sem assunto, a tela só pede para desfazer. */
   const contado = (): (BlocoContado & { id: number }) | null => {
@@ -63,39 +63,42 @@ export function acompanharUso(db: DatabaseSync, relogio: () => Date, ler: LerSem
     return { id: e.bloco.id, iniciadoEm: e.iniciadoEm, duracao: e.bloco.duracao };
   };
   /** Relê o bloco na própria transação: ele pode ter mudado durante a leitura. */
-  const aplicar = (em: Date, sinal: Date) =>
+  const noBloco = (fn: (b: BlocoContado & { id: number }) => void) =>
     transacao(db, () => {
       const b = contado();
-      if (b) aplicarUso(db, b.id, b, em, sinal);
+      if (b) fn(b);
     });
+  const aplicar = (em: Date, sinal: Date) => noBloco((b) => aplicarUso(db, b.id, b, em, sinal));
   const proxima = (): Date | null => {
     const b = contado();
     const a = b && achar(db, b.id, b.iniciadoEm);
     return a ? proximaLeitura(a.cronometro, b, a.sinalEm, ultima, relogio()) : null;
   };
 
+  /** Uma leitura: a que falha é repetida uma vez, na hora, salvo se já não há detecção (D101). */
   const fazerLeitura = async () => {
-    // Antes de perguntar: se o computador dormir no meio, o sinal não fica no futuro.
-    const em = relogio();
+    let em = relogio();
     ultima = em;
-    let semUso: number | null;
-    try {
-      semUso = await ler(fim.signal);
-    } catch {
-      semUso = null;
+    for (let tentativas = falhas < FALHAS ? 2 : 1; tentativas > 0; tentativas--) {
+      // Antes de perguntar: se o computador dormir no meio, o sinal não fica no futuro. A segunda tentativa tem a própria
+      // hora: a primeira pode ter levado 2 s, ou o computador pode ter dormido nela. Se falhar também, a falha é dessa hora.
+      em = relogio();
+      let semUso: number | null;
+      try {
+        semUso = await ler(fim.signal);
+      } catch {
+        semUso = null;
+      }
+      // Quem esperava por esta leitura também para aqui, e não chega ao banco, que está sendo fechado.
+      fim.signal.throwIfAborted();
+      if (semUso !== null) {
+        falhas = 0;
+        aplicar(em, new Date(em.getTime() - semUso));
+        return;
+      }
     }
-    // Quem esperava por esta leitura também para aqui, e não chega ao banco, que está sendo fechado.
-    fim.signal.throwIfAborted();
-    if (semUso !== null) {
-      falhas = 0;
-      aplicar(em, new Date(em.getTime() - semUso));
-      return;
-    }
-    if (++falhas === 1) primeiraFalha = em;
-    if (falhas < FALHAS) return;
-    // A partir daqui, a hora de cada leitura vale como sinal. A da primeira falha entra junto: a ausência com o app fechado termina nela.
-    if (falhas === FALHAS) aplicar(primeiraFalha, primeiraFalha);
-    aplicar(em, em);
+    falhas++;
+    noBloco((b) => aplicarFalhaDeUso(db, b.id, b, em, falhas >= FALHAS));
   };
 
   const emDia = async (): Promise<void> => {

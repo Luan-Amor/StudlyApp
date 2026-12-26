@@ -417,6 +417,33 @@ caso('E07-REQ-31/09: pausado às 14:20, visto e continuado no dia seguinte: o di
   assert.deepEqual([c.situacao(pausa), c.horario(pausa)], ['descanso', fim]);
 });
 
+caso('BUG-04: app fechado às 14:28 e reaberto às 16:00 com a leitura falhando: a pausa do Pomodoro, e pausado desde 14:35 com 25 min', async (c) => {
+  await c.passar(em(14, 28));
+  c.sim.cenario.falha = true;
+  const d = await c.reabrir(em(16, 0));
+  assert.deepEqual(c.pausas(), [pomodoro('14:30', '14:35'), inatividade('14:35', null)]);
+  assert.equal(c.contagem(d), 'Cronômetro pausado: sem uso do computador desde 14:35. Faltam 31:00.');
+  assert.equal(c.minutos(d), 25);
+});
+
+caso('BUG-08: todas as leituras falham do começo ao fim: a pausa do Pomodoro na hora, e termina às 15:06 com 56', async (c) => {
+  c.sim.cenario.falha = true;
+  const d = await c.ate(em(15, 6));
+  assert.deepEqual(c.pausas(), [pomodoro('14:30', '14:35')]);
+  assert.deepEqual([c.situacao(d), c.minutos(d)], ['terminado', 56]);
+});
+
+caso('BUG-28: 60 min com pausa sua de 14:10 a 14:40: as duas pausas do Pomodoro às 15:00 e às 15:30, e fim às 15:45 com 60', async (c) => {
+  await c.passar(em(14, 10));
+  await c.clicar('pausar');
+  await c.passar(em(14, 40));
+  assert.equal(c.fim(await c.clicar('continuar')), '15:45');
+  assert.equal(c.situacao(await c.ate(em(15, 44, 59))), 'contando');
+  const d = await c.ate(em(15, 45));
+  assert.deepEqual(c.pausas().slice(1), [pomodoro('15:00', '15:05'), pomodoro('15:30', '15:35')]);
+  assert.deepEqual([c.situacao(d), c.minutos(d)], ['terminado', 60]);
+}, 60);
+
 caso('INV-10: 56 min em Pomodoro, registrados no fim: "Minhas entregas" soma 56, sem a pausa', async (c) => {
   await c.passar(em(15, 6));
   assert.equal(await c.registrar(56), 'Pausas: 5 min do Pomodoro.');

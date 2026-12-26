@@ -295,6 +295,20 @@ export function aplicarLeitura(c: Cronometro, b: BlocoContado, sinalEm: string, 
 }
 
 /**
+ * A leitura feita em `em` falhou: nenhum uso novo conhecido (D101). O que muda no banco, ou nulo. Pode abrir uma pausa por
+ * inatividade desde o último uso conhecido, mas nunca termina uma. Sem ela, e só com `semDeteccao`, a hora da leitura vale como uso.
+ */
+export function aplicarFalha(c: Cronometro, b: BlocoContado, sinalEm: string, em: Date, semDeteccao: boolean): MudancaDeUso | null {
+  if (naoMede(c) || aberta(c)) return null;
+  const sinal = seg(sinalEm);
+  // Começado na 7.1, não há ponto de onde medir (D93).
+  const mede = !usoNuncaLido(sinalEm, b.iniciadoEm) && segundosDe(em) - semUsoDesde(c, b, sinal) >= INATIVIDADE;
+  const mudanca = mede ? aplicarLeitura(c, b, sinalEm, em, paraData(sinal)) : null;
+  if (!semDeteccao || mudanca?.novas.some((p) => p.tipo === 'inatividade')) return mudanca;
+  return aplicarLeitura(c, b, sinalEm, em, em);
+}
+
+/**
  * Quando ler o uso de novo; nulo se não há o que ler. Além de a cada 30 s, 1 segundo antes de cada limite e
  * aos 5 minutos: o computador só informa o último uso, e quem voltou pouco antes do limite pareceria ausente (D96).
  * Em Pomodoro, também na hora da troca; com a pausa dele gravada, só no fim dela.
@@ -326,6 +340,13 @@ export function pausaADevolver(c: Cronometro, b: BlocoContado, agora: Date): Pau
 /** Tempo do registro: os minutos inteiros contados, no mínimo 1. */
 export const minutosContados = (c: Cronometro, b: BlocoContado, agora: Date): number =>
   Math.max(1, Math.floor(contado(c, b, agora) / 60));
+
+/** Os minutos contados numa hora que já passou, com as pausas conhecidas hoje: uma ausência descoberta depois os diminui. */
+export function minutosNaHora(c: Cronometro, b: BlocoContado, hora: Date): number {
+  const jaTinha = (s: string) => seg(s) <= segundosDe(hora);
+  const paradoEm = c.paradoEm !== null && jaTinha(c.paradoEm) ? c.paradoEm : null;
+  return minutosContados({ ...c, paradoEm, pausas: c.pausas.filter((p) => jaTinha(p.inicio)) }, b, hora);
+}
 
 /** Segundos de cada tipo de pausa, sem as devolvidas nem a aberta. */
 export function somarPausas(pausas: readonly Pausa[]): Partial<Record<TipoPausa, number>> {

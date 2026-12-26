@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  aplicarFalha,
   aplicarLeitura,
   avisoPomodoro,
   comPausasDaHora,
@@ -9,6 +10,7 @@ import {
   falta,
   fimDoCronometro,
   minutosContados,
+  minutosNaHora,
   pausaADevolver,
   pausaDoClique,
   proximaLeitura,
@@ -121,6 +123,19 @@ test('E07-REQ-15: minutos inteiros, no mínimo 1; o próximo minuto é quando o 
   assert.deepEqual(proximoMinuto(cron(), B, em(24, 14, 42)), em(24, 14, 43));
   assert.deepEqual(proximoMinuto(as1420(24, '14:27:30'), B, em(24, 14, 30)), em(24, 14, 30, 30));
   assert.equal(proximoMinuto(cron(), B, em(24, 15, 1)), null);
+});
+
+test('BUG-14/16/17: minutos contados numa hora passada, com as pausas conhecidas hoje', () => {
+  const as1450 = em(24, 14, 50);
+  assert.equal(minutosNaHora(cron(), B, as1450), 45);
+  // A ausência descoberta depois diminui; as pausas e a parada que vieram depois, não.
+  for (const c of [PAUSADO, as1420(24, '14:51:00')]) assert.equal(minutosNaHora(c, B, as1450), 15);
+  assert.equal(minutosNaHora(cron(pausa(iso(24, '14:52:00'), iso(24, '14:55:00'))), B, as1450), 45);
+  assert.equal(minutosNaHora(cron(pausa(iso(24, '14:52:00'))), B, as1450), 45);
+  assert.equal(minutosNaHora({ ...cron(), paradoEm: iso(24, '14:55:00') }, B, as1450), 45);
+  assert.equal(minutosNaHora({ ...cron(), paradoEm: iso(24, '14:40:00') }, B, as1450), 35);
+  // Devolvida, volta a contar.
+  assert.equal(minutosNaHora(cron(pausa(iso(24, '14:20:00'), iso(24, '14:40:00'), { tipo: 'inatividade', devolvida: true })), B, as1450), 45);
 });
 
 test('E07-REQ-19: parado pelo registro: conta até a hora de salvar, como pausa sua', () => {
@@ -250,6 +265,27 @@ test('E07-REQ-29: ausências sorteadas: as leituras de 30 em 30 s e as de uma ve
   }
 });
 
+test('BUG-04/05/06/08/12: a leitura que falhou: abre a pausa com 5 min, nunca termina uma, e só sem detecção vale como uso', () => {
+  const falha = (c: Cronometro, sinal: string, quando: Date, semDeteccao = false) => aplicarFalha(c, B, iso(24, sinal), quando, semDeteccao);
+  const abre = { sinalEm: iso(24, '14:20:00'), novas: [{ tipo: 'inatividade', inicio: iso(24, '14:20:00'), fim: null }] };
+  for (const sem of [false, true]) {
+    assert.deepEqual(falha(cron(), '14:20:00', em(24, 14, 25), sem), abre);
+    assert.deepEqual(falha(cron(), '14:20:00', em(24, 16, 0), sem), abre);
+    // Pausado, por inatividade ou pelo usuário, ou parado pelo registro: nada muda.
+    for (const c of [cron(inatividade(iso(24, '14:20:00'), null)), PAUSADO, { ...cron(), paradoEm: iso(24, '14:20:00') }]) {
+      assert.equal(falha(c, '14:20:00', em(24, 14, 40), sem), null);
+    }
+  }
+  assert.equal(falha(cron(), '14:20:00', em(24, 14, 24, 59)), null);
+  assert.deepEqual(falha(cron(), '14:20:00', em(24, 14, 24, 59), true), { sinalEm: iso(24, '14:24:59'), novas: [] });
+  // Mede do fim da última pausa.
+  assert.equal(falha(as1420(24, '14:27:00'), '14:20:00', em(24, 14, 31, 59)), null);
+  assert.deepEqual(falha(as1420(24, '14:27:00'), '14:20:00', em(24, 14, 32))!.novas, [{ tipo: 'inatividade', inicio: iso(24, '14:27:00'), fim: null }]);
+  // Começado na 7.1.
+  assert.equal(falha(cron(), '14:05:00', em(24, 14, 50)), null);
+  assert.deepEqual(falha(cron(), '14:05:00', em(24, 14, 51), true), { sinalEm: iso(24, '14:51:00'), novas: [] });
+});
+
 // Pomodoro (história 7.3) ---------------------------------------------------------
 
 const pomo = (...pausas: Pausa[]): Cronometro => ({ modo: 'pomodoro', focoMin: 25, pausaMin: 5, paradoEm: null, pausas });
@@ -361,6 +397,11 @@ test('E07-REQ-10: a troca automática avisa o começo e o fim; antes da hora, na
   assert.equal(avisoDe(c, em(24, 15, 13)), null);
   assert.equal(avisoDe({ ...c, paradoEm: iso(24, '14:42:00') }, h(43)), null);
   assert.equal(avisoDe(pomo(), h(31)), null);
+});
+
+test('BUG-29: 60 min: a segunda troca, às 15:00, também avisa', () => {
+  const c = pomo(p24('pomodoro', '14:30:00', '14:35:00'), p24('pomodoro', '15:00:00', '15:05:00', { id: 2 }));
+  assert.deepEqual(avisoDe(c, h(60), { ...B, duracao: 60 }), ['pausa', 'Hora da pausa: 5 min de pausa. O foco volta às 15:05.']);
 });
 
 test('E07-REQ-10: pausa que um clique começou só avisa o fim, com o que falta do foco; a que ele encurtou não avisa', () => {

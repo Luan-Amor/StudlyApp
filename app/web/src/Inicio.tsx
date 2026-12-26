@@ -4,6 +4,7 @@ import { agoraLocal, hojeLocal, tempo } from '../../shared/cadastro.ts';
 import {
   comPausasDaHora,
   minutosContados,
+  minutosNaHora,
   pausaADevolver,
   pausaEmCurso,
   proximoMinuto,
@@ -48,6 +49,7 @@ import {
   rascunhoGravado,
   rascunhoVazio,
   Registro,
+  soltarEnvio,
   type DoBloco,
   type Rascunho,
   type TempoContado,
@@ -275,6 +277,7 @@ export function Inicio({
     minutos: minutosContados(c, b, agora),
     paradoEm: c.paradoEm,
     devolvidas: quantasDevolvidas(c),
+    naHora: (hora) => minutosNaHora(c, b, hora),
   });
   const aDevolver = vivo && pausaADevolver(vivo, crono, agora);
   /** A pausa que esta tela acabou de devolver, se nada mudou desde então. */
@@ -402,9 +405,18 @@ export function Inicio({
     const b = document.getElementById(id);
     return focoEraDe(b) ? (b ?? titulo.current) : null;
   };
-  /** Antes de enviar: com uma pausa por inatividade aberta, "Continuar" a termina, e nenhuma aba avisa que ela voltou sozinha. */
-  const avisarClique = ({ id, iniciadoEm }: BlocoDoCronometro) => {
-    if (aDevolver) lembrete.clicar({ id, iniciadoEm }, aDevolver.id);
+  /**
+   * Envia "Continuar" ou "Eu estava estudando". Antes: com uma pausa por inatividade aberta, o clique a termina, e nenhuma aba
+   * avisa que ela voltou sozinha. Se falhar, elas ficam sabendo antes de qualquer busca, mesmo que o usuário já tenha saído desta tela.
+   */
+  const comClique = async ({ id, iniciadoEm }: BlocoDoCronometro, enviar: () => Promise<Proximo>) => {
+    const falhou = aDevolver && lembrete.clicar({ id, iniciadoEm }, aDevolver.id);
+    try {
+      return await enviar();
+    } catch (erro) {
+      falhou?.();
+      throw erro;
+    }
   };
   /** "Pausar", "Continuar" ou, na pausa do Pomodoro, "Voltar ao foco". */
   const mudarCronometro = (e: MouseEvent, { id, iniciadoEm }: BlocoDoCronometro, estado: Situacao, descanso: Pausa | null) =>
@@ -413,8 +425,7 @@ export function Inicio({
       () => {
         if (descanso) return api.voltar({ id, iniciadoEm, pausa: descanso.id });
         if (estado === 'contando') return api.pausar({ id, iniciadoEm });
-        avisarClique({ id, iniciadoEm });
-        return api.continuar({ id, iniciadoEm });
+        return comClique({ id, iniciadoEm }, () => api.continuar({ id, iniciadoEm }));
       },
       estado === 'contando' ? FALHA_PAUSAR : FALHA_CONTINUAR,
       { clique: true, depois: noBotao(ID_CRONOMETRO), seFalhar: noBotao(ID_CRONOMETRO) },
@@ -424,8 +435,7 @@ export function Inicio({
     void agir(
       e,
       async () => {
-        avisarClique(b);
-        const r = await api.devolver({ id: b.id, iniciadoEm: b.iniciadoEm, pausa });
+        const r = await comClique(b, () => api.devolver({ id: b.id, iniciadoEm: b.iniciadoEm, pausa }));
         const c = r.estado.t === 'andamento' ? r.estado.cronometro : undefined;
         const hora = new Date();
         if (c) setDevolvida({ pausa, ultima: idDaUltima(c, b, hora), situacao: situacao(c, b, hora) });
@@ -642,7 +652,7 @@ export function Inicio({
                 enviando={enviando}
                 aoMudar={mudarRascunho}
                 aoSalvar={salvarRegistro}
-                aoVoltar={(e) => abrirRegistro(e, r, false)}
+                aoVoltar={(e) => abrirRegistro(e, soltarEnvio(r), false)}
               />
             ) : (
               <>

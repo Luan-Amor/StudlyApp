@@ -232,7 +232,7 @@ for (const [nome, h, m, s, p, esperado] of [
   ['mudado para 30', 14, 41, 59, { tempo: '30', tempoContado: false }, [30, 1]],
   ['mudado e de volta ao mesmo número', 14, 41, 59, { tempo: '36', tempoContado: false }, [36, 1]],
   ['sem dizer que é o contado', 14, 41, 59, { tempo: '36', tempoContado: undefined }, [36, 1]],
-  ['pedido direto maior que o contado', 14, 41, 59, { tempo: '37' }, [37, 1]],
+  ['pedido direto maior que o contado (BUG-20)', 14, 41, 59, { tempo: '37' }, [36, 0]],
   ['nova tentativa às 14:45', 14, 45, 0, { tempo: '36' }, [36, 0]],
 ] as const) {
   test(`E07-REQ-15/16: registro ${nome}: ${esperado[0]} min e ajustado ${esperado[1]}`, () =>
@@ -256,6 +256,70 @@ test('E07-REQ-15 / INV-10: 56 min com 19 de leitura: 19 passivo e 37 ativo, os d
     reg(db, pedido(e, 56, { comeco: 'leitura' }), em(15, 1));
     assert.deepEqual(registros(db).map((r) => [r.tempo_tipo, r.minutos, r.ajustado]), [['passivo', 19, 0], ['ativo', 37, 0]]);
     assert.deepEqual(cronometros(db).map((c) => c.parado_em), [as('15:01:00')]);
+  }));
+
+test('BUG-20 / INV-10: pedido de 37 min às 14:41:59, com 19 de leitura no plano: 12 passivo e 24 ativo, os dois sem ajuste', () =>
+  com((db) => {
+    reg(db, pedido(iniciar(db), 37, { comeco: 'leitura' }), em(14, 41, 59));
+    assert.deepEqual(registros(db).map((r) => [r.tempo_tipo, r.minutos, r.ajustado]), [['passivo', 12, 0], ['ativo', 24, 0]]);
+  }));
+
+test('BUG-20: revisão do caderno, pedido de 12 min com 10 contados: grava 10, sem ajuste', () =>
+  com((db) => {
+    db.exec(`INSERT INTO registro_bloco (assunto_id, atividade, tempo_tipo, iniciado_em, minutos, novas, novas_certas)
+             SELECT id, 'questoes', 'ativo', '2026-12-22T08:00:00', 20, 10, 2 FROM assunto`);
+    const e = iniciar(db);
+    assert.equal(e.bloco.revisao, true);
+    reg(db, pedido(e, 12, { refeitas: '3', refeitasCertas: '3' }), em(14, 15));
+    assert.deepEqual(tempos(db).at(-1), [10, 0]);
+  }));
+
+test('BUG-22: gravado com 30 digitados, e repetido com 36 contados: o tempo se compara, e vale o primeiro registro', () =>
+  com((db) => {
+    const e = iniciar(db);
+    const r = reg(db, pedido(e, 30, { tempoContado: false }), em(14, 41));
+    const antes = registros(db);
+    assert.deepEqual(reg(db, pedido(e, 36), em(14, 41)), { ...r, aviso: 'jaRegistrado' });
+    assert.deepEqual([registros(db), tempos(db)], [antes, [[30, 1]]]);
+  }));
+
+test('BUG-22: gravado às 14:25 com 20, e repetido às 14:27 com 22: o resumo do que foi gravado, sem aviso nem outra sessão', () =>
+  com((db) => {
+    const e = iniciar(db);
+    const r = reg(db, pedido(e, 20), em(14, 25));
+    const antes = registros(db);
+    assert.deepEqual(reg(db, pedido(e, 22), em(14, 27)), r);
+    assert.equal(r.registro!.corrigir!.tempo, 20);
+    assert.deepEqual([registros(db), tempos(db)], [antes, [[20, 0]]]);
+  }));
+
+test('BUG-21/23: repetido com outro campo diferente, ou com outro tempo sem ser o contado: vale o primeiro registro', () =>
+  com((db) => {
+    const e = iniciar(db);
+    const r = reg(db, pedido(e, 20), em(14, 25));
+    const antes = registros(db);
+    for (const p of [pedido(e, 20, { feitas: '15' }), pedido(e, 21, { tempoContado: false })]) {
+      assert.deepEqual(reg(db, p, em(14, 27)), { ...r, aviso: 'jaRegistrado' });
+      assert.deepEqual(registros(db), antes);
+    }
+  }));
+
+test('BUG-27: parcial recomeçado: o segundo cronômetro é outro, sem as pausas do primeiro', () =>
+  com((db) => {
+    const um = pausa(db, iniciar(db), em(14, 10));
+    continua(db, um, em(14, 12));
+    const parcial = { feitas: '5', certas: '3', chute: '0' };
+    reg(db, pedido(um, 11, parcial), em(14, 18));
+    const dois = iniciar(db, em(14, 20));
+    assert.equal(dois.bloco.id, um.bloco.id);
+    assert.deepEqual(dois.cronometro, { modo: 'simples', paradoEm: null, pausas: [] });
+    const { registro } = reg(db, pedido(dois, 15, parcial), em(14, 35));
+    assert.ok(!registro!.pausas);
+    assert.deepEqual(tempos(db), [[11, 0], [15, 0]]);
+    const [primeiro] = cronometros(db);
+    assert.deepEqual(linhas(db, 'SELECT cronometro_id, inicio_em, fim_em FROM pausa'), [
+      { cronometro_id: primeiro.id, inicio_em: as('14:10:00'), fim_em: as('14:12:00') },
+    ]);
   }));
 
 test('E07-REQ-17/18 / INV-10: pausa de 7 min: fica na pausa e no resumo, fora de "Minhas entregas" e do tempo do dia', () =>

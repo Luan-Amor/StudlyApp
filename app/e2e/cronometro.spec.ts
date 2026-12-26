@@ -700,6 +700,96 @@ test('E07-REQ-16: tempo digitado, envio que falha e nova tentativa: continua dig
   expect(tempos(app)).toEqual([[30, 1]]);
 });
 
+/** Salva sem o servidor receber: o formulário continua aberto. */
+const falhaAoSalvar = async (p: Page) => {
+  await p.route('**/registrar', (r) => r.abort());
+  await botao(p, 'Salvar registro').click();
+  await expect(aviso(p)).toContainText('Não consegui salvar o registro.');
+  await p.unroute('**/registrar');
+};
+const voltar = async (p: Page) => {
+  await botao(p, 'Voltar').click();
+  await expect(formulario(p)).toHaveCount(0);
+};
+
+test('BUG-15: envio que falha às 14:25 com 20, "Voltar" e estudar até 15:01: o campo segue o cronômetro, e grava 56 sem ajuste', async ({ page, app }) => {
+  await preparar(app, page);
+  await app.irPara(page, em(14, 25));
+  await abrir(page);
+  await preencher(page);
+  await falhaAoSalvar(page);
+  await expect(tempo(page)).toHaveValue('20');
+  await voltar(page);
+  await app.irPara(page, em(15, 1), 'passo');
+  await expect(texto(page, TERMINOU)).toBeVisible();
+  await abrir(page);
+  await expect(tempo(page)).toHaveValue('56');
+  await expect(texto(page, CONTADO)).toBeVisible();
+  await salvar(page);
+  expect(tempos(app)).toEqual([[56, 0]]);
+});
+
+test('BUG-22: gravado às 14:25 com 20 e a resposta perdida; "Voltar" e salvar de novo às 14:27: o resumo dos 20, sem aviso', async ({ page, app }) => {
+  await preparar(app, page);
+  await app.irPara(page, em(14, 25));
+  await abrir(page);
+  await preencher(page);
+  await page.route('**/registrar', async (r) => {
+    await r.fetch();
+    await r.abort();
+  });
+  await botao(page, 'Salvar registro').click();
+  await expect(aviso(page)).toContainText('Não consegui salvar o registro.');
+  await page.unroute('**/registrar');
+  expect(tempos(app)).toEqual([[20, 0]]);
+  await voltar(page);
+  // A tela ainda não sabe que o bloco foi registrado: o campo mostra outro tempo.
+  await page.route(PROXIMO, (r) => r.abort());
+  await app.irPara(page, em(14, 27), 'passo');
+  await abrir(page);
+  await expect(tempo(page)).toHaveValue('22');
+  await page.unroute(PROXIMO);
+  await salvar(page);
+  await expect(aviso(page)).toHaveCount(0);
+  await expect(page.getByText('já estava registrado')).toHaveCount(0);
+  expect(tempos(app)).toEqual([[20, 0]]);
+  // O resumo é o da sessão gravada: "Corrigir registro" traz os 20.
+  await corrigir(page);
+  await expect(tempo(page)).toHaveValue('20');
+});
+
+test('BUG-19: tempo digitado, envio que falha e "Voltar": continua digitado, com ajustado 1', async ({ page, app }) => {
+  await preparar(app, page);
+  await app.irPara(page, em(14, 41));
+  await abrir(page);
+  await preencher(page);
+  await tempo(page).fill('30');
+  await falhaAoSalvar(page);
+  await voltar(page);
+  await app.irPara(page, em(14, 45));
+  await abrir(page);
+  await expect(tempo(page)).toHaveValue('30');
+  await expect(texto(page, DIGITADO)).toBeVisible();
+  await salvar(page);
+  expect(tempos(app)).toEqual([[30, 1]]);
+});
+
+test('BUG-19: corrigido e "Voltar": o campo continua no tempo gravado, com o cronômetro pausado, e grava 36 sem ajuste', async ({ page, app }) => {
+  await preparar(app, page);
+  await app.irPara(page, em(14, 41));
+  await abrir(page);
+  await preencher(page);
+  await salvar(page);
+  await corrigir(page);
+  await voltar(page);
+  await app.irPara(page, em(14, 45));
+  await abrir(page);
+  await expect(contagem(page)).toHaveText('Cronômetro pausado por você às 14:41. Faltam 20:00.');
+  await expect(tempo(page)).toHaveValue('36');
+  await salvar(page);
+  expect(tempos(app)).toEqual([[36, 0]]);
+});
+
 test('E07-REQ-19: corrigido, com falha ao salvar: o campo fica no gravado e volta a seguir o cronômetro em "Continuar"', async ({ page, app }) => {
   await preparar(app, page);
   await app.irPara(page, em(14, 41));

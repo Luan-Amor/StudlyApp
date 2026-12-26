@@ -11,6 +11,10 @@ export interface App {
   reiniciar(antes?: () => void): Promise<void>;
   /** Fecha o app e o abre de novo nesta hora: no intervalo, ninguém lê o uso do computador. */
   fecharAte(quando: Date): Promise<void>;
+  /** Fecha o app com as páginas abertas: até `abrir`, os pedidos delas falham, e `irPara` só leva o relógio da página. */
+  fechar(): Promise<void>;
+  /** Abre de novo o app fechado por `fechar`, nesta hora e na mesma porta: as páginas abertas voltam a falar com ele. */
+  abrir(quando: Date): Promise<void>;
   /** O computador fica sem uso de `de` até `ate`. Fora desses períodos, está em uso o tempo todo. Vale para os próximos `irPara`. */
   semUso(de: Date, ate: Date): void;
   /** O computador deixa de informar o uso, ou volta a informar. */
@@ -35,6 +39,11 @@ export const test = base.extend<{ app: App; horaInicial: Date | null }>({
     let hora = horaInicial ?? undefined;
     const cenario: Cenario = { semUso: [], falha: false };
     let srv: Servidor = await subir(banco.dbPath, hora, cenario);
+    let fechado = false;
+    const abrirEm = async (porta?: number) => {
+      srv = await subir(banco.dbPath, hora, cenario, porta);
+      fechado = false;
+    };
     const app: App = {
       get url() {
         return srv.url;
@@ -43,12 +52,20 @@ export const test = base.extend<{ app: App; horaInicial: Date | null }>({
       async reiniciar(antes) {
         await srv.parar();
         antes?.();
-        srv = await subir(banco.dbPath, hora, cenario);
+        await abrirEm();
       },
       async fecharAte(quando) {
         await srv.parar();
         hora = quando;
-        srv = await subir(banco.dbPath, hora, cenario);
+        await abrirEm();
+      },
+      async fechar() {
+        await srv.parar();
+        fechado = true;
+      },
+      async abrir(quando) {
+        hora = quando;
+        await abrirEm(Number(new URL(srv.url).port));
       },
       semUso(de, ate) {
         cenario.semUso.push([de.getTime(), ate.getTime()]);
@@ -58,7 +75,7 @@ export const test = base.extend<{ app: App; horaInicial: Date | null }>({
       },
       async irPara(p, quando, passo) {
         hora = quando;
-        await srv.acertar(quando, cenario);
+        if (!fechado) await srv.acertar(quando, cenario);
         const falta = quando.getTime() - (await p.evaluate(() => Date.now()));
         if (falta < 0) await p.clock.setSystemTime(quando);
         else if (passo) await p.clock.runFor(falta);

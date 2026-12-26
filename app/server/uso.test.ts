@@ -438,14 +438,217 @@ caso('E07-REQ-30: duas falhas: sem aviso; três: aviso; uma certa: sai', async (
   assert.deepEqual(c.pausas(), []);
 });
 
-caso('E07-REQ-30: sem detecção do começo ao fim: nenhuma pausa e termina com 56; app fechado por 20 min ainda é descontado', async (c) => {
+caso('E07-REQ-30 / BUG-06: sem detecção do começo ao fim, com o app fechado por 20 min: pausado desde 14:20 até "Continuar", e termina às 15:23 com 56', async (c) => {
   c.sim.cenario.falha = true;
   await c.ate(em(14, 20));
   await c.reabrir(em(14, 40));
-  const d = await c.ate(em(15, 21));
-  assert.deepEqual(c.pausas().map((p) => [p[0], p[2]]), [[INAT, '14:40:00']]);
+  assert.equal(c.situacao(await c.ate(em(14, 42))), 'pausado');
+  assert.deepEqual(c.pausas(), [[INAT, '14:20:00', null, 0]]);
+  await c.acao('continuar');
+  assert.equal(c.situacao(await c.ate(em(15, 22, 59))), 'contando');
+  const d = await c.ate(em(15, 23));
+  assert.deepEqual(c.pausas(), [[INAT, '14:20:00', '14:42:00', 0]]);
   assert.equal(c.situacao(d), 'terminado');
   assert.equal(c.minutos(d), 56);
+});
+
+// Leitura que falha (ticket 7.4, D101) -------------------------------------------
+
+/** Em uso até 14:20, app fechado e reaberto em `quando`, com a leitura falhando. */
+const reabertoFalhando = async (c: Cena, quando: Date) => {
+  await c.ate(em(14, 20));
+  c.sim.cenario.falha = true;
+  return c.reabrir(quando);
+};
+/** Quantas tentativas o app fez nesta hora. */
+const tentativas = (c: Cena, hora: string) => c.lidas().filter((h) => h === hora).length;
+const ABERTA = [INAT, '14:20:00', null, 0];
+
+caso('BUG-04/07: reaberto às 16:00 com a leitura falhando: pausado desde 14:20, sem o texto de falta de detecção', async (c) => {
+  const d = await reabertoFalhando(c, em(16, 0));
+  assert.equal(c.contagem(d), 'Cronômetro pausado: sem uso do computador desde 14:20. Faltam 41:00.');
+  assert.deepEqual([c.pausas(), d.semDeteccao], [[ABERTA], undefined]);
+});
+
+caso('BUG-09: registrar nesse instante: 15 min sem ajuste, e a pausa vai até a hora de salvar', async (c) => {
+  await c.ate(em(14, 20));
+  await c.app.close();
+  c.sim.cenario.falha = true;
+  c.sim.hora = em(16, 0).getTime();
+  await c.subir();
+  await c.registrar(15);
+  assert.deepEqual([c.pausas(), c.tempos()], [[[INAT, '14:20:00', '16:00:00', 0]], [[15, 0]]]);
+});
+
+caso('BUG-04/06: a detecção volta às 16:00:30: pausado até "Continuar" às 16:01; termina às 16:42 com 56', async (c) => {
+  assert.equal(c.situacao(await reabertoFalhando(c, em(16, 0))), 'pausado');
+  c.sim.cenario.falha = false;
+  assert.equal(c.situacao(await c.ate(em(16, 1))), 'pausado');
+  assert.deepEqual(c.pausas(), [ABERTA]);
+  await c.acao('continuar');
+  assert.deepEqual(c.pausas(), [[INAT, '14:20:00', '16:01:00', 0]]);
+  assert.equal(c.situacao(await c.ate(em(16, 41, 59))), 'contando');
+  const d = await c.ate(em(16, 42));
+  assert.deepEqual([c.situacao(d), c.minutos(d), c.pausas().length], ['terminado', 56, 1]);
+});
+
+caso('BUG-06/07/08: a detecção nunca volta: o texto só às 16:01, ainda pausado; "Continuar" conta até 16:42 com 56', async (c) => {
+  assert.equal(c.situacao(await reabertoFalhando(c, em(16, 0))), 'pausado');
+  assert.equal((await c.ate(em(16, 0, 30))).semDeteccao, undefined);
+  const d = await c.ate(em(16, 1));
+  assert.deepEqual([d.semDeteccao, c.situacao(d), c.pausas()], [true, 'pausado', [ABERTA]]);
+  await c.acao('continuar');
+  assert.equal(c.situacao(await c.ate(em(16, 41, 59))), 'contando');
+  const fim = await c.ate(em(16, 42));
+  assert.deepEqual([c.situacao(fim), c.minutos(fim), c.pausas()], ['terminado', 56, [[INAT, '14:20:00', '16:01:00', 0]]]);
+});
+
+caso('BUG-04/06: reaberto às 14:40, uma falha, e a leitura das 14:40:30 mostra uso: volta sozinho e termina às 15:21', async (c) => {
+  assert.equal(c.situacao(await reabertoFalhando(c, em(14, 40))), 'pausado');
+  c.sim.cenario.falha = false;
+  const d = await c.ate(em(14, 40, 30));
+  // 20 min e 30 s de pausa: termina às 15:21:30, que a tela mostra como 15:21.
+  assert.deepEqual([c.pausas(), c.situacao(d), c.fim(d)], [[[INAT, '14:20:00', '14:40:30', 0]], 'contando', '15:21']);
+});
+
+caso('BUG-06: a detecção cai às 14:19, durante a pausa das 14:10: segue aberta, com o texto; volta às 14:27 com uso: termina ali', async (c) => {
+  c.ausente(em(14, 10), em(14, 27));
+  await c.ate(em(14, 18, 59));
+  c.sim.cenario.falha = true;
+  const caiu = await c.ate(em(14, 26, 59));
+  assert.deepEqual([caiu.semDeteccao, c.pausas()], [true, [[INAT, '14:10:00', null, 0]]]);
+  c.sim.cenario.falha = false;
+  const d = await c.ate(em(14, 27));
+  assert.deepEqual([c.pausas(), d.semDeteccao, c.fim(d)], [[[INAT, '14:10:00', '14:27:00', 0]], undefined, '15:18']);
+});
+
+caso('BUG-06: o mesmo, sem a detecção voltar: pausado desde 14:10 até "Continuar"', async (c) => {
+  c.ausente(em(14, 10), em(14, 27));
+  await c.ate(em(14, 18, 59));
+  c.sim.cenario.falha = true;
+  assert.equal(c.situacao(await c.ate(em(14, 35))), 'pausado');
+  assert.deepEqual(c.pausas(), [[INAT, '14:10:00', null, 0]]);
+  const { estado } = await c.acao('continuar');
+  assert.deepEqual([c.pausas(), c.fim(estado.cronometro)], [[[INAT, '14:10:00', '14:35:00', 0]], '15:26']);
+});
+
+caso('BUG-01/02: falha só a primeira tentativa das 14:24:59: a repetição dá certo, sem pausa, e não conta como falha', async (c) => {
+  c.ausente(em(14, 20), em(14, 24, 45));
+  await c.ate(em(14, 24, 58));
+  c.sim.falham = 1;
+  await c.ate(em(14, 24, 59));
+  assert.equal(tentativas(c, '14:24:59'), 2);
+  const d = await c.ate(em(14, 30));
+  assert.deepEqual([c.pausas(), c.minutos(d)], [[], 25]);
+});
+
+caso('BUG-02: a falha que a repetição resolve não entra na conta: depois dela, só a terceira leitura que falha inteira mostra o texto', async (c) => {
+  await c.ate(em(14, 10));
+  c.sim.falham = 1;
+  await c.ate(em(14, 10, 30));
+  assert.equal(tentativas(c, '14:10:30'), 2);
+  c.sim.cenario.falha = true;
+  for (const [m, s, esperado] of [[11, 0, undefined], [11, 30, undefined], [12, 0, true]] as const) {
+    assert.equal((await c.ate(em(14, m, s))).semDeteccao, esperado, `14:${m}:${s}`);
+  }
+});
+
+caso('BUG-04: o computador dorme na primeira tentativa, das 14:24:50 às 16:00, e a segunda também falha: pausado desde 14:20', async (c) => {
+  await c.ate(em(14, 20));
+  c.sim.hora = em(14, 24, 50).getTime();
+  const uso = acompanharUso(c.app.db, c.sim.agora, async () => {
+    c.sim.hora = em(16, 0).getTime();
+    throw new Error('sem detecção');
+  });
+  await uso.emDia();
+  uso.encerrar();
+  assert.deepEqual(c.pausas(), [ABERTA]);
+});
+
+caso('BUG-01: a primeira tentativa falha em 2 s, e a segunda dá certo: o sinal se mede da hora da segunda', async (c) => {
+  await c.ate(em(14, 20));
+  c.sim.hora = em(14, 24).getTime();
+  let primeira = true;
+  const uso = acompanharUso(c.app.db, c.sim.agora, async () => {
+    if (!primeira) return 0;
+    primeira = false;
+    c.sim.hora += 2000;
+    throw new Error('sem resposta');
+  });
+  await uso.emDia();
+  uso.encerrar();
+  assert.deepEqual([c.sinal(), c.pausas()], ['14:24:02', []]);
+});
+
+caso('BUG-05/08: app fechado de 14:20 a 14:24 e tudo falhando: as duas primeiras falhas não mudam o sinal, e termina às 15:01 com 56', async (c) => {
+  await reabertoFalhando(c, em(14, 24));
+  assert.equal(c.sinal(), '14:20:00');
+  await c.ate(em(14, 24, 30));
+  assert.equal(c.sinal(), '14:20:00');
+  assert.equal(c.situacao(await c.ate(em(15, 0, 59))), 'contando');
+  const d = await c.ate(em(15, 1));
+  assert.deepEqual([c.pausas(), c.situacao(d), c.minutos(d)], [[], 'terminado', 56]);
+});
+
+caso('BUG-01/03: tudo falha desde 14:20:30: duas tentativas nas três primeiras leituras, depois uma; depois de uma certa, duas', async (c) => {
+  await c.ate(em(14, 20));
+  c.sim.cenario.falha = true;
+  await c.ate(em(14, 22, 30));
+  c.sim.cenario.falha = false;
+  await c.ate(em(14, 23));
+  c.sim.cenario.falha = true;
+  await c.ate(em(14, 23, 30));
+  assert.deepEqual(
+    ['14:20:30', '14:21:00', '14:21:30', '14:22:00', '14:22:30', '14:23:00', '14:23:30'].map((h) => tentativas(c, h)),
+    [2, 2, 2, 1, 1, 1, 2],
+  );
+});
+
+caso('BUG-04/08: sem detecção há mais de três leituras, e o computador suspenso de 14:20 a 14:40: pausado desde 14:20', async (c) => {
+  await c.ate(em(14, 10));
+  c.sim.cenario.falha = true;
+  assert.equal((await c.ate(em(14, 20))).semDeteccao, true);
+  c.sim.hora = em(14, 40).getTime();
+  assert.equal(c.situacao(await c.ver()), 'pausado');
+  assert.equal(c.situacao(await c.ate(em(14, 45))), 'pausado');
+  assert.deepEqual(c.pausas(), [ABERTA]);
+});
+
+caso('BUG-12: começado na 7.1, com as leituras falhando desde 14:50: nenhuma pausa, e às 14:51 conta com 46', async (c) => {
+  c.sim.cenario.falha = true;
+  const antes = await da71(c, em(14, 50));
+  assert.deepEqual([c.pausas(), c.situacao(antes)], [[], 'contando']);
+  const d = await c.ate(em(14, 51));
+  assert.deepEqual([c.pausas(), c.situacao(d), c.minutos(d)], [[], 'contando', 46]);
+});
+
+caso('BUG-31: sem detecção, a resposta de "Pausar" e a de "Continuar" também dizem', async (c) => {
+  await c.ate(em(14, 10));
+  c.sim.cenario.falha = true;
+  await c.ate(em(14, 11, 30));
+  for (const nome of ['pausar', 'continuar']) assert.equal((await c.acao(nome)).estado.cronometro.semDeteccao, true, nome);
+});
+
+caso('BUG-32: duas falhas num bloco e uma no seguinte: aparece o texto, nenhuma pausa, e segue contando', async (c) => {
+  await c.ate(em(14, 20));
+  c.sim.cenario.falha = true;
+  assert.equal((await c.ate(em(14, 21))).semDeteccao, undefined);
+  await c.registrar(16);
+  await c.ate(em(14, 40));
+  await c.comecar();
+  assert.equal((await c.ver()).semDeteccao, true);
+  const d = await c.ate(em(14, 50));
+  assert.deepEqual([c.pausas(), c.situacao(d), c.minutos(d)], [[], 'contando', 10]);
+});
+
+// O tempo do registro (ticket 7.4, D102) ------------------------------------------
+
+caso('BUG-20: servidor fora de 14:20 a 14:50, sem uso, e a tela ainda manda 45: grava 15 sem ajuste, com a pausa no resumo e sem aviso', async (c) => {
+  c.ausente(em(14, 20), em(14, 50));
+  await c.ate(em(14, 20));
+  await c.reabrir(em(14, 50));
+  const r = await c.registrar(45);
+  assert.deepEqual([c.tempos(), r.registro.pausas, r.aviso], [[[15, 0]], { inatividade: 1800 }, undefined]);
 });
 
 /** Espera, sem pedido nenhum ao servidor, até o app ler o uso por conta própria. */
@@ -467,6 +670,16 @@ caso('E07-REQ-24/29: aberto com o bloco em andamento, o servidor lê o uso sozin
   c.sim.hora = em(14, 6).getTime();
   await c.subir();
   await leSozinho(c);
+});
+
+caso('BUG-30: "Pausar" às 14:20 e "Continuar" às 14:30: o servidor volta a ler o uso sozinho, sem nenhuma aba pedir', async (c) => {
+  await c.ate(em(14, 20));
+  await c.acao('pausar');
+  await c.ate(em(14, 30));
+  c.sim.leituras = [];
+  await c.acao('continuar');
+  await leSozinho(c);
+  assert.equal(c.lidas()[0], '14:30:00');
 });
 
 caso('E07-REQ-24/26: registrar com a leitura vencida: antes de gravar, o uso é lido, e a ausência vira pausa', async (c) => {
@@ -522,7 +735,8 @@ test('E07-REQ-30: comando que não responde e ignora o pedido de parar: falha em
 test('E07-REQ-24: encerrar abandona a leitura em curso: fecha logo, sem gravar nada nem deixar o comando rodando', () =>
   cena(async (c) => {
     await c.ate(em(14, 20));
-    const antes = c.linhas('SELECT * FROM cronometro');
+    const gravado = () => [c.linhas('SELECT * FROM cronometro'), c.linhas('SELECT * FROM pausa')];
+    const antes = gravado();
     await c.app.close();
     await comGdbus('echo $$ > "$(dirname "$0")/pid"; while :; do :; done', async (dir) => {
       c.sim.hora = em(14, 40).getTime();
@@ -538,8 +752,23 @@ test('E07-REQ-24: encerrar abandona a leitura em curso: fecha logo, sem gravar n
       assert.throws(() => process.kill(pid, 0), /ESRCH/);
     });
     await c.subir();
-    assert.deepEqual(c.linhas('SELECT * FROM cronometro'), antes);
+    assert.deepEqual(gravado(), antes);
   }));
+
+caso('E07-REQ-24 / BUG-01: encerrar no meio da leitura, com mais de 5 min sem uso: uma tentativa só, e nenhuma pausa', async (c) => {
+  await c.ate(em(14, 20));
+  c.sim.hora = em(14, 26).getTime();
+  let tentativas = 0;
+  const uso = acompanharUso(c.app.db, c.sim.agora, async (fim) => {
+    tentativas++;
+    fim.throwIfAborted();
+    return new Promise((_, falha) => fim.addEventListener('abort', () => falha(new Error('abandonada'))));
+  });
+  const leitura = uso.emDia();
+  uso.encerrar();
+  await assert.rejects(leitura);
+  assert.deepEqual([tentativas, c.pausas(), c.sinal()], [1, [], '14:20:00']);
+});
 
 test('E07-REQ-24: com a porta ocupada, a segunda cópia do app não lê o uso', () =>
   cena(async (c) => {

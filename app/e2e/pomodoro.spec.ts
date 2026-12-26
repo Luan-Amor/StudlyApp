@@ -4,6 +4,12 @@ import { expect, type BrowserContext, type Page } from '@playwright/test';
 import { consultar, noBanco, test, type App } from './app.ts';
 import { notificacoes, simular } from './notificacao.ts';
 
+declare global {
+  interface Window {
+    emBusca: number;
+  }
+}
+
 const titulo = (p: Page) => p.getByRole('heading', { level: 1 });
 const botao = (p: Page, name: string) => p.getByRole('button', { name, exact: true });
 const campo = (p: Page, name: string) => p.getByLabel(name, { exact: true });
@@ -65,6 +71,26 @@ const pausas = (app: App) =>
 const UMA_PAUSA = ['pomodoro', '14:30:00', '14:35:00', 0];
 /** Título, texto e se foi fechada, de cada notificação desta aba. */
 const avisos = async (p: Page) => (await notificacoes(p)).map((n) => [n.titulo, n.body, n.fechada]);
+/** Conta, dentro das páginas abertas a partir daqui, as buscas do estado que ainda não tiveram resposta. */
+const contarBuscas = (p: Page) =>
+  p.addInitScript(() => {
+    const original = window.fetch;
+    window.emBusca = 0;
+    window.fetch = async (...args) => {
+      const conta = args[0] === '/api/proximo';
+      if (conta) window.emBusca++;
+      try {
+        return await original(...args);
+      } finally {
+        if (conta) window.emBusca--;
+      }
+    };
+  });
+/** O servidor para de responder. Antes, espera as buscas em curso: o corte não as alcança, e elas seriam respondidas com a hora seguinte. */
+async function cortar(p: Page) {
+  await expect.poll(() => p.evaluate(() => window.emBusca)).toBe(0);
+  await p.route(PROXIMO, (r) => r.abort());
+}
 /** Dá tempo a uma busca ou notificação que não deveria sair. */
 const nadaMais = (p: Page) => p.waitForTimeout(250);
 const COMECO = (fechada: boolean) => [HORA_DA_PAUSA, '5 min de pausa. O foco volta às 14:35.', fechada];
@@ -302,9 +328,11 @@ test('E07-REQ-10: relógio da página atrás do servidor: a pausa já gravada s�
 });
 
 test('E07-REQ-34: servidor sem resposta nas trocas: painel e título mudam na hora; a notificação espera a resposta', async ({ page, app }) => {
+  await contarBuscas(page);
   await preparar(app, page, 'granted');
-  await app.irPara(page, em(14, 29), 'passo');
-  await page.route(PROXIMO, (r) => r.abort());
+  // Em um salto: em passos, seriam cerca de 140 buscas em fila.
+  await app.irPara(page, em(14, 29));
+  await cortar(page);
   await app.irPara(page, em(14, 30), 'passo');
   await expect(contagem(page)).toHaveText('Pausa. O foco volta sozinho em 05:00.');
   await expect(page).toHaveTitle('Pausa · Studly');
@@ -314,7 +342,7 @@ test('E07-REQ-34: servidor sem resposta nas trocas: painel e título mudam na ho
   await page.unroute(PROXIMO);
   await app.irPara(page, em(14, 30, 10), 'passo');
   await expect.poll(() => avisos(page)).toEqual([COMECO(false)]);
-  await page.route(PROXIMO, (r) => r.abort());
+  await cortar(page);
   await app.irPara(page, em(14, 35), 'passo');
   await expect(contagem(page)).toHaveText('Foco 2 de 2. Faltam 31:00 para terminar.');
   await expect(page).toHaveTitle('31 min · Studly');

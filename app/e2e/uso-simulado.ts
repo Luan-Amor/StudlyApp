@@ -12,8 +12,10 @@ export interface Cenario {
 export class UsoSimulado {
   hora: number;
   cenario: Cenario;
-  /** As horas em que o app leu. */
+  /** As horas em que o app leu, uma por tentativa. */
   leituras: Date[] = [];
+  /** Quantas das próximas tentativas falham, mesmo que o computador informe o uso. */
+  falham = 0;
 
   constructor(hora: number, cenario: Cenario = { semUso: [], falha: false }) {
     this.hora = hora;
@@ -23,7 +25,7 @@ export class UsoSimulado {
   agora = (): Date => new Date(this.hora);
   ler: LerSemUso = async () => {
     this.leituras.push(this.agora());
-    if (this.cenario.falha) throw new Error('sem detecção');
+    if (this.cenario.falha || (this.falham > 0 && this.falham--)) throw new Error('sem detecção');
     const periodo = this.cenario.semUso.find(([de, ate]) => de <= this.hora && this.hora < ate);
     return periodo ? this.hora - periodo[0] : 0;
   };
