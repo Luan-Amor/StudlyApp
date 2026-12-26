@@ -85,26 +85,26 @@ async function clicarComMouse(p: Page, alvo: Locator) {
 /** Posição na página, sem contar a rolagem. */
 const topo = (alvo: Locator) => alvo.evaluate((e) => e.getBoundingClientRect().top + window.scrollY);
 
-test('E08-REQ-01: a entrada só aparece com o edital vazio, no primeiro acesso', async ({ page, app }) => {
+test('E08-REQ-01: a entrada fica sempre à vista, no primeiro acesso', async ({ page, app }) => {
   await page.goto(app.url);
   await expect(entrada(page)).toBeVisible();
   await expect(page.getByText('O app lê o conteúdo programático e monta as matérias, os assuntos e os tópicos para você conferir.')).toBeVisible();
   await botao(page, 'Adicionar matéria').click();
-  await expect(entrada(page)).toHaveCount(0); // sem nome ainda, mas à vista
+  await expect(entrada(page)).toBeVisible(); // sem nome ainda, mas à vista
   await page.keyboard.type('Direito');
   await page.keyboard.press('Tab');
-  await expect(entrada(page)).toHaveCount(0);
+  await expect(entrada(page)).toBeVisible();
   await botao(page, 'Excluir Direito').click();
   await expect(entrada(page)).toBeVisible();
 });
 
-test('E08-REQ-01: a entrada só aparece com o edital vazio, na edição', async ({ page, app }) => {
+test('E08-REQ-01: a entrada fica sempre à vista, na edição', async ({ page, app }) => {
   await app.semear({ concluir: true });
   await page.goto(app.url);
   await botao(page, 'Editar cadastro').click();
-  await expect(entrada(page)).toHaveCount(0);
+  await expect(entrada(page)).toBeVisible();
   await botao(page, 'Excluir Língua Portuguesa').click();
-  await expect(entrada(page)).toHaveCount(0);
+  await expect(entrada(page)).toBeVisible();
   await botao(page, 'Excluir Direito Administrativo').click();
   await expect(entrada(page)).toBeVisible();
 });
@@ -619,7 +619,7 @@ test('E08-REQ-13/18: no primeiro acesso, usar sem pesos grava a lista e leva ao 
   await expect(titulo(page)).toHaveText('O que cai na sua prova?');
   await expect(barra(page)).toContainText('Edital importado: 3 matérias, 15 assuntos e 33 tópicos.');
   await expect(peso(page, 'Língua Portuguesa')).toBeFocused();
-  await expect(entrada(page)).toHaveCount(0);
+  await expect(entrada(page)).toBeVisible();
   await expect.poll(() => nomes(app)).toEqual(['Língua Portuguesa', 'Legislação de Saneamento', 'Direito Civil']);
   const { edital } = await app.ler();
   expect(edital.map((m: any) => [m.peso, m.faixaBase, m.assuntos.length])).toEqual([

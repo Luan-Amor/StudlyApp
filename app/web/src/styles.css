@@ -596,6 +596,9 @@ select[aria-invalid='true'] {
 .importar > .note {
   margin-top: 16px;
 }
+.importar > .note + .edital {
+  margin-top: 16px;
+}
 .importar .note p {
   margin: 0;
 }
@@ -636,6 +639,9 @@ select[aria-invalid='true'] {
 .fora ul {
   margin: 10px 0 0;
   padding-left: 20px;
+}
+.sai {
+  margin-bottom: 16px;
 }
 .sai p {
   margin: 10px 0 0;
