@@ -3,14 +3,14 @@ title: 'Linha solta, item 1 e número de "Título" na leitura de matérias numer
 type: bugfix
 ticket: 5
 created: '2026-12-26'
-status: in-progress
+status: in-review
 baseline_revision: '815269a3202626905eec03e02bf4dbf451041460'
 route: 'oneshot'
 route_source: 'auto'
 risk: 'medium'
-review: ''
-review_source: ''
-lenses_ran: []
+review: thorough
+review_source: pinned
+lenses_ran: [blind-hunter, edge-case-hunter, verification-gap, intent-alignment]
 review_loop_iteration: 0
 followup_review_recommended: false
 context:

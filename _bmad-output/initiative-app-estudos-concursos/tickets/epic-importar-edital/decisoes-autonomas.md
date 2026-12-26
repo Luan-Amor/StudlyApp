@@ -956,6 +956,7 @@ Nenhuma decisão muda o esquema do banco nem a API: a leitura roda no navegador,
 
 ## D253 — Número que é da palavra que acabou a linha de cima
 - Data: 2026-12-26 · Marcação: segura · Ticket: correção B (R5)
+- (Palavras de ligação da lista não contam: D265.)
 - Pergunta: Em "…, Título⏎3 Municípios: competências.", o 3 é de matéria?
 - Decisão: **Não**, se a linha de cima acaba em palavra que pede número ("Título", "nº", "Lei"; a lista `REFERENCIA`, que já existe) e o número vem **sem** ponto, parêntese ou traço. A linha também não anda a conta. Logo abaixo de título de seção, a regra não vale. Fora isso, a D245 fica.
 - Motivo: Hoje nasce a matéria "Municípios", e a verdadeira número 3 se perde.
@@ -1128,3 +1129,12 @@ Nenhuma decisão muda o esquema do banco nem a API: a leitura roda no navegador,
 - Descartadas: abrir antes e buscar de novo — a lista mudaria sob o olhar do usuário.
 - Fontes: app/web/src/App.tsx (`abrirCiclo`, `abaDoCiclo`); D260.
 - Para trocar: uma espera em `abrirCiclo`.
+
+## D265 — "Cargo A" não pede número
+- Data: 2026-12-26 · Marcação: segura · Ticket: correção 8.5
+- Pergunta: A lista `REFERENCIA`, que a D253 usa, também traz palavras de ligação ("e", "de", "a"). Elas valem ali?
+- Decisão: **Não.** Na D253 contam só as palavras de lei, artigo ou parte de um texto ("Título", "nº", "Lei", "Anexo"). Na numeração dos itens (D205, parte 4), a lista inteira continua valendo.
+- Motivo: "a" casava com a letra de "cargo A", e a matéria "2 Informática: …" logo abaixo se perdia; antes da D253 era lida certo. A linha que acaba em preposição, artigo ou "e" já impede matéria por outra regra (D223 e D238).
+- Descartadas: excluir a letra de ordem com mais uma condição — mesma leitura com uma exceção a mais.
+- Fontes: app/shared/importar.ts (`PEDE_NUMERO`, `PEDE_DATA`, `numeroDaPalavraAcima`); teste "D265" em app/shared/importar.test.ts.
+- Para trocar: juntar as duas listas.

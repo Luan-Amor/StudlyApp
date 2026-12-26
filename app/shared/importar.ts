@@ -1,7 +1,7 @@
 // Leitura do conteúdo programático colado (história 8.1): texto → matérias, assuntos e tópicos.
 // Função pura, sem rede. Regras na D205, com a D202 (iguais), a D206 (tópico de mesmo nome), a D208 (Base),
 // a D214 e a D223 (nomes), a D216 e a D256 (partes de fora e assunto sem nome), a D222, a D230 e a D242 (o que a limpeza tira),
-// a D229 ("C++" e "C#") e as D231, D232, D236 a D240, D243, D245 a D249, D252 a D255 e D261 (título de módulo, matéria
+// a D229 ("C++" e "C#") e as D231, D232, D236 a D240, D243, D245 a D249, D252 a D255, D261 e D265 (título de módulo, matéria
 // numerada e segunda leitura). O contrato é exemplos-de-edital.md: se divergir da D205, vale ele.
 //
 // O texto tem até 300 mil caracteres. Nada aqui relê o que veio antes: cada passo olha uma janela curta ou
@@ -524,9 +524,9 @@ function numeroDeUmNivel(linha: string): number | null {
 
 /**
  * "…, Título" / "3 Municípios: …": o número, sem ponto, parêntese nem traço, é da palavra que acabou a linha de cima, e
- * não de matéria (D253).
+ * não de matéria (D253). "Cargo A" e as palavras de ligação não pedem número (D265).
  */
-const numeroDaPalavraAcima = (acima: string, linha: string): boolean => /^\d{1,2}\s+\p{L}/u.test(linha) && REFERENCIA.test(acima.slice(-JANELA));
+const numeroDaPalavraAcima = (acima: string, linha: string): boolean => /^\d{1,2}\s+\p{L}/u.test(linha) && PEDE_NUMERO.test(acima.slice(-JANELA));
 
 interface Contexto {
   /** A linha anterior, ou '' no começo do texto. */
@@ -761,9 +761,11 @@ interface Marca {
   texto: number;
 }
 
-/** Depois destas palavras, o número é de lei, artigo, data ou intervalo, e não de item. */
-const REFERENCIA =
-  /(?:^|[\s(])(?:n[º°.o]?|n[úu]mero|arts?\.?|artigo|lei|decreto|complementar|resolu[çc][ãa]o|portaria|s[úu]mula|emenda|cap[íi]tulo|t[íi]tulo|se[çc][ãa]o|anexo|item|inciso|§|e|ou|de|do|da|a|at[ée])\s*$/iu;
+/** Depois destas palavras, o número é de lei, artigo ou parte de um texto. */
+const PEDE_NUMERO =
+  /(?:^|[\s(])(?:n[º°.o]?|n[úu]mero|arts?\.?|artigo|lei|decreto|complementar|resolu[çc][ãa]o|portaria|s[úu]mula|emenda|cap[íi]tulo|t[íi]tulo|se[çc][ãa]o|anexo|item|inciso|§)\s*$/iu;
+/** …e depois destas, de data ou intervalo. */
+const PEDE_DATA = /(?:^|[\s(])(?:e|ou|de|do|da|a|at[ée])\s*$/iu;
 const JANELA = 40;
 
 /**
@@ -801,7 +803,7 @@ function numeracao(txt: string): Marca[] {
     // Sozinho na linha, é o número que a limpeza guardou por ser de item (D222).
     const sozinho = /\n\s*$/.test(janela) && espaco.includes('\n');
     const vale =
-      (sozinho || !REFERENCIA.test(janela)) &&
+      (sozinho || !(PEDE_NUMERO.test(janela) || PEDE_DATA.test(janela))) &&
       (ultimo
         ? continuaSequencia(ultimo, numero, pontuacao)
         : comeco || ((pontuacao || /\n\s*$/.test(janela)) && numero.every((x) => x === 1)));

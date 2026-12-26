@@ -380,6 +380,7 @@ conferir([
   ['D252: o título com conteúdo na linha continua matéria', 'Informática: Redes⏎1. Língua Portuguesa: Crase.⏎2. Direito Penal: Crime.', '**Informática**: Redes / Língua Portuguesa: Crase / Direito Penal: Crime *(=)*'],
   ['D253: logo abaixo de título de seção, o número é de matéria', 'ANEXO⏎1 Língua Portuguesa: Crase.⏎2 Informática: Redes.', '**Língua Portuguesa** (Base): Crase *(=)*<br>**Informática**: Redes *(=)*<br>Fora: ANEXO'],
   ['D253: …e anda a conta', 'ANEXO⏎1 Atualidades.⏎2 Língua Portuguesa: Crase.⏎3 Informática: Redes.', '**Língua Portuguesa** (Base): Crase *(=)*<br>**Informática**: Redes *(=)*<br>Fora: ANEXO / 1 Atualidades.'],
+  ['D265: …e também depois de "cargo A", que não pede número', '1 Língua Portuguesa: redação oficial, atribuições do cargo A⏎2 Informática: Redes.', '**Língua Portuguesa** (Base): Redação oficial, atribuições do cargo A *(=)*<br>**Informática**: Redes *(=)*'],
   ['D246: a conta anda também depois de matéria sem número', 'Módulo I – Língua Portuguesa⏎Crase.⏎2. Conhecimentos Básicos:⏎3. Atualidades.⏎4. Informática: Redes.', '**Língua Portuguesa** (Base): Crase *(=)*<br>**Informática**: Redes *(=)*<br>Fora: 2. Conhecimentos Básicos: / 3. Atualidades.'],
   ['D256: subitens numerados de um item só com símbolos viram assuntos', 'PORTUGUÊS⏎1 Crase.⏎2 “...”.⏎2.1 Reticências.⏎2.2 Supressão.', '**Português** (Base): Crase / Reticências / Supressão *(=)*'],
 ]);
