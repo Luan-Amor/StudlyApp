@@ -58,6 +58,30 @@
 - source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-painel-de-entregas/tickets/bug-rascunho-de-aba-antiga-apaga-os-pesos-e-a-barra-mostra-null-plan.md`
   summary: Cobrir com e2e a troca de passo durante o envio de "Concluir cadastro".
   evidence: Conferido à mão, está certo: sem mudança, abre a tela inicial; com mudança recusada, fica no passo aberto, com o aviso em foco. Os e2e da BUG-26 só cobrem o passo 3 (app/web/src/App.tsx, `concluirCadastro`; R10 da retrospectiva do épico 5, 2026-12-24).
+- source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/tickets/story-ler-mais-formas-de-edital-e-manter-a-linha-em-preenchimento-plan.md`
+  summary: Reconhecer "Todos os cargos", sem ponto, logo acima de "1. …", como linha solta, e não como matéria.
+  evidence: Rodado: "NÍVEL MÉDIO" com duas matérias numeradas e, depois, "NÍVEL SUPERIOR", "Todos os cargos" e "1. …": a linha vira matéria com título próprio, a segunda leitura não acontece e as matérias do primeiro nível ficam em "Fora", à vista. É a regra da D205, anterior à história. É a de maior efeito das adiadas (D250; app/shared/importar.ts, lerTitulo; revisão de acompanhamento da história 8.3, 2026-12-26).
+- source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/tickets/story-ler-mais-formas-de-edital-e-manter-a-linha-em-preenchimento-plan.md`
+  summary: Decidir o que fazer com a linha de uma matéria que não traz conta própria no meio de matérias que trazem.
+  evidence: Rodado: "1. Língua Portuguesa: 1. Crase. 2. Vírgula.", "2. Atualidades: fatos.", "3. Informática: 1. Redes.": a conta não anda, pela letra da D238, e as matérias seguintes entram na primeira (D250; app/shared/importar.ts, separarMaterias e lerNumerada; revisão de acompanhamento da história 8.3, 2026-12-26).
+- source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/tickets/story-ler-mais-formas-de-edital-e-manter-a-linha-em-preenchimento-plan.md`
+  summary: Separar o item próprio de uma matéria do número seguinte das matérias quando os dois coincidem.
+  evidence: Rodado: em "2. Informática:" com os itens 1 e 2 e "3. Banco de dados: conceitos.", o item vira matéria falsa, e "3. Direito Penal: …" vira assunto dela. É ambíguo até aparecer o segundo 3. Também é o limite escrito na D245 (app/shared/importar.ts, lerNumerada; revisão de acompanhamento da história 8.3, 2026-12-26).
+- source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/tickets/story-ler-mais-formas-de-edital-e-manter-a-linha-em-preenchimento-plan.md`
+  summary: Tratar "BLOCO II – CONHECIMENTOS ESPECÍFICOS" como título que abre o trecho específico da D237.
+  evidence: Os itens numerados dele viram matérias falsas, à vista (D250; app/shared/importar.ts, separarMaterias; revisão de acompanhamento da história 8.3, 2026-12-26).
+- source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/tickets/story-ler-mais-formas-de-edital-e-manter-a-linha-em-preenchimento-plan.md`
+  summary: Aceitar "1.1" no meio da linha como sinal de que o trecho específico é de itens.
+  evidence: "1. Gestão de pessoas: conceitos. 1.1 Liderança: tipos." na mesma linha dá matérias falsas, à vista (D250; app/shared/importar.ts, separarMaterias; revisão de acompanhamento da história 8.3, 2026-12-26).
+- source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/tickets/story-ler-mais-formas-de-edital-e-manter-a-linha-em-preenchimento-plan.md`
+  summary: Pular a linha entre parênteses entre o módulo genérico e as matérias numeradas dele.
+  evidence: "MÓDULO I – FORMAÇÃO GERAL", "(Para todos os cargos)", "1. Língua Portuguesa: …": o módulo vira a matéria, e Língua Portuguesa, assunto dela, como antes da história (D250; app/shared/importar.ts, lerTitulo; revisão de acompanhamento da história 8.3, 2026-12-26).
+- source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/tickets/story-ler-mais-formas-de-edital-e-manter-a-linha-em-preenchimento-plan.md`
+  summary: Ler as matérias de "CONHECIMENTOS GERAIS" quando a primeira linha numerada não serve de matéria.
+  evidence: "1. Atualidades." logo abaixo do título faz a seção virar matéria, e as outras viram assuntos dela, como antes da história (D250; app/shared/importar.ts, separarMaterias; revisão de acompanhamento da história 8.3, 2026-12-26).
+- source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/tickets/story-ler-mais-formas-de-edital-e-manter-a-linha-em-preenchimento-plan.md`
+  summary: Aceitar "2. Conhecimentos Específicos.", com ponto no fim, como título de seção.
+  evidence: Continua assunto da matéria anterior, e a primeira matéria específica também; limite escrito na D247 (app/shared/importar.ts, lerTitulo; revisão de acompanhamento da história 8.3, 2026-12-26).
 - source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-caderno-de-erros/tickets/story-dosar-as-revisoes-no-dia-de-estudo-plan.md`
   summary: Pergunta ao usuário: com 60 min de estudo por dia ou menos, ele aceita que a faixa de menor peso, ou toda a matéria nova, quase pare enquanto houver revisão?
   evidence: Em 90 dias simulados, com T de 60 e base com 60% dos pesos, as específicas ficaram com 72 min e a base com 2.718; com T de 20, 62 dias não tiveram matéria nova. Alternativas: manter, aumentar o limite do dia ou compensar a faixa atrasada (D57 e D64; R2 da retrospectiva do épico 6, 2026-12-24).

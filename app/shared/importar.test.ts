@@ -32,12 +32,12 @@ const arvore = (l: EditalLido): string =>
     })
     .join('\n');
 
-test('E08-REQ-03: o documento tem 5 trechos e 101 casos', () => {
+test('E08-REQ-03: o documento tem 5 trechos e 112 casos', () => {
   assert.equal(TRECHOS.length, 5);
-  assert.equal(CASOS.length, 101);
+  assert.equal(CASOS.length, 112);
   assert.deepEqual(
     CASOS.map((c) => c.n),
-    Array.from({ length: 101 }, (_, i) => i + 1),
+    Array.from({ length: 112 }, (_, i) => i + 1),
   );
 });
 
@@ -57,7 +57,7 @@ for (const trecho of TRECHOS) {
   });
 }
 
-// Os 101 casos -----------------------------------------------------------------
+// Os 112 casos -----------------------------------------------------------------
 
 const CASOS = [...parteCasos.matchAll(/^\| (\d+) \| `(.*)` \| (.*) \|$/gm)].map(([, n, entrada, saida]) => ({ n: Number(n), entrada, saida }));
 
@@ -357,19 +357,8 @@ conferir([
   ['D238: número depois de linha terminada em preposição não anda a conta', '1. Língua Portuguesa: Crase e⏎2. Vírgula.⏎3. Verbo: tempos.⏎2. Informática: Redes.', `**Língua Portuguesa** (Base): Crase e 2 / Vírgula / Verbo: tempos *(=)*<br>${REDES}`],
 ]);
 
-// Os casos das D245 a D249, com a numeração sugerida nelas. Ainda não estão no contrato (D250).
+// O que os casos das D236 a D249 no contrato não cobrem.
 conferir([
-  ['D245: caso 102', '1. Língua Portuguesa: interpretação de textos, crase, pontuação, regência verbal e nominal⏎2. Informática: redes, planilhas, editores de texto e segurança da informação⏎3. Direito Penal: crimes contra a pessoa, contra o patrimônio e contra a fé pública', '**Língua Portuguesa** (Base): Interpretação de textos, crase, pontuação, regência verbal e nominal *(=)*<br>**Informática**: Redes, planilhas, editores de texto e segurança da informação *(=)*<br>**Direito Penal**: Crimes contra a pessoa, contra o patrimônio e contra a fé pública *(=)*'],
-  ['D245: caso 103', 'CONHECIMENTOS GERAIS⏎1. Língua Portuguesa: Crase.⏎CONHECIMENTOS ESPECÍFICOS⏎1. Direito Penal: crimes contra a pessoa, contra o patrimônio e contra a fé pública⏎2. Direito Civil: bens, posse, contratos e responsabilidade civil', '**Língua Portuguesa** (Base): Crase *(=)*<br>**Direito Penal**: Crimes contra a pessoa, contra o patrimônio e contra a fé pública *(=)*<br>**Direito Civil**: Bens, posse, contratos e responsabilidade civil *(=)*<br>Fora: CONHECIMENTOS GERAIS / CONHECIMENTOS ESPECÍFICOS'],
-  ['D245: caso 104', '1. Língua Portuguesa: interpretação de textos, crase, pontuação, regência e o Acordo de⏎2 Portugal: países.⏎2. Informática: redes.', '**Língua Portuguesa** (Base): Interpretação de textos, crase, pontuação, regência e o Acordo de 2 Portugal: países *(=)*<br>**Informática**: Redes *(=)*'],
-  ['D246: caso 105', 'CONTEÚDO PROGRAMÁTICO⏎1. Atualidades.⏎2. Língua Portuguesa: Crase.⏎3. Informática: Redes.', '**Língua Portuguesa** (Base): Crase *(=)*<br>**Informática**: Redes *(=)*<br>Fora: CONTEÚDO PROGRAMÁTICO / 1. Atualidades.'],
-  ['D246: caso 106', '1. Língua Portuguesa: Crase.⏎Observação: conforme o novo acordo.⏎2. Atualidades.⏎3. Informática: Redes.⏎4. Direito Penal: Crime.', '**Língua Portuguesa** (Base): Crase *(=)*<br>**Informática**: Redes *(=)*<br>**Direito Penal**: Crime *(=)*<br>Fora: Observação: conforme o novo acordo. / 2. Atualidades.'],
-  ['D246: caso 107', '1. Das inscrições.⏎2. Das provas: objetiva e discursiva.⏎1. Língua Portuguesa: Crase.⏎2. Informática: Redes.', '**Das provas**: Objetiva e discursiva *(=)*<br>**Língua Portuguesa** (Base): Crase *(=)*<br>**Informática**: Redes *(=)*<br>Fora: 1. Das inscrições.'],
-  ['D246: caso 112', 'NÍVEL MÉDIO⏎1. Língua Portuguesa: Crase.⏎2. Informática: Redes.⏎NÍVEL SUPERIOR⏎1. Atualidades.⏎2. Raciocínio Lógico: Conjuntos.⏎3. Direito Penal: Crime.', '**Língua Portuguesa** (Base): Crase *(=)*<br>**Informática**: Redes *(=)*<br>**Raciocínio Lógico** (Base): Conjuntos *(=)*<br>**Direito Penal**: Crime *(=)*<br>Fora: NÍVEL MÉDIO / NÍVEL SUPERIOR / 1. Atualidades.'],
-  ['D247: caso 108', '1. Conhecimentos Gerais⏎1. Língua Portuguesa: Crase.⏎2. Conhecimentos Específicos⏎1. Direito Penal: Crime.⏎2. Direito Civil: Bens.', '**Língua Portuguesa** (Base): Crase *(=)*<br>**Direito Penal**: Crime *(=)*<br>**Direito Civil**: Bens *(=)*<br>Fora: 1. Conhecimentos Gerais / 2. Conhecimentos Específicos'],
-  ['D247: caso 109', '1. Língua Portuguesa: Crase.⏎2. Conhecimentos Específicos⏎Redes. Dados.⏎3. Informática: Word.', '**Língua Portuguesa** (Base): Crase *(=)*<br>**Conhecimentos Específicos**: Redes / Dados *(=)*<br>**Informática**: Word *(=)*'],
-  ['D248: caso 110', 'MÓDULO I – FORMAÇÃO GERAL⏎1. Língua Portuguesa: Crase.⏎2. Informática: Redes.⏎MÓDULO II – FORMAÇÃO ESPECÍFICA⏎3. Direito Penal: Crime.⏎4. Direito Civil: Bens.', '**Língua Portuguesa** (Base): Crase *(=)*<br>**Informática**: Redes *(=)*<br>**Direito Penal**: Crime *(=)*<br>**Direito Civil**: Bens *(=)*<br>Fora: MÓDULO I – FORMAÇÃO GERAL / MÓDULO II – FORMAÇÃO ESPECÍFICA'],
-  ['D249: caso 111', 'NÍVEL MÉDIO⏎1. Língua Portuguesa: Crase.⏎2. Informática: Redes.⏎NÍVEL SUPERIOR⏎Para todos os cargos.⏎1. Língua Portuguesa: Vírgula.⏎2. Raciocínio Lógico: Conjuntos.⏎3. Direito Penal: Crime.', '**Língua Portuguesa** (Base): Crase / Vírgula *(=)*<br>**Informática**: Redes *(=)*<br>**Raciocínio Lógico** (Base): Conjuntos *(=)*<br>**Direito Penal**: Crime *(=)*<br>Fora: NÍVEL MÉDIO / NÍVEL SUPERIOR / Para todos os cargos.'],
   ['D246: a numeração própria da matéria de cima não para a conta depois do título de seção', 'NÍVEL MÉDIO⏎1. Língua Portuguesa: Crase.⏎2. Informática: 1 Redes.⏎NÍVEL SUPERIOR⏎1. Atualidades.⏎2. Raciocínio Lógico: Conjuntos.', `${LP}<br>${REDES}<br>**Raciocínio Lógico** (Base): Conjuntos *(=)*<br>Fora: NÍVEL MÉDIO / NÍVEL SUPERIOR / 1. Atualidades.`],
   ['D247: com ponto no fim ou com mais palavras, continua item', '1. Língua Portuguesa: Crase.⏎2. Conhecimentos Específicos.⏎3. Conhecimentos básicos de redes⏎4. Informática: Redes.', `**Língua Portuguesa** (Base): Crase / Conhecimentos Específicos / Conhecimentos básicos de redes *(=)*<br>${REDES}`],
   ['D247: …e também depois de matéria em maiúsculas', 'MÓDULO I – LÍNGUA PORTUGUESA⏎1. Crase⏎2. Conhecimentos gerais⏎3. Vírgula', '**Língua Portuguesa** (Base): Crase / Conhecimentos gerais / Vírgula *(=)*'],

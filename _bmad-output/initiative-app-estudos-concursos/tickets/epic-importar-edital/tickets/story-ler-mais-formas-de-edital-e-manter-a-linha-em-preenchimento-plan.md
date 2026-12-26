@@ -91,7 +91,7 @@ deferred:
 
 **Problem:** A leitura entregue na 8.1 junta "C", "C++" e "C#", põe o edital dentro de "Prefeitura de …" quando o cabeçalho tem várias linhas e recusa textos com matéria em título de módulo ou numerada em minúsculas. E a linha nova some se o usuário começa pelo peso ou por Base.
 
-**Approach:** Aplicar as D229 a D232, completadas pelas D236 a D244, em `app/shared/importar.ts` e a D233 em `app/web/src/Edital.tsx` e `itens.ts`. Os requisitos e a tabela de verificação são os da história (em `context:`), com as decisões ao pé da letra.
+**Approach:** Aplicar as D229 a D232, completadas pelas D236 a D250, em `app/shared/importar.ts` e a D233 em `app/web/src/Edital.tsx` e `itens.ts`. Os requisitos e a tabela de verificação são os da história (em `context:`), com as decisões ao pé da letra.
 
 ## Boundaries & Constraints
 
@@ -104,14 +104,14 @@ deferred:
 **Never:**
 - Mudar banco, `app/server/`, API, `app/web/src/lembrete.ts`, `app/e2e/app.ts`, textos da tela ou as ações da D224; dependência nova.
 - Importar com matéria já no edital, acrescentar ou trocar: é da 8.2.
-- Mudar teste existente além do que a história autoriza nas Notes; editar as decisões; editar `exemplos-de-edital.md` e a história além do que a D244 pede; editar `.claude/` ou `_bmad/`.
+- Mudar teste existente além do que a história autoriza nas Notes; editar as decisões; editar `exemplos-de-edital.md` e a história além do que a D244 e a D250 pedem; editar `.claude/` ou `_bmad/`.
 - Tocar, rodar ou encerrar algo em `/home/usuario/develop/projetos/studlyApp` (outra sessão). `git stash`. Commit (quem coordena faz).
 
 ## I/O & Edge-Case Matrix
 
 | ID | Scenario | Input / State | Expected Output / Behavior | Error Handling |
 |----|----------|--------------|---------------------------|----------------|
-| E08-REQ-02, 03, 09, 12 | Contrato | 5 trechos e 101 casos | Árvore, Base e "Fora" iguais | Recusa: tudo em "Fora" |
+| E08-REQ-02, 03, 09, 12 | Contrato | 5 trechos e 112 casos | Árvore, Base e "Fora" iguais | Recusa: tudo em "Fora" |
 | E08-REQ-09 | Símbolos | "F"/"F#"; "C++11"/"C11"; "C++."/"c++"; "C ++"/"C"; "Word+Excel"/"Word Excel"; "TI + redes"/"TI redes" | ≠; ≠; =; =; =; = | — |
 | E08-REQ-02, 12 | Cabeçalho | 2, 3, 4 e 5 linhas repetidas junto do número, acima ou abaixo, em 3 páginas; em 2 páginas | Sai inteiro até 4, cada linha uma vez em "Fora"; a 5ª fica; com 2 páginas, como hoje; linha vizinha que não diz de quem é o edital fica (D242) | — |
 | E08-REQ-02 | Módulo e bloco | Nome que serve com a conta em 1, na linha ou na de baixo; nome que não serve; anexo | Matéria; título de seção; título de seção | — |
@@ -147,10 +147,10 @@ Caminhos a partir de `app/`.
 - [x] Acompanhamento: `exemplos-de-edital.md`, contagem e linhas `Decision:` da história -- casos 75 a 101 (D244).
 - [x] Acompanhamento: `app/shared/importar.ts` (`crescerCabecalho`) -- D242: a linha vizinha só sai se disser de quem é o edital.
 - [x] Acompanhamento: `app/shared/importar.test.ts` -- contagem 101, sem as cópias dos casos 75 a 96, e nomes de linha da D230 como a D242 pede.
-- [x] Acompanhamento, revisão: `app/shared/importar.ts` e `app/shared/importar.test.ts` -- D245 a D249, com os casos 102 a 112 nos testes unitários (D250).
+- [x] Acompanhamento, revisão: `app/shared/importar.ts` e `app/shared/importar.test.ts` -- D245 a D249, com os casos 102 a 112 (D250), no contrato desde o fechamento.
 
 **Acceptance Criteria:**
-- E08-REQ-03: QUANDO os 5 trechos e os 101 casos forem lidos, o app deve dar a saída escrita no contrato.
+- E08-REQ-03: QUANDO os 5 trechos e os 112 casos forem lidos, o app deve dar a saída escrita no contrato.
 - E08-REQ-02: ENQUANTO um texto tiver matéria com título próprio, o app não deve usar a segunda leitura.
 - E08-REQ-37: SE a janela perder o foco com o foco numa linha vazia, ENTÃO o app deve manter a linha.
 - E08-REQ-37: QUANDO "×" da própria linha vazia for acionado, o app deve tirar o item, sem "Desfazer".
@@ -181,7 +181,8 @@ Caminhos a partir de `app/`.
 
 - 2026-12-26, revisão: a sonda e as lentes mostraram editais comuns que as D230 a D232, ao pé da letra, estragavam (itens de "Conhecimentos específicos" virando matérias; módulo II em "Fora"). O `epico-decisor` respondeu com as D236 a D241, que completam as D230 a D232 sem mudar os 74 casos. Onde as Design Notes divergirem das D236 a D240, valem as decisões. KEEP: D229, D233, cabeçalho, origem da matéria por bloco, segunda leitura sobre as linhas já preparadas.
 - 2026-12-26, acompanhamento: a D242 restringe a D230 (a linha vizinha só sai se disser de quem é o edital) e resolve o item adiado da primeira revisão; a D243 confirma o módulo genérico; a D244 leva os casos 75 a 101 ao contrato. O `<intent-contract>` mudou só nisso, com autorização de quem coordena.
-- 2026-12-26, revisão do acompanhamento: as lentes acharam formas comuns de lista numerada lidas errado (sem ponto no fim das linhas; "1. Atualidades." no começo; "2. Conhecimentos Específicos" sem dois-pontos). O `epico-decisor` respondeu com as D245 a D250, que completam as D232, D238 e D240. Os casos 102 a 112 ficam nos testes unitários: a autorização para mudar o contrato ia até o 101.
+- 2026-12-26, revisão do acompanhamento: as lentes acharam formas comuns de lista numerada lidas errado (sem ponto no fim das linhas; "1. Atualidades." no começo; "2. Conhecimentos Específicos" sem dois-pontos). O `epico-decisor` respondeu com as D245 a D250, que completam as D232, D238 e D240. Os casos 102 a 112 ficaram primeiro nos testes unitários.
+- 2026-12-26, fechamento, com autorização de quem coordena: os casos 102 a 112 entram no contrato, saem as cópias unitárias, a história ganha as linhas `Decision:` das D245 a D250 e os adiados vão para `deferred-work.md`. Sem mudança no código da leitura.
 
 ## Review Triage Log
 
@@ -309,10 +310,11 @@ Status: built
 
 **Arquivos:**
 - `app/shared/importar.ts` — D229 a D232, D236 a D240, D242 e D245 a D249
-- `app/shared/importar.test.ts` — 101 casos do contrato, casos 102 a 112 das D245 a D249, limites e tempo
+- `app/shared/importar.test.ts` — 112 casos do contrato, limites e tempo
 - `app/web/src/Edital.tsx`, `app/web/src/itens.ts` — D233
 - `app/e2e/importar.spec.ts` — E08-REQ-37 com mouse e teclado; as leituras novas na tela
-- `exemplos-de-edital.md` e a história — casos 75 a 101, contagem e linhas `Decision:` (D244)
+- `exemplos-de-edital.md` e a história — casos 75 a 112, contagem e linhas `Decision:` (D244 e D250)
+- `deferred-work.md` — os 8 itens adiados
 - `decisoes-autonomas.md` — D236 a D250, do `epico-decisor`
 
 **Revisão de acompanhamento:** 41 achados, nenhum `high`. Corrigidos, por causa: 5 médios (linha comprida sem ponto; "1. Atualidades." no começo; "Observação:" que parava a conta; linha solta depois do título de seção; "2. Conhecimentos Específicos" sem dois-pontos) e 8 baixos ("CONCURSO DETRAN", seis lacunas de teste e sobras de comentário). Adiados: 8 itens em `deferred`, os da D250; nenhum apaga conteúdo em silêncio. Recusados: 13, com o motivo no registro acima.
@@ -329,5 +331,4 @@ Status: built
 **Riscos que ficam:**
 - As D230 a D232, D236 a D240, D242, D243 e D245 a D249 têm evidência fraca: nenhum dos 12 editais traz matéria em título de módulo ou numerada em minúsculas.
 - "Todos os cargos", sem ponto, logo acima de "1. …", ainda deixa em "Fora" as matérias numeradas de antes (primeiro item de `deferred`).
-- Os casos 102 a 112 não estão no contrato, nem as D245 a D250 nas Notes da história: a autorização desta rodada ia até o 101 e a D244.
 - A troca de janela é simulada no e2e, porque o navegador de teste não perde o foco.
