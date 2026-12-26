@@ -1,7 +1,7 @@
 // Leitura do conteúdo programático colado (história 8.1): texto → matérias, assuntos e tópicos.
 // Função pura, sem rede. Regras na D205, com a D202 (iguais), a D206 (tópico de mesmo nome), a D208 (Base),
 // a D214 e a D223 (nomes), a D216 (partes de fora), a D222, a D230 e a D242 (o que a limpeza tira), a D229 ("C++" e "C#") e
-// as D231, D232 e D236 a D240 (título de módulo, matéria numerada e segunda leitura). O contrato é exemplos-de-edital.md: se
+// as D231, D232, D236 a D240, D243 e D245 a D249 (título de módulo, matéria numerada e segunda leitura). O contrato é exemplos-de-edital.md: se
 // divergir da D205, vale ele.
 //
 // O texto tem até 300 mil caracteres. Nada aqui relê o que veio antes: cada passo olha uma janela curta ou
@@ -188,7 +188,7 @@ const PAGINAS_DO_CABECALHO = 3;
 
 /** A linha diz de quem é o edital: começa por nome de órgão, ou tem cara de cabeçalho (D242). */
 const ORGAO =
-  /^(?:prefeitura|governo|secretaria|tribunal|camara|assembleia|universidade|instituto|fundacao|conselho|companhia|defensoria|procuradoria|banca|concurso(?! de)|processo seletivo|edital|(?:estado|municipio|ministerio) d[aeo]s?)\b/;
+  /^(?:prefeitura|governo|secretaria|tribunal|camara|assembleia|universidade|instituto|fundacao|conselho|companhia|defensoria|procuradoria|banca|concurso(?! de\b)|processo seletivo|edital|(?:estado|municipio|ministerio) d[aeo]s?)\b/;
 const dizDeQuemE = (l: string): boolean => ORGAO.test(chaveNome(l.slice(0, 60))) || pareceCabecalho(l);
 
 const COMECA_POR_NUMERO_DE_ITEM = /^\d{1,3}(?:\.\d{1,3})*(?:[.)]|$)/;
@@ -531,6 +531,10 @@ interface Contexto {
   depoisDeSecao: boolean;
   /** …e é título de módulo ou bloco que traz o nome da matéria, e não de matérias numeradas embaixo dele. */
   depoisDeModulo: boolean;
+  /** Nenhuma matéria aberta: começo do texto, ou nada depois do título de seção virou matéria. */
+  semMateriaAberta: boolean;
+  /** Alguma matéria que autoriza a segunda leitura já abriu. */
+  temAutorizada: boolean;
   /** A linha seguinte, ou ''. */
   proxima: string;
   vazia: boolean;
@@ -553,6 +557,10 @@ interface Contexto {
   deItens: boolean;
 }
 
+/** O número continua o da última matéria ou a conta delas; o 1 começa a conta, ou recomeça depois de título de seção. */
+const seguido = (n: number, c: Contexto): boolean =>
+  n === 1 ? c.numero === 0 || c.semMateriaAberta : n - 1 === c.numero || n - 1 === c.conta;
+
 /** "2. Informática: Redes.", na segunda leitura: matéria, se o número continua o da anterior, ou seção (D232). */
 function lerNumerada(linha: string, nome: string, resto: string, c: Contexto): Titulo | null {
   const n = numeroDeUmNivel(linha);
@@ -562,9 +570,10 @@ function lerNumerada(linha: string, nome: string, resto: string, c: Contexto): T
     const comConteudo = CONHECIMENTOS_COM_CONTEUDO.test(k);
     if (!resto || !comConteudo) return { t: 'secao', nome, vira: comConteudo ? 'comNumeroOuOutra' : 'nunca' };
   }
-  // Logo depois de um título de módulo, o 1 é o começo do conteúdo dele.
-  const segue = n === 1 ? (c.numero === 0 || c.depoisDeSecao) && !c.depoisDeModulo : n - 1 === c.numero || n - 1 === c.conta;
-  if (!segue || c.deItens) return null;
+  // Antes da primeira que autoriza, "1. Língua Portuguesa: …" recomeça: a conta de cima era da introdução (D246).
+  const recomeca = n === 1 && !c.temAutorizada && autoriza(nome);
+  // Logo depois de um título de módulo, o 1 é o começo do conteúdo dele; outro número segue a conta de antes (D248).
+  if ((!seguido(n, c) && !recomeca) || (n === 1 && c.depoisDeModulo) || c.deItens) return null;
   const conteudo = resto || c.proxima;
   const comConta = COMECA_EM_UM.test(conteudo) || (conteudo.startsWith(`${n}.1`) && !/^\d/.test(conteudo.slice(`${n}.1`.length)));
   if (c.estilo === 'nomeEUm' && !comConta) return null;
@@ -615,7 +624,9 @@ function lerTitulo(linha: string, c: Contexto): Titulo | null {
     // Em minúsculas, número no começo é de item ("3. Conhecimentos básicos de…"), e não de título. Com romano, só
     // é título se não diz mais nada: "I – Conhecimentos gerais".
     const soTitulo = k.replace(CONHECIMENTOS, '') === '' || (dp > 0 && chaveNome(nome).replace(CONHECIMENTOS, '') === '');
-    if (!numerada && (!romana || soTitulo) && (dp >= 0 ? nome : s).length <= 60 && !/[.;,]$/.test(resto ? '' : s)) {
+    // Na segunda leitura, "2. Conhecimentos Específicos", sozinho na linha, também é título (D247).
+    const tituloNumerado = c.segunda && c.estilo !== 'alta' && !marcada && dp < 0 && numeroDeUmNivel(linha) !== null && k.replace(CONHECIMENTOS, '') === '';
+    if ((!numerada || tituloNumerado) && (!romana || soTitulo) && (dp >= 0 ? nome : s).length <= 60 && !/[.;,]$/.test(resto ? '' : s)) {
       const vira = CONHECIMENTOS_COM_CONTEUDO.test(k) ? 'comNumeroOuOutra' : 'nunca';
       if (!resto) return { t: 'secao', nome: s, vira };
       if (depoisDeFrase || c.vazia) return vira === 'nunca' ? { t: 'secao', nome, vira } : { t: 'materia', nome, resto, alta: false, origem: 'secao' };
@@ -662,7 +673,7 @@ function lerTitulo(linha: string, c: Contexto): Titulo | null {
   // Em minúsculas, só se a primeira matéria do texto não veio em maiúsculas.
   // Depois do número sozinho na linha vem o texto do item, e não um título.
   if (c.estilo === 'alta' || SO_NUMERO.test(c.anterior) || !/^\p{Lu}/u.test(s)) return null;
-  if (numerada) return c.segunda && !marcada && !romana && dp > 0 && nova && nomeSimples(nome, !c.especifico) ? lerNumerada(linha, nome, resto, c) : null;
+  if (numerada) return c.segunda && !marcada && !romana && dp > 0 && nomeSimples(nome, !c.especifico) ? lerNumerada(linha, nome, resto, c) : null;
   // Marcador é de item, a não ser que as matérias venham com ele.
   if (c.estilo && ((marcada && !c.comMarcador) || (romana && !c.comRomano))) return null;
   if (dp > 0) {
@@ -1015,6 +1026,7 @@ function separarMaterias({ linhas, trechos, sozinhoAte }: Preparado, segunda: bo
   let conta: number | null = 0;
   /** A matéria aberta tem numeração própria: um número nela não é da conta das matérias. */
   let contaPropria = false;
+  let temAutorizada = false;
   let sobEspecificos = false;
   /** O título do trecho específico em que se está. */
   let especifico: number | null = null;
@@ -1038,7 +1050,9 @@ function separarMaterias({ linhas, trechos, sozinhoAte }: Preparado, segunda: bo
       comRomano = ROMANO_INICIAL.test(trecho.texto.replace(/^•\s*/, '').replace(NUMERO_INICIAL, ''));
     }
     const achada = origem === 'modulo' || (origem === 'numero' && especifico === null);
-    m.blocos.push((atual = { origem, autoriza: achada && autoriza(nome), linhas: linhasDoTitulo(trecho, linhas, inicio), conteudo: [] }));
+    const autorizaLeitura = achada && autoriza(nome);
+    temAutorizada ||= autorizaLeitura;
+    m.blocos.push((atual = { origem, autoriza: autorizaLeitura, linhas: linhasDoTitulo(trecho, linhas, inicio), conteudo: [] }));
   };
 
   /** O texto do trecho. O número de item sozinho na linha vem com o texto dele, que está na de baixo. */
@@ -1059,6 +1073,8 @@ function separarMaterias({ linhas, trechos, sozinhoAte }: Preparado, segunda: bo
       anterior,
       depoisDeTitulo,
       depoisDeSecao: depoisDeTitulo && pendente?.titulo.t === 'secao',
+      temAutorizada,
+      semMateriaAberta: !atual && pendente?.titulo.t !== 'materia',
       depoisDeModulo: depoisDeTitulo && pendente?.titulo.t === 'secao' && ehDeModulo(pendente.titulo) && !pendente.titulo.generico,
       proxima,
       vazia: x.vazia,
@@ -1104,9 +1120,9 @@ function separarMaterias({ linhas, trechos, sozinhoAte }: Preparado, segunda: bo
       }
       return;
     }
-    if (naObservacao && !x.vazia) return;
-    naObservacao = false;
-    if (pendente) {
+    const naObs = naObservacao && !x.vazia;
+    naObservacao = naObs;
+    if (pendente && !naObs) {
       const { titulo, trecho } = pendente;
       pendente = null;
       const deModulo = ehDeModulo(titulo);
@@ -1116,17 +1132,18 @@ function separarMaterias({ linhas, trechos, sozinhoAte }: Preparado, segunda: bo
         estilo ??= alta ? 'alta' : trecho.texto.endsWith(':') && COMECA_EM_UM.test(comItemDeBaixo(i)) ? 'nomeEUm' : 'livre';
       }
     }
-    if (!atual) return;
-    if (numero !== null) {
-      const linha = comItemDeBaixo(i);
-      contaPropria ||= TRAZ_ITEM_UM.test(linha);
-      const naConta = !contaPropria && !terminaAberta(acima) && numeroDeUmNivel(linha) === conta! + 1 && LINHA_COMECA_EM_NUMERO.test(linha);
-      if (naConta) conta!++;
-      // "3. Lei nº 8.112/1990." na conta, ou "1.1 …" depois de "1. Nome: texto": o trecho é de itens.
-      if (especifico !== null && atual.origem === 'numero') {
-        const subitem = atual.conteudo.length > 0 && !/^\d/.test(atual.conteudo[0]) && linha.startsWith(`${numero}.1`) && !/^\d/.test(linha.slice(`${numero}.1`.length));
-        if (naConta || subitem) comItens.add(especifico);
-      }
+    // A conta das matérias anda também pela linha que vai ficar de fora. Sem matéria aberta, o 1 a recomeça.
+    const linha = numero === null ? '' : comItemDeBaixo(i);
+    const n = numeroDeUmNivel(linha);
+    if (atual) contaPropria ||= TRAZ_ITEM_UM.test(linha);
+    const naConta =
+      numero !== null && !(atual && contaPropria) && !terminaAberta(acima) && (n === conta! + 1 || (!atual && n === 1)) && LINHA_COMECA_EM_NUMERO.test(linha);
+    if (naConta) conta = n;
+    if (naObs || !atual) return;
+    // "3. Lei nº 8.112/1990." na conta, ou "1.1 …" depois de "1. Nome: texto": o trecho é de itens.
+    if (especifico !== null && numero !== null && atual.origem === 'numero') {
+      const subitem = atual.conteudo.length > 0 && !/^\d/.test(atual.conteudo[0]) && linha.startsWith(`${numero}.1`) && !/^\d/.test(linha.slice(`${numero}.1`.length));
+      if (naConta || subitem) comItens.add(especifico);
     }
     for (let n = 0; n < x.quantas; n++) atual.linhas.push(x.linha + n);
     atual.conteudo.push(x.texto);
