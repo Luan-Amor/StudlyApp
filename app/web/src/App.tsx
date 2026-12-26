@@ -161,6 +161,8 @@ export function App() {
   const { tocados, tocar, aposClique, concluir: concluirEspera, limpar: limparTocados } = useTocados();
   const [lista, setLista] = useState<Lista | null>(null);
   const [desfazer, setDesfazer] = useState<Desfazer | null>(null);
+  /** O que foi no salvamento sem resposta: a tela que voltou ao salvo de antes também difere do que vai ficar gravado. */
+  const envio = useRef<{ aba: Aba; assinatura: string } | null>(null);
   /** Por aba, a barra "Desfazer" que estava na tela no clique em salvar. */
   const barraNoClique = useRef(new Map<Aba, string | undefined>());
   /** A importação está aberta, no lugar do passo ou das abas. Não é uma vista: a gravação e os avisos seguem o modo de baixo. */
@@ -591,6 +593,7 @@ export function App() {
     setLista((l) => (l?.aba === aba ? { aba, erros: [] } : l));
     const { edital, chaves } = editalParaEnvio(enviado.edital, 'aba');
     let r: Resposta;
+    envio.current = { aba, assinatura: assinatura(enviado, aba) };
     try {
       r =
         aba === 'edital'
@@ -602,6 +605,9 @@ export function App() {
       if (sessao.current !== s) return;
       if (estaAberta(aba)) setMsg('');
       throw e;
+    } finally {
+      envio.current = null;
+      setTique((n) => n + 1);
     }
     const saiu = sessao.current !== s;
     if (!r.ok) {
@@ -649,12 +655,17 @@ export function App() {
     else if (vista.t === 'edicao') pedirSalvar(ABAS[vista.aba]);
   };
 
-  const pendente = (i: number, d = dados) => assinatura(d, ABAS[i]) !== assinatura(salvo, ABAS[i]);
+  /** A aba tem algo que não está salvo nem, com um salvamento sem resposta, no que foi enviado. Lê sempre o mais novo. */
+  const pendente = (i: number): boolean => {
+    const agora = assinatura(dadosRef.current, ABAS[i]);
+    if (envio.current?.aba === ABAS[i] && agora !== envio.current.assinatura) return true;
+    return agora !== assinatura(salvoRef.current, ABAS[i]);
+  };
 
   const voltarAoInicio = () => {
     pedidoAbrir.current = null;
     concluirEspera();
-    if (ABAS.some((_, j) => pendente(j, dadosRef.current))) setSairAberto(true);
+    if (ABAS.some((_, j) => pendente(j))) setSairAberto(true);
     else sairEdicao();
   };
 

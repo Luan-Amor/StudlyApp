@@ -215,6 +215,23 @@ test('BUG-14 (E08-REQ-38): a barra "Desfazer" que já existia no clique some com
   await expect(barra(page)).toHaveCount(0);
 });
 
+test('BUG-13 (E08-REQ-38): voltar ao valor de antes com o pedido em andamento já aparece como não salvo, e sair pergunta', async ({ page, app }) => {
+  await naEdicao(page, app);
+  await peso(page, LP).fill('33');
+  const pedido = await salvarSegurado(page);
+  await peso(page, LP).fill('20');
+  await expect(aba(page, 'Edital (não salvo)')).toBeVisible();
+  await botao(page, 'Voltar à tela inicial').click();
+  const sair = page.getByRole('dialog', { name: 'Sair sem salvar?' });
+  await expect(sair).toBeVisible();
+  await botao(sair, 'Continuar editando').click();
+  // Falhou: o banco e a tela têm o valor de antes, e não há mais o que salvar.
+  await pedido.falhar();
+  await expect(falhou(page)).toBeVisible();
+  await expect(aba(page, 'Edital')).toBeVisible();
+  expect((await edital(app))[0].peso).toBe(20);
+});
+
 // Um por vez ----------------------------------------------------------------------
 
 test('BUG-15 (E08-REQ-38): três cliques em salvar: um pedido por vez, dois ao todo, e a matéria nova existe uma vez', async ({ page, app }) => {
@@ -260,6 +277,39 @@ test('E08-REQ-38 (D262): um à espera por aba; "Descartar alterações" cancela 
   expect((await app.ler()).prova).toBe(dia(40));
   await expect(peso(page, LP)).toHaveValue('20');
   await expect(aba(page, 'Edital (não salvo)')).toBeVisible();
+});
+
+test('BUG-14 (E08-REQ-38, D262): a barra que veio depois do segundo clique continua quando o salvamento que esperou responde', async ({ page, app }) => {
+  await naEdicao(page, app);
+  const antes = await edital(app);
+  await peso(page, LP).fill('33');
+  const pedido = await salvarSegurado(page);
+  await botao(page, 'Salvar edital').click();
+  await botao(page, `Excluir ${DA}`).click();
+  await pedido.soltar();
+  await pedido.sairam(2);
+  await pedido.soltar();
+  await expect(frase(page, SALVAS)).toBeVisible();
+  await expect.poll(async () => (await edital(app)).map((m) => m.nome)).toEqual([LP]);
+  await instante(page);
+  await expect(barra(page)).toContainText(`“${DA}” excluída`);
+  await pedido.parar();
+  await botao(page, 'Desfazer').click();
+  await salvar(page);
+  expect(await edital(app)).toEqual([{ ...antes[0], peso: 33 }, antes[1]]);
+});
+
+test('BUG-15 (E08-REQ-38, D260): sair da edição cancela o salvamento à espera', async ({ page, app }) => {
+  await naEdicao(page, app);
+  await peso(page, LP).fill('33');
+  const pedido = await salvarSegurado(page);
+  await peso(page, LP).fill('34');
+  await botao(page, 'Salvar edital').click();
+  await sairSemSalvar(page);
+  await pedido.soltar();
+  await instante(page);
+  expect(pedido.total()).toBe(1);
+  expect((await edital(app))[0].peso).toBe(33);
 });
 
 // Outra aba, outra tela --------------------------------------------------------------
@@ -393,6 +443,28 @@ for (const falha of [false, true]) {
   });
 }
 
+test('E08-REQ-38 / E04-REQ-35: quem saiu antes da resposta também tem o lembrete conferido: sem o bloco, o título volta ao normal', async ({ page, app }) => {
+  await app.semear({ concluir: true });
+  await noBanco(
+    app,
+    `UPDATE bloco_planejado SET estado = 'em_andamento', duracao_min = 56, leitura_min = 0, iniciado_em = '${dia(0)}T14:05:00' WHERE ordem = 1`,
+  );
+  const [{ nome }] = consultar(app, 'SELECT m.nome FROM bloco_planejado b JOIN materia m ON m.id = b.materia_id WHERE b.ordem = 1');
+  const d = new Date();
+  await page.clock.install({ time: new Date(d.getFullYear(), d.getMonth(), d.getDate(), 15, 10) });
+  await page.goto(app.url);
+  await expect(page).toHaveTitle('Registrar bloco · Studly');
+  await botao(page, 'Editar cadastro').click();
+  await botao(page, `Excluir ${nome}`).click();
+  const pedido = await salvarSegurado(page);
+  await botao(page, 'Voltar à tela inicial').click();
+  await botao(page.getByRole('dialog', { name: 'Sair sem salvar?' }), 'Sair sem salvar').click();
+  await expect(titulo(page)).toHaveText('Bloco em andamento');
+  await expect(page).toHaveTitle('Registrar bloco · Studly');
+  await pedido.soltar();
+  await expect(page).toHaveTitle('Studly');
+});
+
 // "Meu ciclo" ---------------------------------------------------------------------
 
 /** O cadastro concluído com um limite faltando (como o de antes de eles existirem) ou com a prova passada. */
@@ -501,6 +573,60 @@ test('BUG-20 (E08-REQ-38, D263): falha do edital com "Data da prova" aberta: o a
   await expect(page.getByText(/Alterações salvas/)).toHaveCount(0);
   const depois = await app.ler();
   expect([depois.edital[0].peso, depois.prova]).toEqual([33, prova]);
+});
+
+/** O edital falha com "Data da prova" aberta e a data mudada. */
+async function falhaEmOutraAba(p: Page, app: App) {
+  await naEdicao(p, app);
+  await peso(p, LP).fill('33');
+  const pedido = await salvarSegurado(p);
+  await aba(p, 'Data da prova').click();
+  await p.locator('#data').fill(dia(40));
+  await pedido.falhar();
+  await expect(falhou(p)).toBeVisible();
+  return pedido;
+}
+
+test('BUG-20 (E08-REQ-38, D263): edital e data falharam: um "Tentar de novo" salva os dois', async ({ page, app }) => {
+  const doEdital = await falhaEmOutraAba(page, app);
+  const daProva = await salvarSegurado(page, 'Salvar data da prova', '/api/cadastro/prova');
+  await daProva.falhar();
+  await instante(page);
+  await doEdital.parar();
+  await daProva.parar();
+  await botao(page, 'Tentar de novo').click();
+  await expect(aba(page, 'Edital')).toBeVisible();
+  await expect(aba(page, 'Data da prova')).toBeVisible();
+  await expect(falhou(page)).toHaveCount(0);
+  const depois = await app.ler();
+  expect([depois.edital[0].peso, depois.prova]).toEqual([33, dia(40)]);
+});
+
+test('E08-REQ-38 (D263): trocar de aba esquece a falha: salvar a data não a traz de volta', async ({ page, app }) => {
+  await naEdicao(page, app);
+  await peso(page, LP).fill('33');
+  const pedido = await salvarSegurado(page);
+  await pedido.falhar();
+  await expect(falhou(page)).toBeVisible();
+  await aba(page, 'Data da prova').click();
+  await expect(falhou(page)).toHaveCount(0);
+  await page.locator('#data').fill(dia(40));
+  await salvar(page, 'Salvar data da prova');
+  await instante(page);
+  await expect(falhou(page)).toHaveCount(0);
+  await expect(aba(page, 'Edital (não salvo)')).toBeVisible();
+});
+
+test('E08-REQ-38 (D263): "Descartar alterações" da data mantém a falha do edital, e "Tentar de novo" o salva', async ({ page, app }) => {
+  const pedido = await falhaEmOutraAba(page, app);
+  await botao(page, 'Descartar alterações').click();
+  await expect(aba(page, 'Data da prova')).toBeVisible();
+  await expect(falhou(page)).toBeVisible();
+  await pedido.parar();
+  await botao(page, 'Tentar de novo').click();
+  await expect(aba(page, 'Edital')).toBeVisible();
+  await expect(falhou(page)).toHaveCount(0);
+  expect((await edital(app))[0].peso).toBe(33);
 });
 
 test('E08-REQ-38 (D263): o edital que falhou ficou inválido: "Tentar de novo" mostra a lista dele, que leva ao campo e continua lá', async ({ page, app }) => {

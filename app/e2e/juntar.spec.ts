@@ -324,6 +324,15 @@ test('BUG-11 (E08-REQ-35): com as duas matérias excluídas, sem pergunta, e a c
   expect(await edital(app)).toEqual([antes[1]]);
 });
 
+test('BUG-12: no primeiro acesso, a matéria excluída já saiu: a importada é nova, e nada "já tinha saído"', async ({ page, app }) => {
+  await comEdital(page, app, 'primeiro acesso');
+  await botao(page, `Excluir ${DA}`).click();
+  await expect.poll(() => nomes(app)).toEqual([LP]);
+  await montar(page, PROPRIO);
+  await expect(resumo(page)).toHaveText('Entram 1 matéria, 1 assunto e 1 tópico. O que já estava no edital continua.');
+  await expect(oQueSai(page)).toHaveCount(0);
+});
+
 test('E08-REQ-30/35: a matéria repetida que fica sem assunto sai, e o aviso diz que há outra', async ({ page, app }) => {
   const civil = (assunto: string, topico: string) => ({
     nome: 'Direito Civil',
