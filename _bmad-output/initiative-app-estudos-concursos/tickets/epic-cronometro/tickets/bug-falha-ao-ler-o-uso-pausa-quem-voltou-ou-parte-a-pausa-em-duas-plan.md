@@ -1,0 +1,154 @@
+---
+title: 'Falha ao ler o uso pausa quem voltou ou parte a pausa em duas'
+type: bugfix
+ticket: '5'
+created: '2026-12-27'
+status: ready-for-dev
+baseline_revision: '4cee04118497451af47549719edc93e07c858e36'
+route: 'full'
+route_source: 'auto'
+risk: 'medium'
+review: ''
+review_source: ''
+lenses_ran: []
+review_loop_iteration: 0
+followup_review_recommended: false
+context:
+  - _bmad-output/initiative-app-estudos-concursos/tickets/epic-cronometro/tickets/bug-falha-ao-ler-o-uso-pausa-quem-voltou-ou-parte-a-pausa-em-duas.md
+  - _bmad-output/initiative-app-estudos-concursos/tickets/epic-cronometro/epic-cronometro-retrospective.md
+  - _bmad-output/initiative-app-estudos-concursos/tickets/epic-cronometro/decisoes-autonomas.md
+  - _bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md
+  - _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/DESIGN.md
+  - _bmad-output/initiative-app-estudos-concursos/tickets/epic-onboarding/ux-epic-onboarding/EXPERIENCE.md
+  - .claude/skills/epico-auto/regras.md
+warnings: [oversized]
+deferred: []
+---
+
+<intent-contract>
+
+## Intent
+
+**Traces:** E07-REQ-07, E07-REQ-10, E07-REQ-11, E07-REQ-17, E07-REQ-25, E07-REQ-26, E07-REQ-28, E07-REQ-29, E07-REQ-30, E07-REQ-34, E07-REQ-36, INV-10
+
+**Problem:** Se a detecção do uso cai pouco antes dos 5 min sem uso, o app pausa quem já voltou (R9). Se a leitura falha ao reabrir o app e a seguinte dá certo, uma ausência vira duas pausas, com até 5 min de uso descontados e dois avisos (R8).
+
+**Approach:** Leitura que falha só abre pausa se o app ficou 5 min parado; senão, segue contando (D105 do usuário, D108). A leitura certa corrige a pausa aberta por uma falha: muda o começo, com o mesmo `id`, ou a apaga (D109, D110). A tela não repete aviso nem se confunde com `id` reusado. O ticket (BUG-39 a BUG-60, "Exemplos do R9" e "Verification") é a fonte dos critérios; este plano diz onde e como.
+
+## Boundaries & Constraints
+
+**Always:**
+- INV-10 — Ativo vs. passivo: o app registra tempo ativo separado do passivo.
+- App fechado ou computador suspenso por 5 min ou mais, com a leitura falhando na volta, pausa desde o ponto de medida, já na primeira falha.
+- Leitura que falha nunca muda nem termina uma pausa por inatividade aberta.
+- O clique termina a pausa, como hoje, e nunca a corrige; o que o usuário fez fica (D111).
+- Nenhum teste existente muda de expectativa, é pulado ou apagado (BUG-59). Só pode ganhar um parâmetro na chamada.
+- Iguais: esquema 8, horas das leituras (D96), repetição e contagem das falhas (D101), hora do texto de falta de detecção, cronômetro começado na 7.1 (D93), bloco sem cronômetro, textos, estados e botões.
+
+**Never:**
+- R10 a R13 da retrospectiva. Coluna, tabela ou dependência nova. Guardar no banco que uma pausa é provisória.
+- Editar `.claude/`, `_bmad/`, tickets ou decisões; `git push`, `stash` ou checkout de outra versão na árvore; sessão gráfica ou GNOME; tocar em `~/.local/share/studlyapp` e em `../studlyApp-epico-8`.
+
+## I/O & Edge-Case Matrix
+
+Bloco de 56 min às 14:05:00, em uso até 14:20:00 e leituras certas até a falha, salvo indicação. "inat" = pausa por inatividade.
+
+| ID | Scenario | Input / State | Expected Output / Behavior | Error Handling |
+|----|----------|--------------|---------------------------|----------------|
+| BUG-41, 43 | Detecção cai de vez | volta 14:24:10; falham 14:24:30 em diante | nenhuma pausa; texto de falta de detecção 14:25:00; fim 15:01 com 56 | auto e e2e |
+| BUG-41, 43 | Idem, ainda ausente | certa 14:24:59; falham 14:25:00 em diante | o mesmo; texto 14:26:00 | auto |
+| BUG-46 | Já pausado por leitura certa | certa 14:25:00; falham depois | inat 14:20 aberta até "Continuar" | auto |
+| BUG-42 | Duas falhas | sem uso desde 14:20; falham 14:24:59 e 14:25:00 | `sinal_em` 14:20:00; nenhuma pausa; "Faltam 36:00 para terminar." | auto |
+| BUG-44 | Volta antes de três, com uso | falham 14:24:59 e 14:25:00; certa 14:25:30 com uso | inat 14:20:00–14:25:30 fechada; 15 min; devolver volta a contar | auto |
+| BUG-44 | Idem, ausente | último uso 14:20 | às 14:25:30, inat 14:20 aberta | auto |
+| BUG-45 | Volta depois de três, com uso | falham 14:24:59, 14:25:00, 14:25:30; certa 14:26:00 | nenhuma pausa; fim 15:01 com 56 | auto |
+| BUG-45 | Idem, ausente até 14:40 | último uso 14:20 | às 14:30:30, inat 14:25:30 aberta, 20 min | auto |
+| BUG-44 | Falha isolada 14:24:59 | volta 14:24:45; certa 14:25:00 com uso | inat 14:20:00–14:25:00 | auto |
+| BUG-44 | Falha isolada 14:25:00 | certa 14:25:30, último uso 14:20 | inat 14:20 aberta às 14:25:30 | auto |
+| BUG-40 | App fechado 14:20 a 14:25:00 e a 14:40 | falha ao reabrir | inat 14:20 aberta já na primeira | auto |
+| BUG-41 | App fechado 14:20 a 14:24:30 | tudo falha | fim 15:01 com 56 | auto |
+| BUG-40 | Uso até 14:17, app fechado 14:20 a 14:24 | falha ao reabrir | inat 14:17 aberta | auto |
+| BUG-39 | Suspenso 14:20 a 14:40; e uso até 14:17 suspenso 14:20 a 14:25 | falha na volta | inat 14:20 aberta; inat 14:17 aberta | auto |
+| BUG-41 | Uso até 14:17, suspenso 14:20 a 14:24 | tudo falha | conta, sem pausa | auto |
+| BUG-39 | Falham 14:24:59 e 14:25:00; suspenso até 14:40 | falha na volta | inat 14:20 aberta | auto |
+| BUG-39, 45 | Falham 14:24:59 a 14:26:00; suspenso até 14:40 | falha na volta | inat 14:26:00 aberta | auto |
+| BUG-41, 47 | Pomodoro, uso até 14:29 | falham 14:39:59 em diante | `pomodoro` 14:30–14:35 só; fim 15:06 com 56 | auto |
+| BUG-41, 47 | Pomodoro, uso até 14:24:45 | falham 14:29:44 em diante | idem | auto |
+| BUG-46 | Uso até 14:10, pausado | cai 14:19 | inat 14:10 aberta até uso lido ou "Continuar" | auto |
+| BUG-48, 49, 54 | R8: fechado 14:20, uso até 14:24:50, ausente até 14:40 | aberto 14:35 com falha; depois certas | 14:35 inat 14:20 aberta; 14:35:30 mesmo `id` desde 14:24:50; 14:41 inat 14:24:50–14:40:00, faltam 35:10 | auto; e2e: em duas abas, uma "Cronômetro pausado" e uma "Cronômetro de volta" em cada |
+| BUG-48 | R8 com três falhas (certa 14:36:30); R8 suspenso no lugar de fechado | — | o mesmo às 14:41 | auto |
+| BUG-51 | R8 reaberto de novo 14:36:00, leitura certa | — | o mesmo às 14:41 | auto |
+| BUG-48 | Uso até 14:26:00 | aberto 14:35 com falha | inat 14:20–14:26 e 14:26–14:40; 14:41 faltam 40:00 | auto |
+| BUG-48 | Uso até 14:24:50, ausente até 14:58 | aberto 14:52 com falha | inat 14:24:50 aberta, espera "Continuar"; faltam 36:10 | auto |
+| BUG-48 | Pausa sua 14:12–14:20; último uso 14:15 | aberto 14:35 com falha | uma inat só, desde 14:20; nenhuma de 0 s | auto |
+| BUG-48, 47 | Pomodoro; fechado 14:22, uso até 14:26, ausente até 14:50 | aberto 14:45 com falha | 14:45:30 `pomodoro` 14:30–14:35 e inat desde 14:35 com o `id` da provisória; 14:51 "Foco 2 de 2. Faltam 30:00 para terminar." | auto |
+| BUG-48 | 400 sequências sorteadas, dois modos | uma ou duas falhas ao reabrir | as pausas de reabrir só na leitura certa | auto |
+| BUG-50, 55, 57 | Uso até 14:24:50, ausente até 14:40 | aberto 14:26:00 com falha; certa 14:26:30 | 14:26:30 nenhuma pausa e 21 min, "Cronômetro pausado" fecha, nada mais sai; 14:29:50 inat 14:24:50 e avisa de novo | auto e e2e |
+| BUG-56 | Idem, com ausência já avisada 14:08–14:15; e em Pomodoro com "Fim da pausa" já avisada | — | nem "Cronômetro de volta" nem "Fim da pausa" se repetem | e2e |
+| BUG-52 | R8, 14:41, "Eu estava estudando" | — | faltam 20:00; inat 14:24:50 devolvida | auto |
+| BUG-53, INV-10 | R8, 14:35: "Continuar"; "Eu estava estudando"; registrar | leitura certa depois | inat 14:20–14:35 igual depois; devolvida, 30 min; registro 15 com `ajustado` 0 | auto |
+
+</intent-contract>
+
+## Code Map
+
+Caminhos a partir de `app/`, conferidos em `4cee041`.
+
+- `server/uso.ts` -- `fazerLeitura` troca `ultima` logo no começo: guardar antes o valor anterior. `ultima` é o começo da última leitura, certa ou não, só em memória, nula ao abrir: é a "leitura anterior" do ticket
+- `server/cronometro.ts` -- `aplicarFalhaDeUso` só repassa; `gravarMudanca` grava `MudancaDeUso`. Índice único `pausa_aberta`: uma pausa aberta por cronômetro
+- `shared/cronometro.ts` -- `aplicarFalha`, `aplicarLeitura` (`percorrer`, `novo`, `anterior`), `MudancaDeUso`, `semUsoDesde` (o ponto de medida), `comPausasDaHora`. `proximaLeitura` não muda
+- `web/src/lembrete.ts` -- `Conhecido.visto`, `acontecimento`, `verPausa`, `aplicar` (primeiro estado: `conhecido` falso), `foiClique`, `cliques`
+- `server/db/schema.sql` -- só leitura: `pausa.id` sem AUTOINCREMENT, então o `id` da última pausa apagada é reusado
+- Testes, moldes: `Cena`, `reabertoFalhando`, `sim.falham` em `server/uso.test.ts`; `Cena` em `server/pomodoro.test.ts`; sorteio com semente em `shared/cronometro.test.ts`; "BUG-10/11" em `e2e/inatividade.spec.ts` (`fechar`, `semInformar`, `abrir` com a página aberta); `avisos` e `outraAba` nos dois specs
+
+## Tasks & Acceptance
+
+**Execution:**
+- [ ] `app/server/uso.test.ts`, `app/server/pomodoro.test.ts`, `app/shared/cronometro.test.ts` -- um teste por linha "auto" da matriz e por linha das duas tabelas do ticket, com o id BUG no nome; ver falhar os de BUG-58 antes de corrigir -- prova
+- [ ] `app/shared/cronometro.ts` -- `aplicarFalha` recebe a leitura anterior e segue a regra 1; `aplicarLeitura` reconhece e corrige a pausa provisória, regra 2; `MudancaDeUso` ganha a correção -- R9 e R8
+- [ ] `app/server/uso.ts`, `app/server/cronometro.ts` -- passar a leitura anterior; gravar a correção (mudar `inicio_em` com o mesmo `id`, ou apagar) antes das pausas novas -- idem
+- [ ] `app/e2e/inatividade.spec.ts`, `app/e2e/pomodoro.spec.ts` -- os e2e da matriz e o de "Clique e `id` reusado" (Design Notes); reproduzir o defeito do `id` reusado com o servidor corrigido e `lembrete.ts` ainda intacto, e anotar o resultado -- pedido do orquestrador
+- [ ] `app/web/src/lembrete.ts` -- avisos vistos por bloco, e o esquecimento da pausa que sumiu -- BUG-54 a 57
+- [ ] `_bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md` -- em "Leituras (D96)", trocar a frase indicada no ticket pelo texto exato dele -- documento
+- [ ] Prova do BUG-58 -- em cópia no scratchpad com o código de `4cee041` (`git archive`) e os testes novos, rodar os testes novos e anotar em Implementation Notes quais falham e quais passam -- prova
+
+Marcar cada tarefa assim que terminar, e anotar em Implementation Notes o que falta: o trabalho pode ser interrompido. Sem commit: quem coordena faz.
+Arquivos temporários, cópias e `--output` do Playwright ficam em `/tmp/claude-1000/s/691279174154/scratchpad`, nunca no projeto.
+
+**Acceptance Criteria:**
+- BUG-39 a BUG-57: como escritos no ticket; cada id aparece no nome de ao menos um teste.
+- BUG-58: QUANDO os testes novos rodarem sobre o código de `4cee041`, os de BUG-41, 43, 48 a 52, 54 e 55 devem falhar.
+- BUG-59: Os 489 testes de `npm test` e os 277 e2e de antes devem passar com as mesmas expectativas.
+- BUG-60: SE a reprodução de R8 ou R9 passar no código atual, ENTÃO a prova deve ficar em Implementation Notes.
+
+## Implementation Notes
+
+## Plan Change Log
+
+## Review Triage Log
+
+## Design Notes
+
+**Pausar na falha.** Em segundos: abre se `em - max(ponto de medida, leitura anterior) >= INATIVIDADE`; sem leitura anterior, só o ponto. Aí vale `aplicarLeitura` com o sinal antigo, como hoje. Senão, com três falhas, a hora vale como uso **sem** passar por `aplicarLeitura(em, em)`, que gravaria uma pausa já fechada no trecho: o sinal vira `em`, e entram só as pausas do Pomodoro que `comPausasDaHora` acrescenta.
+
+**Reconhecer a provisória sem guardar nada.** Pausa aberta por leitura certa só vê uso novo 5 min ou mais depois do próprio começo. Provisória: há uso novo, `visto < começo + 5 min` e `lidaEm >= começo + 5 min`. A segunda condição deixa de fora o relógio atrasado e todo clique, que é uso na própria hora da leitura: não precisa de parâmetro.
+
+**Corrigir.** Tirar a provisória das pausas e percorrer de novo, do sinal guardado (a falha não o muda) até o uso visto, e dele até agora. A pausa aberta que sair, se sair, é a mesma linha com outro começo; se não sair nenhuma, apagar. As pausas do Pomodoro que a falha gravou ficam: são as mesmas sem ela.
+
+**Falhas contadas como uso e, depois, provisória** (suspenso depois da terceira falha): vale o BUG-45, e a leitura certa mede da última falha contada. O uso verdadeiro anterior não está guardado (D107).
+
+**Avisos vistos.** Guardar todas as tags vistas do bloco, com o `id` da pausa de cada uma. A cada estado novo, esquecer as de pausas que não estão mais nele. No primeiro estado de um bloco, marcar também os acontecimentos das pausas anteriores (o que `acontecimento` daria com as pausas até cada uma): se a provisória já estava lá quando a aba abriu e depois sai, o que vinha antes não é novidade.
+
+**Clique e `id` reusado.** "Continuar" numa provisória que a leitura do próprio clique apaga: o clique fica guardado com o `id` dela, e a pausa seguinte, com o mesmo `id`, não avisaria a volta. Ao esquecer uma pausa que sumiu, esquecer também os cliques nela. Teste: BUG-50 com "Continuar" acionado quando a leitura certa está vencida, nova ausência de 5 min e volta: "Cronômetro de volta" sai uma vez.
+
+**Repetição.** Nenhuma regra nova em dois lugares: a condição de pausar fica em `aplicarFalha`, e a de corrigir, em `aplicarLeitura`.
+
+## Verification
+
+**Commands** (em `app/`; no máximo três partes de e2e ao mesmo tempo, sem outra suíte pesada junto; falha só em paralelo: rodar de novo sozinha e relatar):
+- `npm run typecheck` -- expected: sem erros
+- `npm test` -- expected: 0 falhas, 0 pulados, 489 antigos incluídos
+- `npx vite build` e, depois, `npx playwright test --shard=1/3`, `2/3` e `3/3` ao mesmo tempo, em segundo plano, cada uma com `--output` próprio fora do projeto -- expected: 0 falhas, 0 pulados; equivale a `npm run test:e2e`
+
+**Manual checks:**
+- `git diff 4cee041` vazio em `server/db/schema.sql` e `package.json`; frase da arquitetura idêntica à do ticket; nenhuma linha de asserção antiga removida ou alterada nos testes.
