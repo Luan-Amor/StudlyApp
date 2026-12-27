@@ -3,7 +3,7 @@ title: 'Acrescentar ou trocar um edital já cadastrado'
 type: feature
 ticket: 2
 created: '2026-12-26'
-status: built
+status: done
 baseline_revision: 'b4a4b0857d6aa14f58a55c9eff06482ff0170c31'
 route: 'full'
 route_source: 'auto'

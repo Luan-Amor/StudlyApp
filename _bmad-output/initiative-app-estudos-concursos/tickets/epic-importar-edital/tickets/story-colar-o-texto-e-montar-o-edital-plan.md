@@ -3,7 +3,7 @@ title: 'Colar o texto e montar o edital'
 type: feature
 ticket: 1
 created: '2026-12-25'
-status: built
+status: done
 baseline_revision: '2c01a7cdc8e37baeebea9cac535836627b4cbf27'
 route: 'full'
 route_source: 'auto'

@@ -3,7 +3,7 @@ title: 'Trocar o edital em partes e mudar a tela durante "Salvar" sem perder ví
 type: bugfix
 ticket: 4
 created: '2026-12-26'
-status: built
+status: done
 baseline_revision: 'fd380a993db64b6ed6bc4599ff6fa6a6a322d1bf'
 route: 'full'
 route_source: 'auto'

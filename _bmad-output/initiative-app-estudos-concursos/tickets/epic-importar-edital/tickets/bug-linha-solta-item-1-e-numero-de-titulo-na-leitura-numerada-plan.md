@@ -3,7 +3,7 @@ title: 'Linha solta, item 1 e número de "Título" na leitura de matérias numer
 type: bugfix
 ticket: 5
 created: '2026-12-26'
-status: built
+status: done
 baseline_revision: '815269a3202626905eec03e02bf4dbf451041460'
 route: 'oneshot'
 route_source: 'auto'
