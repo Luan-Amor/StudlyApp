@@ -142,6 +142,8 @@ Arquivos temporários, cópias e `--output` do Playwright ficam em `/tmp/claude-
 
 **Verificação final:** `npm run typecheck` sem erros; `npm test` 527 de 527 (489 antigos e 38 novos), nenhum pulado; e2e em três partes, 112, 100 e 72, 284 de 284 (277 antigos e 7 novos), nenhum pulado.
 
+**Depois da revisão:** o clique e o `id` reusado passaram a ser separados pela hora: clique de antes do começo da pausa foi em outra. Isso substitui "esquecer os cliques" das Design Notes. O fim avisado e desmentido por uma pausa descoberta depois pode avisar de novo. A verificação acima é de antes disso; a final está em Auto Run Result.
+
 ## Plan Change Log
 
 ## Review Triage Log
@@ -163,7 +165,7 @@ Arquivos temporários, cópias e `--output` do Playwright ficam em `/tmp/claude-
   - Cega (`blind-hunter`):
     - `[low]` `[reject]` Leitura certa lenta faz uma pausa verdadeira parecer provisória — real, mas só se a pessoa volta logo depois dos 5 min, dentro do atraso do `gdbus` (normal: milésimos; máximo 2 s); o resultado é o de quem voltou aos 4 min 59 s. Uma tolerância quebraria o BUG-48, e um estado em memória se perderia ao reabrir (BUG-51).
     - `[low]` `[reject]` `id` reusado: aba que perde o estado do meio, e devolver por uma tela atrasada — o mesmo da segunda linha; a pausa devolvida seria a da mesma ausência.
-    - `[low]` `[patch]` `verPausa` apaga cliques de uma pausa que a aba ainda não conhecia, com uma busca antiga em curso — só esquecer os cliques das pausas que esta aba viu e que sumiram, como o plano já dizia.
+    - `[low]` `[patch]` `verPausa` apaga cliques de uma pausa que a aba ainda não conhecia, com uma busca antiga em curso — conserto: nenhum clique é apagado, e `foiClique` só aceita o feito depois do começo da pausa. Esquecer só os das pausas vistas quebrava o BUG-57 (a outra aba pode receber o estado antes do clique).
     - `[false]` `[reject]` A notificação aberta fica com "desde 14:20" — custo aceito, escrito na D109 e em "Telas e textos".
     - `[low]` `[reject]` Reabrir depressa no meio de uma falha ainda pausa — só entre a primeira e a terceira falha, porque depois o sinal acompanha; é a exceção aceita na D108 (última linha da tabela).
     - `[low]` `[reject]` O sorteio não cobre três ou mais falhas — o ticket pede uma ou duas; os casos com três têm testes próprios, também em Pomodoro.
@@ -172,9 +174,9 @@ Arquivos temporários, cópias e `--output` do Playwright ficam em `/tmp/claude-
     - `[low]` `[reject]` Item "Leituras" denso — texto exato do ticket.
   - Casos-limite (`edge-case-hunter`):
     - `[low]` `[reject]` Leitura certa lenta logo depois do limite — o mesmo da primeira linha da revisão cega.
-    - `[medium]` `[patch]` Falhas aos 5 min, segundos antes do fim: "Cronômetro terminado" sai, a leitura certa seguinte abre a pausa para trás, e o fim verdadeiro não avisa mais (E07-REQ-10) — trazido por esta mudança: antes, a falha já pausava. Conserto: pausado depois de avisar o fim, o aviso era falso, e o fim pode avisar de novo; e2e.
+    - `[medium]` `[patch]` Falhas aos 5 min, segundos antes do fim: "Cronômetro terminado" sai, a leitura certa seguinte abre a pausa para trás, e o fim verdadeiro não avisa mais (E07-REQ-10) — trazido por esta mudança: antes, a falha já pausava. Conserto: pausado depois de avisar o fim, o aviso era falso, fecha, e o fim pode avisar de novo; e2e que falhava sem ele.
   - Lacunas de prova (`verification-gap`):
-    - `[low]` `[patch]` Nenhum teste confere que a leitura que falha no segundo do início não grava o valor reservado (D93) — o código está certo; acrescentar o teste.
+    - `[low]` `[patch]` Nenhum teste confere que a leitura que falha no segundo do início não grava o valor reservado (D93) — o código está certo; teste acrescentado.
 
 ## Design Notes
 

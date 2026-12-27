@@ -300,6 +300,10 @@ test('BUG-39/40/41/42/43: a leitura que falhou só pausa com 5 min também desde
   assert.deepEqual(falha(as(39, 59), as(35), true), { sinalEm: iso(24, '14:39:59'), novas: [] });
 });
 
+test('BUG-43 / D93: a leitura que falha no segundo do início, sem detecção, não grava o valor reservado', () => {
+  assert.deepEqual(aplicarFalha(cron(), B, iso(24, '14:04:59'), em(24, 14, 5), true, null), { sinalEm: iso(24, '14:04:59'), novas: [] });
+});
+
 test('BUG-53: um clique com o relógio atrasado termina a pausa aberta, e nunca a corrige', () => {
   const c = cron(inatividade(iso(24, '14:20:00'), null));
   for (const quando of [em(24, 14, 22), em(24, 14, 26)]) {

@@ -889,3 +889,30 @@ test('E07-REQ-10: servidor sem resposta no fim, com o cronômetro pausado: o avi
   await app.irPara(page, em(15, 21));
   await expect.poll(() => avisos(page)).toEqual([[TERMINADO, true], [PAUSADO, true], [DE_VOLTA, true], [TERMINADO, false]]);
 });
+
+test('E07-REQ-10 / BUG-44: duas falhas aos 5 min, e o fim avisado antes da leitura certa: ele fecha, sai a pausa, e o fim verdadeiro avisa uma vez', async ({ page, app }) => {
+  await preparar(app, page, 'granted');
+  app.semUso(em(14, 55, 40), em(15, 2));
+  await app.irPara(page, em(15, 0, 38));
+  app.semInformar(true);
+  await app.irPara(page, em(15, 0, 40), 'passo');
+  app.semInformar(false);
+  await app.irPara(page, em(15, 1), 'passo');
+  await expect.poll(() => avisos(page)).toEqual([[TERMINADO, false]]);
+  await app.irPara(page, em(15, 1, 10), 'passo');
+  await app.irPara(page, em(15, 1, 20), 'passo');
+  await expect.poll(() => avisos(page)).toEqual([[TERMINADO, true], [PAUSADO, false]]);
+  expect(pausas(app)).toEqual([['inatividade', '14:55:40', null, 0]]);
+  await app.irPara(page, em(15, 1, 50), 'passo');
+  await botao(page, 'Continuar').click();
+  await expect(contagem(page)).toHaveText('Faltam 05:20 para terminar.');
+  await app.irPara(page, em(15, 7, 9), 'passo');
+  await nadaMais(page);
+  expect(await avisos(page)).toEqual([[TERMINADO, true], [PAUSADO, true]]);
+  await app.irPara(page, em(15, 7, 10), 'passo');
+  const fim = [[TERMINADO, true], [PAUSADO, true], [TERMINADO, false]];
+  await expect.poll(() => avisos(page)).toEqual(fim);
+  await app.irPara(page, em(15, 8), 'passo');
+  await nadaMais(page);
+  expect(await avisos(page)).toEqual(fim);
+});

@@ -187,6 +187,8 @@ export function useLembrete(aoClicar: () => void): Lembrete {
       (c) =>
         mesmo(c, b) &&
         c.pausa === pausa.id &&
+        // Um clique de antes do começo foi em outra pausa, que saiu e deixou o id para esta (D110).
+        agoraLocal(new Date(c.hora)) > pausa.inicio &&
         c.hora >= desde &&
         // Em segundos, como o fim gravado: no mesmo segundo, foi o clique.
         (c.falhouEm === undefined || (pausa.fim !== null && pausa.fim <= agoraLocal(new Date(c.falhouEm)))),
@@ -204,7 +206,6 @@ export function useLembrete(aoClicar: () => void): Lembrete {
     // A leitura certa pode tirar uma pausa aberta por uma falha, e o banco dá o id dela à seguinte, que é outra (D110).
     const saiu = (id: number) => !pausas.some((p) => p.id === id);
     for (const [tag, id] of b.vistos) if (saiu(id)) b.vistos.delete(tag);
-    for (const [chave, c] of cliques.current) if (mesmo(c, b) && saiu(c.pausa)) cliques.current.delete(chave);
     const atual = acontecimento(b, hora);
     const novidade = !!atual && !b.vistos.has(atual.tag);
     // Também os das pausas anteriores, já superados: se a última sair, o que vinha antes dela não é novidade.
@@ -297,14 +298,14 @@ export function useLembrete(aoClicar: () => void): Lembrete {
       const atual = bloco.current!;
       const contaMais = !!cronometro && !terminou(atual, new Date());
       if (contaMais) atual.armado = true;
-      if (semConfirmar.current === tagDe(atual)) {
-        // O aviso era falso, porque outra aba tinha pausado: sai, e o fim verdadeiro ainda avisa.
-        if (contaMais) {
-          if (aberta.current?.tag === semConfirmar.current) fechar();
-          notificada.current = '';
-        }
-        semConfirmar.current = '';
+      const doFim = tagDe(atual);
+      // O aviso era falso, porque outra aba tinha pausado ou uma leitura certa achou depois a ausência: sai, e o fim verdadeiro
+      // ainda avisa. Confirmado pelo servidor, só se pausou: com o relógio atrasado, voltar a contar não repete o fim.
+      if (contaMais && (semConfirmar.current === doFim || (notificada.current === doFim && situacao(cronometro, atual, new Date()) === 'pausado'))) {
+        if (aberta.current?.tag === doFim) fechar();
+        notificada.current = '';
       }
+      if (semConfirmar.current === doFim) semConfirmar.current = '';
       if (terminouNoClique(atual)) atual.armado = false;
       // Do primeiro estado de um bloco, só guarda: o que já tinha acontecido não é novidade.
       verPausa(atual, aoClique || !conhecido);
