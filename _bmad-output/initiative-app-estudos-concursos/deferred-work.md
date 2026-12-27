@@ -117,6 +117,21 @@
 - source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/tickets/story-colar-o-texto-e-montar-o-edital-plan.md`
   summary: Devolver o texto colado ao desfazer a importação.
   evidence: Só lido no código: "Desfazer" devolve o edital, mas o campo do texto fica vazio (app/web/src/App.tsx, `usarImportado`; R15 da retrospectiva do épico 8, 2026-12-26).
+- source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/tickets/bug-linha-solta-item-1-e-numero-de-titulo-na-leitura-numerada-plan.md`
+  summary: Separar matérias numeradas quando uma delas traz a conta própria em linhas "Nome: …".
+  evidence: Rodado: "1. Língua Portuguesa:", "1. Português: variação.", "2. Crase: uso." e "2. Informática: Redes." dão uma matéria só, sem nada em "Fora". Já era assim em `b9ca0a0`; a D254 não escreve esse limite (S1; app/shared/importar.ts; segunda revisão do épico 8, 2026-12-27).
+- source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/tickets/bug-linha-solta-item-1-e-numero-de-titulo-na-leitura-numerada-plan.md`
+  summary: Reconhecer "2. Conhecimentos Gerais" como título de seção entre matérias numeradas, sem trazer de volta R8 e R9.
+  evidence: Rodado: em "1. Língua Portuguesa: Crase.", "2. Conhecimentos Gerais", "1. História: Brasil." e "2. Geografia: Mundo.", História vira assunto de Língua Portuguesa. Voltou com a D255 (S2; app/shared/importar.ts, `lerTitulo`; segunda revisão do épico 8, 2026-12-27).
+- source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/tickets/bug-linha-solta-item-1-e-numero-de-titulo-na-leitura-numerada-plan.md`
+  summary: Não desmontar a lista numerada quando uma linha partida recomeça por "Nome: …".
+  evidence: Reproduzir: "1. Língua Portuguesa: Crase.", "Regência: tipos." e "2. Direito Penal: Crime.". Anterior à correção 8.5 (S3; app/shared/importar.ts; segunda revisão do épico 8, 2026-12-27).
+- source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/tickets/bug-linha-solta-item-1-e-numero-de-titulo-na-leitura-numerada-plan.md`
+  summary: Não engolir as matérias seguintes quando a linha acaba em "título" e os números não têm ponto.
+  evidence: Reproduzir: "1 Língua Portuguesa: gêneros: poema, título" e "2 Informática: Redes.". Veio com a correção 8.5; é o limite escrito na D266 (S4; app/shared/importar.ts; segunda revisão do épico 8, 2026-12-27).
+- source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/tickets/bug-trocar-o-edital-em-partes-e-mudar-a-tela-durante-salvar-plan.md`
+  summary: Não perder o segundo clique em salvar quando a página fecha antes da primeira resposta.
+  evidence: Reproduzido com a resposta presa por 300 ms: a segunda mudança não é gravada; sem prender, gravou. Nenhum registro se perde (S6; D262; app/web/src/App.tsx; segunda revisão do épico 8, 2026-12-27).
 - source_plan: `_bmad-output/initiative-app-estudos-concursos/tickets/epic-caderno-de-erros/tickets/story-dosar-as-revisoes-no-dia-de-estudo-plan.md`
   summary: Pergunta ao usuário: com 60 min de estudo por dia ou menos, ele aceita que a faixa de menor peso, ou toda a matéria nova, quase pare enquanto houver revisão?
   evidence: Em 90 dias simulados, com T de 60 e base com 60% dos pesos, as específicas ficaram com 72 min e a base com 2.718; com T de 20, 62 dias não tiveram matéria nova. Alternativas: manter, aumentar o limite do dia ou compensar a faixa atrasada (D57 e D64; R2 da retrospectiva do épico 6, 2026-12-24).

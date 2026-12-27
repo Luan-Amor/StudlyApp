@@ -989,6 +989,7 @@ Nenhuma decisão muda o esquema do banco nem a API: a leitura roda no navegador,
 ## D255 — "2. Conhecimentos…" sozinho na linha: só os específicos
 - Data: 2026-12-26 · Marcação: revisar · Ticket: correção B (R8, R9)
 - ("Matéria aberta" quer dizer que alguma já abriu no texto: D267.)
+- (Corrigido pela segunda revisão do épico, 2026-12-27: "nenhuma matéria se perde" vale para o caso 126, mas não sempre. Com "2. Conhecimentos Gerais" no meio, a matéria 1 de baixo pode virar assunto da de cima. Adiado em `deferred-work.md`, S2.)
 - Pergunta: Que nomes "Conhecimentos…", numerados e sem dois-pontos, são título de seção?
 - Decisão: Só **"Conhecimentos Específicos"**, e só depois de uma matéria aberta. "Básicos" e "Gerais" numerados e sem dois-pontos voltam a ser item. No alto do texto, a linha segue a regra comum e fica em "Fora". Estreita a D247.
 - Motivo: A regra larga estragava textos comuns, e a forma protegida pela D247 é a dos específicos. Resolve R8 e R9 com uma exceção menor.
