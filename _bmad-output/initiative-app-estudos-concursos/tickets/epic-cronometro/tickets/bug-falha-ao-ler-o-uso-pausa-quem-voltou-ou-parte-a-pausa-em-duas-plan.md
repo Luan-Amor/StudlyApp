@@ -3,7 +3,7 @@ title: 'Falha ao ler o uso pausa quem voltou ou parte a pausa em duas'
 type: bugfix
 ticket: '5'
 created: '2026-12-27'
-status: built
+status: done
 baseline_revision: '4cee04118497451af47549719edc93e07c858e36'
 route: 'full'
 route_source: 'auto'
