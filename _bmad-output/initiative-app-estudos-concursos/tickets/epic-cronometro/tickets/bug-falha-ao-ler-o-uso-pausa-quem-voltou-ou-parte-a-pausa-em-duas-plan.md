@@ -146,6 +146,36 @@ Arquivos temporários, cópias e `--output` do Playwright ficam em `/tmp/claude-
 
 ## Review Triage Log
 
+### 2026-12-27 — Review pass
+
+- verdicts: 21 findings — high 0, medium 1, low 12, false 8, maybe-false 0
+- findings:
+  - Intenção (`intent-alignment`):
+    - `[false]` `[reject]` Regra 2 ao pé da letra (A1) contra só a falha que abriu a pausa (A2), depois de falhas contadas como uso — o BUG-45 e a D107 mandam medir da última falha contada, e o uso anterior não está guardado; é o que o teste das 14:26:00 confere.
+    - `[low]` `[reject]` Aba que não recebe o estado sem a provisória não avisa a pausa seguinte com o mesmo `id` — precisa de mais de um ciclo de busca sem resposta entre apagar e pausar; para a aba é a mesma pausa com outro começo, e "Cronômetro pausado" segue aberta e verdadeira. Pôr o começo na tag quebraria o BUG-54.
+    - `[low]` `[reject]` O sorteio do BUG-48 usa a própria gravação, e não o banco — a gravação de verdade tem um teste por caso (mudar, apagar, com Pomodoro, reaberto); passar o sorteio pelo banco só repetiria isso.
+    - `[false]` `[reject]` Textos do servidor conferidos na função, e não na página — o ticket pede "Teste automático" nessas linhas, e as de tela têm e2e.
+    - `[false]` `[reject]` Página conferida às 14:25:10 e 14:30, e não no segundo do servidor — a página busca a cada 10 s (E07-REQ-12); a hora exata está nos testes do servidor.
+    - `[false]` `[reject]` Relógio atrasado: a provisória só termina, não é corrigida — é a exceção escrita nas Notes do ticket.
+    - `[false]` `[reject]` Esquecer os cliques vai além da letra dos critérios — sem isso, o BUG-57 e o E07-REQ-10 falham com `id` reusado; reproduzido.
+    - `[false]` `[reject]` Provas do BUG-58 e das suítes não estão no diff — estão neste plano.
+    - `[false]` `[reject]` BUG-59: só um parâmetro na chamada — o ticket permite.
+  - Cega (`blind-hunter`):
+    - `[low]` `[reject]` Leitura certa lenta faz uma pausa verdadeira parecer provisória — real, mas só se a pessoa volta logo depois dos 5 min, dentro do atraso do `gdbus` (normal: milésimos; máximo 2 s); o resultado é o de quem voltou aos 4 min 59 s. Uma tolerância quebraria o BUG-48, e um estado em memória se perderia ao reabrir (BUG-51).
+    - `[low]` `[reject]` `id` reusado: aba que perde o estado do meio, e devolver por uma tela atrasada — o mesmo da segunda linha; a pausa devolvida seria a da mesma ausência.
+    - `[low]` `[patch]` `verPausa` apaga cliques de uma pausa que a aba ainda não conhecia, com uma busca antiga em curso — só esquecer os cliques das pausas que esta aba viu e que sumiram, como o plano já dizia.
+    - `[false]` `[reject]` A notificação aberta fica com "desde 14:20" — custo aceito, escrito na D109 e em "Telas e textos".
+    - `[low]` `[reject]` Reabrir depressa no meio de uma falha ainda pausa — só entre a primeira e a terceira falha, porque depois o sinal acompanha; é a exceção aceita na D108 (última linha da tabela).
+    - `[low]` `[reject]` O sorteio não cobre três ou mais falhas — o ticket pede uma ou duas; os casos com três têm testes próprios, também em Pomodoro.
+    - `[low]` `[reject]` O sorteio usa cópia da gravação — o mesmo da terceira linha.
+    - `[low]` `[reject]` Arquitetura não cita as duas pausas (uso às 14:26), sem e2e do segundo aviso — o texto é o exato do ticket e diz "as mesmas pausas que daria sem a falha"; a segunda pausa tem `id` novo e avisa pelo caminho comum, já testado.
+    - `[low]` `[reject]` Item "Leituras" denso — texto exato do ticket.
+  - Casos-limite (`edge-case-hunter`):
+    - `[low]` `[reject]` Leitura certa lenta logo depois do limite — o mesmo da primeira linha da revisão cega.
+    - `[medium]` `[patch]` Falhas aos 5 min, segundos antes do fim: "Cronômetro terminado" sai, a leitura certa seguinte abre a pausa para trás, e o fim verdadeiro não avisa mais (E07-REQ-10) — trazido por esta mudança: antes, a falha já pausava. Conserto: pausado depois de avisar o fim, o aviso era falso, e o fim pode avisar de novo; e2e.
+  - Lacunas de prova (`verification-gap`):
+    - `[low]` `[patch]` Nenhum teste confere que a leitura que falha no segundo do início não grava o valor reservado (D93) — o código está certo; acrescentar o teste.
+
 ## Design Notes
 
 **Pausar na falha.** Em segundos: abre se `em - max(ponto de medida, leitura anterior) >= INATIVIDADE`; sem leitura anterior, só o ponto. Aí vale `aplicarLeitura` com o sinal antigo, como hoje. Senão, com três falhas, a hora vale como uso **sem** passar por `aplicarLeitura(em, em)`, que gravaria uma pausa já fechada no trecho: o sinal vira `em`, e entram só as pausas do Pomodoro que `comPausasDaHora` acrescenta.
