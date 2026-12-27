@@ -1,14 +1,83 @@
 ---
 epic: epic-importar-edital
-date: 2026-12-26
-verdict: rejected
+date: 2026-12-27
+verdict: accepted-with-open-items
 criteria: declared
 headless: true
 ---
 
 # Retrospectiva: Importar o edital colando o texto
 
+> **Segunda revisão, 2026-12-27, no código do commit `758f202`: aceito com itens em aberto.** As correções 8.4 e 8.5 resolveram R1 a R9. Nenhum achado que resta barra o aceite. Veja [Segunda revisão](#segunda-revisão). As outras seções são da primeira revisão, de 2026-12-26, e ficam como registro; onde discordam, vale a segunda.
+
 O épico faz o que promete no caminho principal. Foi recusado por dois defeitos (R1 e R2), ambos em `app/web/src`: trocar o edital em duas partes tira registros de vista sem avisar na última conferência, e a resposta de "Salvar edital" apaga calada o que mudou na tela. Nenhum registro é apagado do banco.
+
+## Segunda revisão
+
+Olhou só a rodada de correção: 8.4 (`fd380a9..815269a`), 8.5 (`be77dbf..758f202`) e D251 a D267. Rodada numa cópia de `758f202`, no Chrome do sistema, com porta própria e bancos temporários. Quem coordena informou, no mesmo commit: 742 de 742 testes, typecheck sem erro e 316 de 316 e2e; não refiz essa suíte.
+
+### Destino de cada achado (segunda revisão)
+
+| # | Destino | Evidência |
+| --- | --- | --- |
+| R1 | **Resolvido** | "Trocar" uma parte e depois "Acrescentar" a outra, ou "Trocar" duas vezes: mesmos ids, pesos e registros; barra em 100%. A conferência diz "Voltam 1 matéria, 1 assunto e 1 tópico." |
+| R2 | **Resolvido** | Peso, matéria nova, nome digitado, exclusão, descartar, troca de aba e "Desfazer" durante o pedido: tudo fica, com "(não salvo)". Também sem segurar a resposta, num edital de 85 matérias |
+| R3 | **Resolvido** para a linha em minúsculas | "Conteúdo Programático", "Disciplinas:" e "Todos os cargos" vão para "Fora" |
+| R4 | **Resolvido** para o exemplo; veja S1 | "1. Língua Portuguesa:" fica com os dois itens |
+| R5 | **Resolvido** só para "Título" (D266) | "Capítulo", "nº" e "Anexo" continuam a abrir matéria falsa, por escolha escrita |
+| R6 | **Resolvido** nas dez condições que tirei ou mudei, uma de cada vez | Em cada uma falha ao menos um teste, inclusive nas três da primeira revisão |
+| R7 | **Resolvido** | "Reticências" e "Supressão" viram assuntos. Nenhuma palavra perdida em 120 mil textos sorteados |
+| R8, R9 | **Resolvidos**; veja S2 | Os dois exemplos são lidos |
+| R10 a R16 | Adiados | Estão em `deferred-work.md` |
+
+### Variações de R1 e R2 pela tela
+
+Todas com registros no banco. Em todas, menos nas duas marcadas, ids, pesos, registros e a barra terminaram iguais aos de antes.
+
+- Excluir a matéria e importar o mesmo nome; excluir as duas e colar por partes; excluir um tópico e colar o assunto com e sem subitens.
+- Excluir, desfazer, trocar, desfazer e importar: "Nada muda".
+- Falha de rede entre as duas partes. Também com o salvamento gravado e a resposta perdida: a matéria já retirada no banco voltou com o id 2 e o registro.
+- Matéria nova com a resposta perdida e "Tentar de novo": existe uma vez só.
+- "Desfazer" durante o pedido e salvar logo: o id e o registro voltam.
+- **Marcada:** excluir, digitar à mão o mesmo nome e importar. Nasce matéria nova, e os registros ficam na antiga. A conferência avisa: "já tinham saído … que saem ao salvar" e "(há outra com esse nome na lista)". Segue a D251.
+- **Marcada:** renomear na tela e trocar pelo nome antigo. Nasce matéria nova, com a renomeada em "Matérias que saem". Segue a D251.
+
+Em 30 mil sequências sorteadas na função, importar em duas partes deu o mesmo que importar de uma vez. Tudo que sairia estava em "O que sai", e nenhum resumo disse que tudo continua quando algo saía.
+
+**Segundo clique em salvar perdido ao fechar a página:** reproduzido com a resposta segurada por 300 ms. Ficou gravado o peso do primeiro clique (31), e não o do segundo (32). Sem segurar, gravou 32. Pede dois cliques e fechar a página antes da primeira resposta: cerca de 0,1 s num edital pequeno, até 0,8 s no de 85 matérias. Nenhum registro se perde. Gravidade baixa.
+
+### Achados que restam
+
+Nenhum grave.
+
+| # | Gravidade | Achado | Destino |
+| --- | --- | --- | --- |
+| S1 | Média | **Matérias numeradas em forma misturada viram uma só.** Se a primeira tem os itens nas linhas de baixo e a segunda tem o conteúdo na mesma linha, a segunda é engolida, sem nada em "Fora". Reproduzir: "1. Língua Portuguesa:", "1. Português: variação.", "2. Crase: uso.", "2. Informática: Redes.". Sai só Língua Portuguesa, com "Crase: uso. 2. Informática: Redes" num assunto. Com "1.1." e "1.2." nos itens, também. Já era assim em `b9ca0a0`. O caso 122 só testa uma matéria, e a D254 não escreve este limite. Com todas na mesma forma, a leitura é certa (`importar.ts`, `lerNumerada`, estilo `nomeEUm`) | adiar |
+| S2 | Média | **A D255 devolveu um erro que a 8.3 tinha resolvido.** "1. Língua Portuguesa: Crase.", "2. Conhecimentos Gerais", "1. História: Brasil." e "2. Geografia: Mundo.": História vira assunto de Língua Portuguesa. A D255 diz que, no limite aceito, "nenhuma matéria se perde"; vale para o caso 126, e não para este | adiar, corrigindo a frase da decisão |
+| S3 | Média | **Linha partida que recomeça por "Nome: …" desmonta a lista numerada.** "1. Língua Portuguesa: Crase.", "Regência: tipos.", "2. Direito Penal: Crime.": sai a matéria "Regência" com as outras dentro, e a primeira linha vai para "Fora". Anterior à correção | adiar |
+| S4 | Baixa | Matéria que acaba em "título", sem ponto e em qualquer caixa, engole as numeradas sem ponto: "1 Língua Portuguesa: gêneros: poema, título", "2 Informática: Redes.", "3 Ética: Valores.". Regressão da 8.5, com o limite escrito na D266 | adiar |
+| S5 | Baixa | Uma matéria solta em minúsculas acima de "1. Língua Portuguesa: …" vai para "Fora", à vista: "Pedagogia", "1. Língua Portuguesa: ensino.", "2. Matemática: ensino.". Antes, ela ficava como matéria. Limite escrito na D252 | só observação |
+| S6 | Baixa | O segundo clique em salvar se perde ao fechar a página | adiar |
+
+Os textos de S1 a S5 são meus. O plano da 8.5 diz que nenhum dos 12 editais reais tem matéria numerada em minúsculas, então não sei com que frequência ocorrem. Em todos, o erro aparece na conferência antes de gravar.
+
+### Código e decisões
+
+- O código faz o que dizem D251 a D267 no que li e rodei, com uma ressalva: a frase da D255 citada em S2.
+- D265 a D267 e o item "01", que nenhuma lente independente tinha lido: li o código e rodei cerca de 60 textos contra `b9ca0a0` e `ec70ef0`. Só S4 e S5 são regressões deles ou da D252, e as duas já estavam escritas como limite. A condição da D267 tem dois testes que falham sem ela. Num sorteio de 20 mil editais numerados bem formados, nenhum que a versão anterior lia certo passou a ser lido errado; ele não traz linha acabada em "título".
+- Nenhuma decisão contraria o usuário ou uma invariante. A barra da INV-11 ficou à vista e só mudou ao salvar. D251, D255, D257 e D259 estão marcadas para o usuário revisar.
+
+### `Done when` no código final
+
+Os cinco itens atendem. Refiz pela tela o edital da Receita Federal (15 matérias, 166 assuntos, 713 tópicos), sem pedido a outra origem, com 0 matérias no banco antes de usar e 53 blocos iguais aos do edital posto pela API. O quinto, que falhava em partes, passou em uma e em duas importações, com registros e dias iguais.
+
+### Não verificado na segunda revisão
+
+- Suíte completa, typecheck e a comparação com os 12 editais: números de outros agentes.
+- Leitor de tela, Firefox e rede desligada no sistema inteiro.
+- Em "Meu ciclo", a mudança durante o pedido (D260, D264): só li o código; os e2e dela passam, segundo quem coordena.
+- A tela inicial com o próximo bloco antigo ao sair antes da resposta: adiado da 8.4, não reproduzi.
+- Nenhuma lente além da minha leu D265 a D267.
 
 ## Epic summary
 
@@ -134,7 +203,13 @@ Da [retrospectiva do épico 6](../epic-caderno-de-erros/epic-caderno-de-erros-re
 
 ## Action items
 
-Todos propostos; nada foi aplicado.
+**Segunda revisão:** 1 a 4 feitos (R10 a R16 conferidos em `deferred-work.md`). Restam, propostos:
+
+- Levar S1, S2, S3, S4 e S6 a `deferred-work.md` e corrigir a frase da D255. Responsável: orquestrador.
+- Mostrar ao usuário D251, D255, D257 e D259, marcadas para ele revisar. Responsável: orquestrador.
+- Manter os itens 5 e 6, de processo. A correção D265 a D267 repetiu o 5: entrou sem leitura independente antes de fechar o ticket.
+
+**Primeira revisão:** todos propostos; nada foi aplicado.
 
 1. **Decidir e corrigir R1**, com teste de duas importações antes de salvar, e o sorteio de `server/juntar.test.ts` encadeando importações. Responsáveis: decisor e construtor.
 2. **Corrigir R2**, com teste de digitação e de "Desfazer" durante o salvamento. Responsável: construtor.
@@ -149,9 +224,13 @@ Nenhum escrito. Proponho um, à espera de aprovação: "casar itens por nome igu
 
 ## Acceptance verdict
 
-**rejected**, por critérios declarados. Quatro dos cinco itens de `Done when` estão atendidos. O quinto falha no uso em partes que a própria tela sugere: o usuário salva depois de ler que nada sai, e o app não devolve a ligação com os registros (R1). O R2 soma perda calada do que se digita ou desfaz. Com R1 e R2 corrigidos e testados, o épico pode ser aceito com itens em aberto. R3 a R5 são recomendados na mesma passada, mas não barram.
+**Segunda revisão: accepted-with-open-items**, por critérios declarados. Os cinco itens de `Done when` estão atendidos, e os dois defeitos que barravam (R1 e R2) não se repetem em nenhuma variação testada. Ficam abertos S1 a S6 e os adiados, todos erros de leitura que o usuário vê e corrige antes de gravar, menos o S6, de janela muito curta. Veredito da máquina; o aceite é do usuário.
+
+**Primeira revisão: rejected**, por critérios declarados. Quatro dos cinco itens de `Done when` estão atendidos. O quinto falha no uso em partes que a própria tela sugere: o usuário salva depois de ler que nada sai, e o app não devolve a ligação com os registros (R1). O R2 soma perda calada do que se digita ou desfaz. Com R1 e R2 corrigidos e testados, o épico pode ser aceito com itens em aberto. R3 a R5 são recomendados na mesma passada, mas não barram.
 
 ## Open questions
+
+As duas da primeira revisão foram respondidas por agente, na D251: o item volta com id, peso e Base, também depois de excluído à mão. Falta o usuário confirmar.
 
 - Ao acrescentar a segunda parte, o item que a primeira troca tirou deve voltar com id, peso e Base, ou basta avisar?
 - Quem exclui uma matéria e a importa de novo antes de salvar espera recuperar os registros?
