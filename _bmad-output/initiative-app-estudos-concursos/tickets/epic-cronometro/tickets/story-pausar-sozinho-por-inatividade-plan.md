@@ -3,7 +3,7 @@ title: 'Pausar sozinho por inatividade'
 type: feature
 ticket: '2'
 created: '2026-12-25'
-status: built
+status: done
 baseline_revision: '957db837a5a1df0141d869c3e2e3d067aad7dc2d'
 route: full
 route_source: auto

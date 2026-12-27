@@ -3,7 +3,7 @@ title: 'Falha ao ler o uso ou ao salvar grava o tempo errado'
 type: bugfix
 ticket: '4'
 created: '2026-12-25'
-status: built
+status: done
 baseline_revision: '02fc9187e4b478ec8fd129c427bd991e15d9c054'
 route: 'full'
 route_source: 'auto'

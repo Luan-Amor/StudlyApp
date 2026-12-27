@@ -3,7 +3,7 @@ title: 'Contar o bloco com o cronômetro'
 type: feature
 ticket: '1'
 created: '2026-12-25'
-status: built
+status: done
 baseline_revision: 'a4381480a3d0872004ca2d1d9dc730aefee5b465'
 route: full
 route_source: auto

@@ -3,7 +3,7 @@ title: 'Estudar em Pomodoro'
 type: feature
 ticket: '3'
 created: '2026-12-25'
-status: built
+status: done
 baseline_revision: '5732db91dd117d10de4dc493c1bf2a570077d1f8'
 route: full
 route_source: auto
