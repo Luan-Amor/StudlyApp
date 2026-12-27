@@ -103,4 +103,4 @@ Verify: colar `1. Língua Portuguesa: Crase.` e `2. Informática: Redes. Dados.`
 - No Tab, o destino vem em `relatedTarget`: durante o `blur`, `document.activeElement` ainda não é ele.
 - Casos que a leitura de hoje reprova: 53, 55, 56, 59 a 62 e 67 a 70. Nos outros novos, a regra não deve agir.
 - Evidência fraca: só um dos 12 atos estudados tem cabeçalho de várias linhas, e nenhum traz matéria em título de módulo. Por isso as D230 a D232 estão marcadas para o usuário conferir.
-- Mudanças posteriores (D252 a D256 e D261) são da correção 5: casos 113 a 127, título em minúsculas acima das numeradas, número depois de "Título" ou "nº", item 1 logo abaixo do título, e a D247 só para "Conhecimentos Específicos".
+- Mudanças posteriores (D252 a D256, D261 e D265 a D267) são da correção 5: casos 113 a 127, título em minúsculas acima das numeradas, número depois de "Título" (D266), item 1 logo abaixo do título, e a D247 só para "Conhecimentos Específicos".

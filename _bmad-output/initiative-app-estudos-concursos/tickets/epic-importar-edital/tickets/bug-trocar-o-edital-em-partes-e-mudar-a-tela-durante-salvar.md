@@ -8,7 +8,6 @@ invariants: []
 context:
   - _bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/epic-importar-edital-retrospective.md
   - _bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/decisoes-autonomas.md
-  - _bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/exemplos-de-edital.md
   - _bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/tickets/story-acrescentar-ou-trocar-um-edital-ja-cadastrado.md
   - _bmad-output/initiative-app-estudos-concursos/glossary.md
   - _bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md
