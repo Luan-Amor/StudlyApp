@@ -487,6 +487,158 @@ test('BUG-10/11: página aberta desde antes, e a primeira leitura das 16:00 falh
   expect(await avisos(page)).toEqual([[PAUSADO, true], [TERMINADO, false]]);
 });
 
+test('BUG-41/43: a detecção cai às 14:24:10, com a página aberta: nenhum aviso de pausa, o texto às 14:25:00, e o fim às 15:01', async ({ page, app }) => {
+  await preparar(app, page, 'granted');
+  app.semUso(em(14, 20), em(14, 24, 10));
+  await app.irPara(page, em(14, 24, 10));
+  app.semInformar(true);
+  await app.irPara(page, em(14, 24, 59));
+  await expect(contagem(page)).toHaveText('Faltam 36:01 para terminar.');
+  await expect(texto(page, SEM_DETECCAO)).toHaveCount(0);
+  await app.irPara(page, em(14, 25), 'passo');
+  await app.irPara(page, em(14, 25, 10), 'passo');
+  await expect(texto(page, SEM_DETECCAO)).toBeVisible();
+  await expect(contagem(page)).toHaveText('Faltam 35:50 para terminar.');
+  await app.irPara(page, em(15, 0, 59));
+  await nadaMais(page);
+  expect(await avisos(page)).toEqual([]);
+  await app.irPara(page, em(15, 1), 'passo');
+  await expect(regiao(page)).toHaveText(TERMINOU);
+  await expect.poll(() => avisos(page)).toEqual([[TERMINADO, false]]);
+  expect(pausas(app)).toEqual([]);
+});
+
+/** Fecha o app às 14:20 com as páginas abertas, e o abre em `quando` com a leitura falhando. O último uso foi às 14:24:50. */
+async function reabrirFalhando(app: App, p: Page, quando: Date, volta = em(14, 40)) {
+  await app.irPara(p, em(14, 20));
+  await app.fechar();
+  app.semUso(em(14, 24, 50), volta);
+  app.semInformar(true);
+  await app.abrir(quando);
+  await app.irPara(p, quando);
+  await expect(contagem(p)).toHaveText(DESDE_1420);
+  app.semInformar(false);
+}
+
+test('BUG-48/49/54: reaberto às 14:35 com uma falha, com duas abas: o começo da pausa muda, e cada aba avisa a pausa e a volta uma vez', async ({ page, app, context }) => {
+  await preparar(app, page, 'granted');
+  const outra = await outraAba(app, context);
+  await reabrirFalhando(app, page, em(14, 35));
+  const duas = [page, outra];
+  for (const p of duas) await expect.poll(() => avisos(p)).toEqual([[PAUSADO, false]]);
+  await app.irPara(page, em(14, 35, 30), 'passo');
+  await app.irPara(page, em(14, 35, 40), 'passo');
+  for (const p of duas) {
+    await expect(contagem(p)).toHaveText('Cronômetro pausado: sem uso do computador desde 14:24. Faltam 36:10.');
+    await nadaMais(p);
+    expect(await avisos(p)).toEqual([[PAUSADO, false]]);
+    expect((await notificacoes(p))[0].body).toBe('Sem uso do computador desde 14:20. Esse tempo não conta.');
+  }
+  await app.irPara(page, em(14, 41), 'passo');
+  for (const p of duas) {
+    await expect(contagem(p)).toHaveText('Faltam 35:10 para terminar.');
+    await expect.poll(() => avisos(p)).toEqual([[PAUSADO, true], [DE_VOLTA, false]]);
+  }
+  expect(pausas(app)).toEqual([['inatividade', '14:24:50', '14:40:00', 0]]);
+});
+
+test('BUG-50/55/57: reaberto às 14:26 com uma falha: a leitura certa tira a pausa e fecha o aviso, sem outro; a pausa das 14:29:50 avisa', async ({ page, app }) => {
+  await preparar(app, page, 'granted');
+  await reabrirFalhando(app, page, em(14, 26));
+  await expect.poll(() => avisos(page)).toEqual([[PAUSADO, false]]);
+  await app.irPara(page, em(14, 26, 30), 'passo');
+  await expect(contagem(page)).toHaveText('Faltam 34:30 para terminar.');
+  await expect(page).toHaveTitle('35 min · Studly');
+  await semVolta(page);
+  await expect.poll(() => avisos(page)).toEqual([[PAUSADO, true]]);
+  await app.irPara(page, em(14, 29, 40), 'passo');
+  await nadaMais(page);
+  expect(await avisos(page)).toEqual([[PAUSADO, true]]);
+  await app.irPara(page, em(14, 30), 'passo');
+  await expect.poll(() => avisos(page)).toEqual([[PAUSADO, true], [PAUSADO, false]]);
+  expect(pausas(app)).toEqual([['inatividade', '14:24:50', null, 0]]);
+});
+
+test('BUG-56: o mesmo depois de uma ausência já avisada: "Cronômetro de volta" não se repete, nem na aba aberta durante a pausa provisória', async ({ page, app, context }) => {
+  await preparar(app, page, 'granted');
+  app.semUso(em(14, 8), em(14, 15));
+  await app.irPara(page, em(14, 14));
+  await expect.poll(() => avisos(page)).toEqual([[PAUSADO, false]]);
+  await app.irPara(page, em(14, 16));
+  const antes = [[PAUSADO, true], [DE_VOLTA, true]];
+  await expect.poll(async () => (await avisos(page)).length).toBe(2);
+  await app.irPara(page, em(14, 20));
+  await app.fechar();
+  app.semUso(em(14, 24, 50), em(14, 40));
+  app.semInformar(true);
+  await app.abrir(em(14, 26));
+  await app.irPara(page, em(14, 26));
+  await expect.poll(() => avisos(page)).toEqual([...antes, [PAUSADO, false]]);
+  const outra = await outraAba(app, context);
+  await expect(contagem(outra)).toContainText('Cronômetro pausado: sem uso do computador desde 14:20.');
+  app.semInformar(false);
+  await app.irPara(page, em(14, 26, 30), 'passo');
+  await app.irPara(page, em(14, 26, 40), 'passo');
+  for (const p of [page, outra]) await expect(contagem(p)).toHaveText('Faltam 41:20 para terminar.');
+  await nadaMais(page);
+  expect(await avisos(page)).toEqual([...antes, [PAUSADO, true]]);
+  expect(await avisos(outra)).toEqual([]);
+  await app.irPara(page, em(14, 30), 'passo');
+  await expect.poll(() => avisos(page)).toEqual([...antes, [PAUSADO, true], [PAUSADO, false]]);
+  await expect.poll(() => avisos(outra)).toEqual([[PAUSADO, false]]);
+});
+
+test('BUG-55/56: a volta de antes não chegou a ser vista, e a pausa provisória sai: "Cronômetro de volta" não sai atrasada', async ({ page, app }) => {
+  await preparar(app, page, 'granted');
+  app.semUso(em(14, 8), em(14, 15));
+  await app.irPara(page, em(14, 14));
+  await expect.poll(() => avisos(page)).toEqual([[PAUSADO, false]]);
+  await page.route(PROXIMO, (r) => r.abort());
+  await app.irPara(page, em(14, 20));
+  await app.fechar();
+  app.semUso(em(14, 24, 50), em(14, 40));
+  app.semInformar(true);
+  await app.abrir(em(14, 26));
+  await page.unroute(PROXIMO);
+  await app.irPara(page, em(14, 26));
+  await expect.poll(() => avisos(page)).toEqual([[PAUSADO, true], [PAUSADO, false]]);
+  app.semInformar(false);
+  await app.irPara(page, em(14, 26, 30), 'passo');
+  await expect(contagem(page)).toHaveText('Faltam 41:30 para terminar.');
+  await nadaMais(page);
+  expect(await avisos(page)).toEqual([[PAUSADO, true], [PAUSADO, true]]);
+});
+
+test('BUG-57: "Continuar" numa pausa que já tinha saído: a ausência seguinte, com o mesmo id, avisa a pausa e a volta, uma vez em cada aba', async ({ page, app, context }) => {
+  await preparar(app, page, 'granted');
+  const outra = await outraAba(app, context);
+  await reabrirFalhando(app, page, em(14, 26), em(14, 33));
+  const duas = [page, outra];
+  for (const p of duas) await expect.poll(() => avisos(p)).toEqual([[PAUSADO, false]]);
+  const [{ id }] = consultar(app, 'SELECT id FROM pausa');
+  // A leitura certa tira a pausa, mas esta aba ainda a mostra.
+  await page.route(PROXIMO, (r) => r.abort());
+  await app.irPara(page, em(14, 26, 30), 'passo');
+  await expect(contagem(page)).toHaveText(DESDE_1420);
+  expect(pausas(app)).toEqual([]);
+  await botao(page, 'Continuar').click();
+  await expect(contagem(page)).toHaveText('Faltam 34:30 para terminar.');
+  await page.unroute(PROXIMO);
+  await app.irPara(page, em(14, 26, 50), 'passo');
+  for (const p of duas) await expect.poll(() => avisos(p)).toEqual([[PAUSADO, true]]);
+  // O clique valeu como uso: a ausência se mede dele.
+  await app.irPara(page, em(14, 31, 40), 'passo');
+  expect(consultar(app, 'SELECT id, inicio_em FROM pausa')).toEqual([{ id, inicio_em: '2026-12-24T14:26:30' }]);
+  for (const p of duas) await expect.poll(() => avisos(p)).toEqual([[PAUSADO, true], [PAUSADO, false]]);
+  await app.irPara(page, em(14, 33, 40), 'passo');
+  for (const p of duas) await expect.poll(() => avisos(p)).toEqual([[PAUSADO, true], [PAUSADO, true], [DE_VOLTA, false]]);
+  await app.irPara(page, em(14, 35), 'passo');
+  for (const p of duas) {
+    await nadaMais(p);
+    expect(await avisos(p)).toEqual([[PAUSADO, true], [PAUSADO, true], [DE_VOLTA, false]]);
+  }
+});
+
 test('E07-REQ-10: com permissão: uma notificação ao pausar, que fica na tela, e uma ao voltar, que fecha a primeira', async ({ page, app }) => {
   await preparar(app, page, 'granted');
   const [{ id }] = consultar(app, "SELECT id FROM bloco_planejado WHERE estado = 'em_andamento'");

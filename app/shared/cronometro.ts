@@ -237,6 +237,8 @@ const inatividadePrimeiro = (c: Cronometro, b: BlocoContado, desde: number) =>
 /** O que uma leitura do uso muda no banco. */
 export interface MudancaDeUso {
   sinalEm: string;
+  /** A pausa aberta por uma leitura que falhou, com o começo certo; `inicio` nulo = ela não devia existir, e sai. */
+  corrigir?: { id: number; inicio: string | null };
   /** A hora em que termina a pausa por inatividade que estava aberta. */
   fechar?: string;
   /** Pausas por inatividade e do Pomodoro a gravar, na ordem. */
@@ -245,7 +247,7 @@ export interface MudancaDeUso {
 
 /**
  * A regra da inatividade e das trocas do Pomodoro: o que muda com a leitura feita em `em`, que viu o último uso em `sinal`. Nulo se a
- * inatividade não é medida agora. Ler na hora ou atrasado dá as mesmas pausas.
+ * inatividade não é medida agora. Ler na hora ou atrasado dá as mesmas pausas, também depois de leituras que falharam (D109).
  */
 export function aplicarLeitura(c: Cronometro, b: BlocoContado, sinalEm: string, em: Date, sinal: Date): MudancaDeUso | null {
   if (naoMede(c)) return null;
@@ -283,7 +285,13 @@ export function aplicarLeitura(c: Cronometro, b: BlocoContado, sinalEm: string, 
   };
 
   const pausa = aberta(c);
-  if (pausa) {
+  // Pausa aberta por uma leitura certa só vê uso novo 5 min ou mais depois do próprio começo: se o uso é de antes, foi uma falha
+  // que a abriu. Com o relógio atrasado, ou num clique, que é uso na hora da leitura, isso não vale: a pausa só termina.
+  const limite = pausa ? seg(pausa.inicio) + INATIVIDADE : 0;
+  const provisoria = pausa && novo && visto < limite && lidaEm >= limite ? pausa : null;
+  // Percorre de novo, do sinal guardado, que a falha não mudou, como se ela não existisse.
+  if (provisoria) pausas = pausas.filter((p) => p !== provisoria);
+  if (pausa && !provisoria) {
     if (!novo || visto - seg(pausa.inicio) >= PAUSA_LONGA) return mudanca;
     // Com o relógio atrasado, a pausa termina no próprio começo.
     const fim = local(Math.max(visto, seg(pausa.inicio)));
@@ -291,21 +299,34 @@ export function aplicarLeitura(c: Cronometro, b: BlocoContado, sinalEm: string, 
     pausas = pausas.map((p) => (p === pausa ? { ...p, fim } : p));
   } else if (novo) percorrer(anterior, visto, true);
   if (!aberta(atual())) percorrer(ultimo, lidaEm, false);
+  if (provisoria) {
+    // A pausa aberta que saiu daqui é a mesma, com outro começo.
+    const certa = mudanca.novas.find((p) => p.fim === null);
+    mudanca.corrigir = { id: provisoria.id, inicio: certa?.inicio ?? null };
+    mudanca.novas = mudanca.novas.filter((p) => p !== certa);
+  }
   return mudanca;
 }
 
 /**
  * A leitura feita em `em` falhou: nenhum uso novo conhecido (D101). O que muda no banco, ou nulo. Pode abrir uma pausa por
- * inatividade desde o último uso conhecido, mas nunca termina uma. Sem ela, e só com `semDeteccao`, a hora da leitura vale como uso.
+ * inatividade desde o último uso conhecido, mas nunca termina uma. Só abre se o app ficou 5 min parado: também desde a leitura
+ * `anterior`, certa ou não, nula se o app acabou de abrir (D105, D108). Sem pausa, e só com `semDeteccao`, a hora da leitura vale como uso.
  */
-export function aplicarFalha(c: Cronometro, b: BlocoContado, sinalEm: string, em: Date, semDeteccao: boolean): MudancaDeUso | null {
+export function aplicarFalha(c: Cronometro, b: BlocoContado, sinalEm: string, em: Date, semDeteccao: boolean, anterior: Date | null): MudancaDeUso | null {
   if (naoMede(c) || aberta(c)) return null;
   const sinal = seg(sinalEm);
+  const paradoDesde = Math.max(semUsoDesde(c, b, sinal), anterior ? segundosDe(anterior) : -Infinity);
   // Começado na 7.1, não há ponto de onde medir (D93).
-  const mede = !usoNuncaLido(sinalEm, b.iniciadoEm) && segundosDe(em) - semUsoDesde(c, b, sinal) >= INATIVIDADE;
+  const mede = !usoNuncaLido(sinalEm, b.iniciadoEm) && segundosDe(em) - paradoDesde >= INATIVIDADE;
   const mudanca = mede ? aplicarLeitura(c, b, sinalEm, em, paraData(sinal)) : null;
   if (!semDeteccao || mudanca?.novas.some((p) => p.tipo === 'inatividade')) return mudanca;
-  return aplicarLeitura(c, b, sinalEm, em, em);
+  // Sem passar por `aplicarLeitura`, que veria uma ausência no trecho das falhas: dele, só entram as trocas do Pomodoro.
+  const novas = comPausasDaHora(c, b, em).pausas.slice(c.pausas.length);
+  return {
+    sinalEm: sinalGravavel(agoraLocal(em), b.iniciadoEm),
+    novas: novas.map(({ tipo, inicio, fim }) => ({ tipo, inicio, fim })),
+  };
 }
 
 /**

@@ -44,8 +44,8 @@ interface Conhecido {
   ativo: boolean;
   /** O fim deste início ainda não foi percebido: é quando se decide, uma vez, se há notificação. */
   armado: boolean;
-  /** A tag do último acontecimento de inatividade ou do Pomodoro visto, avisado ou não: cada um avisa no máximo uma vez. */
-  visto: string;
+  /** Os acontecimentos de inatividade e do Pomodoro já vistos, avisados ou não: cada um avisa no máximo uma vez. Da tag ao id da pausa. */
+  vistos: Map<string, number>;
 }
 /** "Continuar" ou "Eu estava estudando" acionado com esta pausa por inatividade na tela. `hora` em milissegundos. */
 interface Clique extends DoBloco {
@@ -199,9 +199,20 @@ export function useLembrete(aoClicar: () => void): Lembrete {
   /** Um estado novo chegou: avisa a pausa por inatividade, a volta ou a troca do Pomodoro, se é a primeira vez que esta aba a vê. */
   const verPausa = (b: Conhecido, calado: boolean) => {
     const hora = new Date();
+    const { cronometro } = b;
+    const pausas = cronometro?.pausas ?? [];
+    // A leitura certa pode tirar uma pausa aberta por uma falha, e o banco dá o id dela à seguinte, que é outra (D110).
+    const saiu = (id: number) => !pausas.some((p) => p.id === id);
+    for (const [tag, id] of b.vistos) if (saiu(id)) b.vistos.delete(tag);
+    for (const [chave, c] of cliques.current) if (mesmo(c, b) && saiu(c.pausa)) cliques.current.delete(chave);
     const atual = acontecimento(b, hora);
-    if (!atual || atual.tag === b.visto) return;
-    b.visto = atual.tag;
+    const novidade = !!atual && !b.vistos.has(atual.tag);
+    // Também os das pausas anteriores, já superados: se a última sair, o que vinha antes dela não é novidade.
+    pausas.forEach((_, i) => {
+      const a = acontecimento({ ...b, cronometro: { ...cronometro!, pausas: pausas.slice(0, i + 1) } }, hora);
+      if (a) b.vistos.set(a.tag, a.pausa.id);
+    });
+    if (!novidade) return;
     const { tag, pausa, pomodoro } = atual;
     if (calado || permissao() !== 'granted' || pedindo.current) return;
     if (pomodoro) {
@@ -281,7 +292,7 @@ export function useLembrete(aoClicar: () => void): Lembrete {
       const { iniciadoEm, cronometro } = e;
       const conhecido = !!b && temBloco(b, e);
       if (conhecido) Object.assign(b, { materia, assunto, duracao, cronometro, ativo: true });
-      else bloco.current = { id, iniciadoEm, duracao, materia, assunto, cronometro, ativo: true, armado: !cronometro && new Date() < fimPrevisto(iniciadoEm, duracao), visto: '' };
+      else bloco.current = { id, iniciadoEm, duracao, materia, assunto, cronometro, ativo: true, armado: !cronometro && new Date() < fimPrevisto(iniciadoEm, duracao), vistos: new Map() };
       // Pausado, corrigido ou ainda contando: o fim verdadeiro está por vir.
       const atual = bloco.current!;
       const contaMais = !!cronometro && !terminou(atual, new Date());

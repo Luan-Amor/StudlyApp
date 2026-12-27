@@ -362,3 +362,26 @@ test('E07-REQ-34/35: na troca, antes de a tela saber o id da pausa, "Voltar ao f
   await expect(contagem(page)).toHaveText('Foco 2 de 2. Faltam 31:00 para terminar.');
   expect(pausas(app)).toEqual([['pomodoro', '14:30:00', '14:31:00', 0]]);
 });
+
+test('BUG-56: em Pomodoro, a pausa aberta por uma falha sai depois de "Fim da pausa" já avisada: ela não se repete', async ({ page, app }) => {
+  await preparar(app, page, 'granted');
+  await app.irPara(page, em(14, 30), 'passo');
+  await expect.poll(() => avisos(page)).toEqual([COMECO(false)]);
+  await app.irPara(page, em(14, 35), 'passo');
+  await expect.poll(() => avisos(page)).toEqual([COMECO(true), FIM(31, false)]);
+  await app.irPara(page, em(14, 36));
+  await app.fechar();
+  app.semUso(em(14, 40, 50), em(14, 55));
+  app.semInformar(true);
+  await app.abrir(em(14, 42));
+  await app.irPara(page, em(14, 42));
+  const pausado = (fechada: boolean) => ['Cronômetro pausado', 'Sem uso do computador desde 14:36. Esse tempo não conta.', fechada];
+  await expect.poll(() => avisos(page)).toEqual([COMECO(true), FIM(31, true), pausado(false)]);
+  app.semInformar(false);
+  await app.irPara(page, em(14, 42, 30), 'passo');
+  await expect(contagem(page)).toHaveText('Foco 2 de 2. Faltam 23:30 para terminar.');
+  expect(pausas(app)).toEqual([UMA_PAUSA]);
+  await app.irPara(page, em(14, 43), 'passo');
+  await nadaMais(page);
+  expect(await avisos(page)).toEqual([COMECO(true), FIM(31, true), pausado(true)]);
+});

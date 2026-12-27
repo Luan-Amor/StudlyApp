@@ -3,14 +3,14 @@ title: 'Falha ao ler o uso pausa quem voltou ou parte a pausa em duas'
 type: bugfix
 ticket: '5'
 created: '2026-12-27'
-status: ready-for-dev
+status: in-review
 baseline_revision: '4cee04118497451af47549719edc93e07c858e36'
 route: 'full'
 route_source: 'auto'
 risk: 'medium'
-review: ''
-review_source: ''
-lenses_ran: []
+review: thorough
+review_source: pinned
+lenses_ran: [blind-hunter, edge-case-hunter, verification-gap, intent-alignment]
 review_loop_iteration: 0
 followup_review_recommended: false
 context:
@@ -104,13 +104,13 @@ Caminhos a partir de `app/`, conferidos em `4cee041`.
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `app/server/uso.test.ts`, `app/server/pomodoro.test.ts`, `app/shared/cronometro.test.ts` -- um teste por linha "auto" da matriz e por linha das duas tabelas do ticket, com o id BUG no nome; ver falhar os de BUG-58 antes de corrigir -- prova
-- [ ] `app/shared/cronometro.ts` -- `aplicarFalha` recebe a leitura anterior e segue a regra 1; `aplicarLeitura` reconhece e corrige a pausa provisória, regra 2; `MudancaDeUso` ganha a correção -- R9 e R8
-- [ ] `app/server/uso.ts`, `app/server/cronometro.ts` -- passar a leitura anterior; gravar a correção (mudar `inicio_em` com o mesmo `id`, ou apagar) antes das pausas novas -- idem
-- [ ] `app/e2e/inatividade.spec.ts`, `app/e2e/pomodoro.spec.ts` -- os e2e da matriz e o de "Clique e `id` reusado" (Design Notes); reproduzir o defeito do `id` reusado com o servidor corrigido e `lembrete.ts` ainda intacto, e anotar o resultado -- pedido do orquestrador
-- [ ] `app/web/src/lembrete.ts` -- avisos vistos por bloco, e o esquecimento da pausa que sumiu -- BUG-54 a 57
-- [ ] `_bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md` -- em "Leituras (D96)", trocar a frase indicada no ticket pelo texto exato dele -- documento
-- [ ] Prova do BUG-58 -- em cópia no scratchpad com o código de `4cee041` (`git archive`) e os testes novos, rodar os testes novos e anotar em Implementation Notes quais falham e quais passam -- prova
+- [x] `app/server/uso.test.ts`, `app/server/pomodoro.test.ts`, `app/shared/cronometro.test.ts` -- um teste por linha "auto" da matriz e por linha das duas tabelas do ticket, com o id BUG no nome; ver falhar os de BUG-58 antes de corrigir -- prova
+- [x] `app/shared/cronometro.ts` -- `aplicarFalha` recebe a leitura anterior e segue a regra 1; `aplicarLeitura` reconhece e corrige a pausa provisória, regra 2; `MudancaDeUso` ganha a correção -- R9 e R8
+- [x] `app/server/uso.ts`, `app/server/cronometro.ts` -- passar a leitura anterior; gravar a correção (mudar `inicio_em` com o mesmo `id`, ou apagar) antes das pausas novas -- idem
+- [x] `app/e2e/inatividade.spec.ts`, `app/e2e/pomodoro.spec.ts` -- os e2e da matriz e o de "Clique e `id` reusado" (Design Notes); reproduzir o defeito do `id` reusado com o servidor corrigido e `lembrete.ts` ainda intacto, e anotar o resultado -- pedido do orquestrador
+- [x] `app/web/src/lembrete.ts` -- avisos vistos por bloco, e o esquecimento da pausa que sumiu -- BUG-54 a 57
+- [x] `_bmad-output/initiative-app-estudos-concursos/decisao-tecnologia-e-dados.md` -- em "Leituras (D96)", trocar a frase indicada no ticket pelo texto exato dele -- documento
+- [x] Prova do BUG-58 -- em cópia no scratchpad com o código de `4cee041` (`git archive`) e os testes novos, rodar os testes novos e anotar em Implementation Notes quais falham e quais passam -- prova
 
 Marcar cada tarefa assim que terminar, e anotar em Implementation Notes o que falta: o trabalho pode ser interrompido. Sem commit: quem coordena faz.
 Arquivos temporários, cópias e `--output` do Playwright ficam em `/tmp/claude-1000/s/691279174154/scratchpad`, nunca no projeto.
@@ -122,6 +122,25 @@ Arquivos temporários, cópias e `--output` do Playwright ficam em `/tmp/claude-
 - BUG-60: SE a reprodução de R8 ou R9 passar no código atual, ENTÃO a prova deve ficar em Implementation Notes.
 
 ## Implementation Notes
+
+**BUG-58, em 2026-12-27.** `git archive 4cee041` em pasta nova do scratchpad (`bug58-Gift`), código conferido byte a byte, com os cinco arquivos de teste novos:
+
+- Unidade (`--test-name-pattern='BUG-(39|4[0-9]|5[0-7])'`): 38 testes, 22 falham e 16 passam. Falham todos os de BUG-41, 43, 49, 50, 51 e 52, e os de BUG-48, menos um. Também BUG-42, 45 e 47, o de unidade com BUG-39 e 40 no nome, e um dos quatro de BUG-44.
+- Passam no código antigo, como esperado, porque protegem o que não muda: BUG-39 e 40 (pausar depois de 5 min parado), três de BUG-44, BUG-46, BUG-53 e, do BUG-48, só "uso até 14:26:00", que já dava duas pausas.
+- E2e: os 7 novos falham (BUG-41/43, 48/49/54, 50/55/57, 55/56, 56 nos dois modos, 57).
+- BUG-60: R8 e R9 se reproduzem no código antigo; não se aplica.
+
+**`id` reusado e avisos antigos, com o servidor corrigido e `lembrete.ts` intacto:** 5 dos 7 e2e falham, então os defeitos que a D110 só tinha lido existem.
+
+- A pausa das 14:29:50 não avisa, porque tem a mesma tag da apagada.
+- "Cronômetro de volta" de 14:08 a 14:15 e "Fim da pausa" se repetem.
+- Com as tags corrigidas, mas sem esquecer os cliques, "Cronômetro pausado" sai, e "Cronômetro de volta" continua calada depois de "Continuar" na pausa apagada.
+
+**Diferença do Design Notes:** os acontecimentos das pausas anteriores são marcados a cada estado novo, e não só no primeiro do bloco. Sem isso, uma volta que a aba não chegou a ver sairia como "Cronômetro de volta" ao apagar a provisória, contra a letra do BUG-55. Há um e2e para isso. Pela mesma regra, um "Fim da pausa" que a aba não viu antes da provisória também não sai atrasado.
+
+**Clique vencido no e2e:** o servidor de teste sempre lê o uso antes de a página agir. Por isso, a leitura certa apaga a pausa um instante antes do clique, com a página ainda mostrando a pausa. Para a página, a resposta é a mesma.
+
+**Verificação final:** `npm run typecheck` sem erros; `npm test` 527 de 527 (489 antigos e 38 novos), nenhum pulado; e2e em três partes, 112, 100 e 72, 284 de 284 (277 antigos e 7 novos), nenhum pulado.
 
 ## Plan Change Log
 

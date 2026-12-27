@@ -75,15 +75,18 @@ export function aplicarUso(db: DatabaseSync, blocoId: number, b: BlocoContado, e
   if (a) gravarMudanca(db, a, aplicarLeitura(a.cronometro, b, a.sinalEm, em, sinal));
 }
 
-/** O mesmo com a leitura que falhou em `em`; `semDeteccao`: já são três ou mais seguidas (D101). */
-export function aplicarFalhaDeUso(db: DatabaseSync, blocoId: number, b: BlocoContado, em: Date, semDeteccao: boolean): void {
+/** O mesmo com a leitura que falhou em `em`; `semDeteccao`: já são três ou mais seguidas (D101); `anterior`: a hora da leitura de antes. */
+export function aplicarFalhaDeUso(db: DatabaseSync, blocoId: number, b: BlocoContado, em: Date, semDeteccao: boolean, anterior: Date | null): void {
   const a = achar(db, blocoId, b.iniciadoEm);
-  if (a) gravarMudanca(db, a, aplicarFalha(a.cronometro, b, a.sinalEm, em, semDeteccao));
+  if (a) gravarMudanca(db, a, aplicarFalha(a.cronometro, b, a.sinalEm, em, semDeteccao, anterior));
 }
 
 function gravarMudanca(db: DatabaseSync, a: Achado, mudanca: MudancaDeUso | null): void {
   if (!mudanca) return;
-  const { sinalEm, fechar, novas } = mudanca;
+  const { sinalEm, corrigir, fechar, novas } = mudanca;
+  // Antes das novas: só pode haver uma pausa aberta.
+  if (corrigir?.inicio) db.prepare('UPDATE pausa SET inicio_em = ? WHERE id = ?').run(corrigir.inicio, corrigir.id);
+  else if (corrigir) db.prepare('DELETE FROM pausa WHERE id = ?').run(corrigir.id);
   if (fechar !== undefined) fecharPausa(db, a.id, fechar);
   for (const nova of novas) gravarPausa(db, a.id, nova);
   if (sinalEm !== a.sinalEm) db.prepare('UPDATE cronometro SET sinal_em = ? WHERE id = ?').run(sinalEm, a.id);

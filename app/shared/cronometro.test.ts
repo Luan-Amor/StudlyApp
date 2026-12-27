@@ -33,6 +33,7 @@ import {
   type Cronometro,
   type Pausa,
 } from './cronometro.ts';
+import { agoraLocal } from './cadastro.ts';
 import { textoHorario } from './proximo.ts';
 import { textoResumo, type Resumo } from './registro.ts';
 
@@ -266,7 +267,7 @@ test('E07-REQ-29: ausências sorteadas: as leituras de 30 em 30 s e as de uma ve
 });
 
 test('BUG-04/05/06/08/12: a leitura que falhou: abre a pausa com 5 min, nunca termina uma, e só sem detecção vale como uso', () => {
-  const falha = (c: Cronometro, sinal: string, quando: Date, semDeteccao = false) => aplicarFalha(c, B, iso(24, sinal), quando, semDeteccao);
+  const falha = (c: Cronometro, sinal: string, quando: Date, semDeteccao = false) => aplicarFalha(c, B, iso(24, sinal), quando, semDeteccao, null);
   const abre = { sinalEm: iso(24, '14:20:00'), novas: [{ tipo: 'inatividade', inicio: iso(24, '14:20:00'), fim: null }] };
   for (const sem of [false, true]) {
     assert.deepEqual(falha(cron(), '14:20:00', em(24, 14, 25), sem), abre);
@@ -284,6 +285,27 @@ test('BUG-04/05/06/08/12: a leitura que falhou: abre a pausa com 5 min, nunca te
   // Começado na 7.1.
   assert.equal(falha(cron(), '14:05:00', em(24, 14, 50)), null);
   assert.deepEqual(falha(cron(), '14:05:00', em(24, 14, 51), true), { sinalEm: iso(24, '14:51:00'), novas: [] });
+});
+
+test('BUG-39/40/41/42/43: a leitura que falhou só pausa com 5 min também desde a leitura anterior', () => {
+  const falha = (quando: Date, anterior: Date | null, semDeteccao = false) => aplicarFalha(cron(), B, iso(24, '14:20:00'), quando, semDeteccao, anterior);
+  const as = (min: number, s = 0) => em(24, 14, min, s);
+  const abre = { sinalEm: iso(24, '14:20:00'), novas: [{ tipo: 'inatividade', inicio: iso(24, '14:20:00'), fim: null }] };
+  for (const sem of [false, true]) {
+    assert.deepEqual(falha(as(25), null, sem), abre);
+    assert.deepEqual(falha(as(40), as(35), sem), abre);
+  }
+  assert.equal(falha(as(39, 59), as(35)), null);
+  // Sem detecção, a hora vale como uso, e o trecho das falhas não vira pausa.
+  assert.deepEqual(falha(as(39, 59), as(35), true), { sinalEm: iso(24, '14:39:59'), novas: [] });
+});
+
+test('BUG-53: um clique com o relógio atrasado termina a pausa aberta, e nunca a corrige', () => {
+  const c = cron(inatividade(iso(24, '14:20:00'), null));
+  for (const quando of [em(24, 14, 22), em(24, 14, 26)]) {
+    const m = aplicarLeitura(c, B, iso(24, '14:10:00'), quando, quando)!;
+    assert.deepEqual([m.fechar, m.corrigir], [agoraLocal(quando), undefined]);
+  }
 });
 
 // Pomodoro (história 7.3) ---------------------------------------------------------
@@ -509,4 +531,71 @@ test('E07-REQ-34: na hora ou de uma vez, com usos sorteados: as mesmas pausas, s
     if (pausas.some(([tipo]) => tipo === 'inatividade')) comInatividade++;
   }
   assert.ok(comPomodoro > 50 && comInatividade > 100, `${comPomodoro} ${comInatividade}`);
+});
+
+test('BUG-48: ausências sorteadas, nos dois modos: uma ou duas falhas ao reabrir deixam as mesmas pausas que reabrir só na leitura certa', () => {
+  // Gerador com semente: uma falha se repete.
+  let x = 48;
+  const sorteio = (ate: number) => ((x = (x * 48271) % 2147483647) % ate);
+  let [mudou, tirou, manteve] = [0, 0, 0];
+  for (let vez = 0; vez < 400; vez++) {
+    const b = { ...B, duracao: 15 + sorteio(46) };
+    const zero = h(5).getTime();
+    const ausencias: [number, number][] = [];
+    for (let t = zero; t < zero + 10_800_000; ) {
+      const de = t + sorteio(900) * 1000;
+      t = de + 1000 + sorteio(sorteio(3) ? 1500 : 3000) * 1000;
+      ausencias.push([de, t]);
+    }
+    interface Estado {
+      c: Cronometro;
+      sinal: string;
+    }
+    /** O que o servidor grava. */
+    const gravar = (e: Estado, m: ReturnType<typeof aplicarLeitura>): Estado => {
+      if (!m) return e;
+      const { corrigir, fechar, novas, sinalEm } = m;
+      const pausas = e.c.pausas
+        .filter((p) => p.id !== corrigir?.id || corrigir.inicio !== null)
+        .map((p) => (p.id === corrigir?.id ? { ...p, inicio: corrigir.inicio! } : p))
+        .map((p) => (p.fim === null && fechar ? { ...p, fim: fechar } : p));
+      const id = Math.max(0, ...pausas.map((p) => p.id));
+      const todas = [...pausas, ...novas.map((n, i) => ({ ...n, id: id + i + 1, devolvida: false }))];
+      return { c: { ...e.c, pausas: todas.sort((p, q) => (p.inicio < q.inicio ? -1 : p.inicio > q.inicio ? 1 : p.id - q.id)) }, sinal: sinalEm };
+    };
+    const ler = (e: Estado, t: number) => gravar(e, aplicarLeitura(e.c, b, e.sinal, new Date(t), new Date(ausencias.find(([de, ate]) => de <= t && t < ate)?.[0] ?? t)));
+    const passar = (e: Estado, de: number, ate: number) => {
+      let ultima: Date | null = null;
+      for (let t = de; ; ) {
+        const proxima = proximaLeitura(e.c, b, e.sinal, ultima, new Date(t));
+        if (!proxima || proxima.getTime() > ate) return e;
+        t = Math.max(t, proxima.getTime());
+        ultima = new Date(t);
+        e = ler(e, t);
+      }
+    };
+    const fechou = zero + sorteio(2400) * 1000;
+    // Metade reabre pouco depois dos 5 min, onde a leitura certa às vezes não dá pausa nenhuma.
+    const reabriu = fechou + (sorteio(2) ? 300 + sorteio(240) : sorteio(2400)) * 1000;
+    const falhas = 1 + sorteio(2);
+    const certa = reabriu + falhas * 30_000;
+    const antes = passar({ c: vez % 2 ? pomo() : cron(), sinal: iso(24, '14:04:59') }, zero, fechou);
+    let comFalha = antes;
+    for (let i = 0; i < falhas; i++) {
+      const em = reabriu + i * 30_000;
+      comFalha = gravar(comFalha, aplicarFalha(comFalha.c, b, comFalha.sinal, new Date(em), false, i ? new Date(em - 30_000) : null));
+    }
+    const vistas = ({ c }: Estado) => c.pausas.map((p) => [p.tipo, p.inicio, p.fim]);
+    const provisoria = comFalha.c.pausas.find((p) => p.fim === null && !antes.c.pausas.some((q) => q.id === p.id && q.fim === null));
+    const [a, d] = [ler(comFalha, certa), ler(antes, certa)];
+    assert.deepEqual(vistas(a), vistas(d), `sorteio ${vez}`);
+    assert.equal(a.sinal, d.sinal, `sorteio ${vez}`);
+    if (provisoria) {
+      const depois = a.c.pausas.find((p) => p.id === provisoria.id);
+      if (!depois) tirou++;
+      else if (depois.inicio !== provisoria.inicio) mudou++;
+      else manteve++;
+    }
+  }
+  assert.ok(mudou > 20 && tirou > 5 && manteve > 100, `${mudou} ${tirou} ${manteve}`);
 });

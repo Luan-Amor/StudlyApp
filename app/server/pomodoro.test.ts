@@ -433,6 +433,32 @@ caso('BUG-08: todas as leituras falham do começo ao fim: a pausa do Pomodoro na
   assert.deepEqual([c.situacao(d), c.minutos(d)], ['terminado', 56]);
 });
 
+for (const [uso, queda] of [[em(14, 29), em(14, 39, 59)], [em(14, 24, 45), em(14, 29, 44)]] as const) {
+  const [de, desde] = [uso, queda].map((d) => agoraLocal(d).slice(11));
+  caso(`BUG-41/47: uso até ${de}, e tudo falha desde ${desde}: só a pausa do Pomodoro, na hora, e termina às 15:06 com 56`, async (c) => {
+    c.ausente(uso, em(23, 0));
+    await c.passar(new Date(queda.getTime() - 1000));
+    c.sim.cenario.falha = true;
+    assert.equal(c.situacao(await c.ate(em(15, 5, 59))), 'contando');
+    const d = await c.ate(em(15, 6));
+    assert.deepEqual(c.pausas(), [pomodoro('14:30', '14:35')]);
+    assert.deepEqual([c.situacao(d), c.minutos(d)], ['terminado', 56]);
+  });
+}
+
+caso('BUG-47/48: fechado às 14:22, uso até 14:26, reaberto às 14:45 com falha: a leitura certa põe a pausa do Pomodoro e muda o começo da provisória', async (c) => {
+  await c.passar(em(14, 22));
+  c.ausente(em(14, 26), em(14, 50));
+  c.sim.cenario.falha = true;
+  const [provisoria] = (await c.reabrir(em(14, 45))).pausas;
+  assert.deepEqual(c.pausas(), [inatividade('14:22', null)]);
+  c.sim.cenario.falha = false;
+  const { pausas } = await c.ate(em(14, 45, 30));
+  assert.deepEqual(pausas.map((p) => [p.tipo, p.inicio.slice(11), p.fim?.slice(11) ?? null]), [['pomodoro', '14:30:00', '14:35:00'], ['inatividade', '14:35:00', null]]);
+  assert.equal(pausas[1].id, provisoria.id);
+  assert.equal(c.contagem(await c.ate(em(14, 51))), 'Foco 2 de 2. Faltam 30:00 para terminar.');
+});
+
 caso('BUG-28: 60 min com pausa sua de 14:10 a 14:40: as duas pausas do Pomodoro às 15:00 e às 15:30, e fim às 15:45 com 60', async (c) => {
   await c.passar(em(14, 10));
   await c.clicar('pausar');
