@@ -3,7 +3,7 @@ title: 'Falha ao ler o uso pausa quem voltou ou parte a pausa em duas'
 type: bugfix
 ticket: '5'
 created: '2026-12-27'
-status: in-review
+status: built
 baseline_revision: '4cee04118497451af47549719edc93e07c858e36'
 route: 'full'
 route_source: 'auto'
@@ -203,3 +203,36 @@ Arquivos temporários, cópias e `--output` do Playwright ficam em `/tmp/claude-
 
 **Manual checks:**
 - `git diff 4cee041` vazio em `server/db/schema.sql` e `package.json`; frase da arquitetura idêntica à do ticket; nenhuma linha de asserção antiga removida ou alterada nos testes.
+
+## Auto Run Result
+
+Status: built
+
+**Resumo.** Se a detecção do uso cai e o app não ficou 5 min parado, o cronômetro segue contando (R9, D105 e D108). A leitura certa corrige a pausa aberta por uma falha: muda o começo, com o mesmo `id`, ou a apaga (R8, D109 e D110). A tela não repete aviso antigo nem confunde pausas de `id` reusado.
+
+**Arquivos.**
+- `app/shared/cronometro.ts`: `aplicarFalha` mede também da leitura anterior; `aplicarLeitura` reconhece e corrige a pausa provisória.
+- `app/server/uso.ts`, `app/server/cronometro.ts`: passam a leitura anterior e gravam a correção.
+- `app/web/src/lembrete.ts`: avisos vistos por bloco; clique só vale para a pausa que já tinha começado; o fim desmentido por uma pausa volta a avisar.
+- `app/server/uso.test.ts`, `pomodoro.test.ts`, `app/shared/cronometro.test.ts`, `app/e2e/inatividade.spec.ts`, `pomodoro.spec.ts`: 39 testes de unidade e 8 e2e novos.
+- `decisao-tecnologia-e-dados.md`: a frase do ticket.
+
+**Revisão.** 21 achados: 0 altos, 1 médio, 12 baixos, 8 falsos. Corrigidos 3: 1 médio (o fim avisado antes de a pausa ser descoberta não avisava de novo) e 2 baixos (clique perdido com busca antiga em curso; teste do valor reservado). Nenhum adiado. Os 18 rejeitados estão, com o motivo, em Review Triage Log.
+
+**Nova revisão recomendada: não.** Nenhum conserto alto e um só médio.
+
+**Verificação, no código final.**
+- `npm run typecheck`: sem erros.
+- `npm test`: 528 de 528, 0 pulados.
+- `npx vite build` e e2e em três partes: 112, 101 e 72; 285 de 285, 0 pulados, sem repetição.
+- BUG-58, no código de `4cee041`: 22 dos 39 de unidade falham, com todos os ids exigidos, e os 7 e2e da primeira construção também. Passam no antigo os que protegem o que não muda, entre eles o de BUG-43 / D93 e o de BUG-48 com uso até 14:26:00. O e2e de BUG-44, da revisão, falhou sem o conserto dele; não foi rodado em `4cee041`.
+- BUG-59: nos testes antigos, só a chamada de `aplicarFalha` ganhou um parâmetro.
+- Frase da arquitetura idêntica à do ticket; `schema.sql`, `package.json` e `package-lock.json` sem mudança.
+
+**Riscos que ficam.**
+- E07-REQ-25: se a pessoa volta logo depois dos 5 min, dentro do atraso da resposta do `gdbus` (normalmente milésimos, no máximo 2 s), a pausa certa pode ser tomada por provisória e sair: contam cerca de 5 min de ausência.
+- E07-REQ-10: com o relógio do computador atrasado para antes do começo da pausa, "Continuar" pode gerar "Cronômetro de volta". Deduzido, não testado.
+- E07-REQ-10: "Cronômetro de volta" ou "Fim da pausa" que a aba não chegou a ver antes da pausa provisória não sai atrasado quando ela é apagada.
+- E07-REQ-10: com uma ou duas falhas aos 5 min, segundos antes do fim, "Cronômetro terminado" sai e é desmentido pela pausa; depois o fim verdadeiro avisa.
+- Suspensão, `gdbus` lento e notificação reais só foram testados com simulação.
+- Custos aceitos da D105 a D111, para o usuário conferir.
