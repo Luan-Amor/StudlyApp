@@ -51,9 +51,9 @@ Esperado: a saída escrita em `exemplos-de-edital.md`.
 ## Acceptance Criteria
 
 - **BUG-01 (E08-REQ-03) — Título das numeradas:** SE uma linha solta em minúsculas vier logo acima de "1. Língua Portuguesa: …", ENTÃO o app deve mostrá-la em "Fora" (D252).
-- **BUG-02 (E08-REQ-03) — Número da palavra de cima:** SE a linha de cima acabar em palavra que pede número, ENTÃO o app não deve abrir matéria com número sem ponto (D253).
+- **BUG-02 (E08-REQ-03) — Número da palavra de cima:** SE a linha de cima acabar em "Título", ENTÃO o app não deve abrir matéria com número sem ponto (D253 e D266).
 - **BUG-03 (E08-REQ-03) — Item 1 do título:** SE o item 1 vier logo abaixo do título de uma matéria, ENTÃO o app deve lê-lo como assunto dela (D254).
-- **BUG-04 (E08-REQ-03) — Específicos numerados:** O app deve ler "2. Conhecimentos Específicos", sozinho na linha e depois de matéria, como título de seção (D255).
+- **BUG-04 (E08-REQ-03) — Específicos numerados:** O app deve ler "2. Conhecimentos Específicos", sozinho na linha e depois de matéria, como título de seção (D255 e D267).
 - **BUG-05 (E08-REQ-03) — Básicos e gerais:** O app deve ler "2. Conhecimentos básicos" e "2. Conhecimentos gerais", sem dois-pontos, como item.
 - **BUG-06 (E08-REQ-12) — Subitens sem assunto:** SE o assunto não tiver letra nem número, ENTÃO o app deve transformar cada subitem dele em assunto (D256).
 - **BUG-07 (E08-REQ-02) — Condições sem uso:** A leitura não deve ter as condições que a D261 manda tirar.
@@ -100,17 +100,20 @@ Verify: colar "Conteúdo Programático", `1. Língua Portuguesa: Crase.` e `2. I
 ## References
 
 - retrospective — _bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/epic-importar-edital-retrospective.md, section Findings (R3 a R9)
-- decisions — _bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/decisoes-autonomas.md (D205, D216, D232, D236 a D250, D252 a D256 e D261)
+- decisions — _bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/decisoes-autonomas.md (D205, D216, D232, D236 a D250, D252 a D256, D261 e D265 a D267)
 - contract — _bmad-output/initiative-app-estudos-concursos/tickets/epic-importar-edital/exemplos-de-edital.md (casos 113 a 127)
 
 ## Notes
 
 - Decision: 2026-12-26 (agente, D252) — linha em minúsculas sozinha, logo acima de matérias numeradas que começam por nome que autoriza, vai para "Fora".
-- Decision: 2026-12-26 (agente, D253) — número sem ponto, abaixo de linha que acaba em "Título", "nº" ou "Lei", não é matéria nem anda a conta.
+- Decision: 2026-12-26 (agente, D253) — número sem ponto, abaixo de linha que acaba em "Título", não é matéria nem anda a conta. Só essa palavra vale (D266).
 - Decision: 2026-12-26 (agente, D254) — logo abaixo de um título de matéria, o 1 é conteúdo dele.
 - Decision: 2026-12-26 (agente, D255) — só "Conhecimentos Específicos", numerado e depois de matéria, é título de seção sem dois-pontos. O usuário deve conferir.
 - Decision: 2026-12-26 (agente, D256) — subitem de assunto sem nome vira assunto, em vez de sumir.
 - Decision: 2026-12-26 (agente, D261) — saem as condições da leitura sem texto que as exija; o resto das formas raras continua adiado.
+- Decision: 2026-12-26 (agente, D265) — "cargo A" no fim da linha de cima não pede o número da de baixo.
+- Decision: 2026-12-26 (agente, D266) — só "Título" pede o número da linha de baixo; sai a exceção para título de seção.
+- Decision: 2026-12-26 (agente, D267) — "Conhecimentos Específicos" numerado também é título abaixo de título de cargo, se alguma matéria já abriu no texto.
 - Decision: 2026-12-26 (agente) — risco médio: função pura, sem gravação; o que for lido errado o usuário vê na conferência. Vem depois da correção 4 só pela ordem de construção.
 - O código do commit `38c6ebc` reprova os casos 113, 114, 115, 119, 120, 122, 123, 124, 126 e 127. Os 116, 117, 118, 121 e 125 são de proteção.
 - Testes que mudam por decisão, em `app/shared/importar.test.ts`: a contagem vai de 112 a 127; em "D247: com ponto no fim ou com mais palavras…", "Conhecimentos básicos de redes" passa a "Conhecimentos específicos de redes"; em "D247: …e também depois de matéria em maiúsculas", "Conhecimentos gerais" passa a "Conhecimentos específicos". Sem essa troca, os dois deixam de proteger a regra.

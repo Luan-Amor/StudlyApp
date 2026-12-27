@@ -172,7 +172,7 @@ Importar com um edital já cadastrado:
 - Decision: 2026-12-26 (agente) — a história 3 ajusta a leitura e a tela entregues pela 1, sem reabri-la; a ordem é 1, 3, 2, e a 2 espera também a 3.
 - Decision: 2026-12-26 (agente, D251) — na edição, o que saiu da tela e volta no texto antes de salvar é o próprio item salvo, com id, peso, Base, registros e blocos. O usuário deve conferir.
 - Decision: 2026-12-26 (agente, D252) — linha em minúsculas sozinha, logo acima de matérias numeradas que começam por nome que autoriza, vai para "Fora".
-- Decision: 2026-12-26 (agente, D253) — número sem ponto, abaixo de linha que acaba em "Título", "nº" ou "Lei", não é matéria nem anda a conta.
+- Decision: 2026-12-26 (agente, D253) — número sem ponto, abaixo de linha que acaba em "Título", não é matéria nem anda a conta. Só essa palavra vale (D266).
 - Decision: 2026-12-26 (agente, D254) — logo abaixo de um título de matéria, o 1 é conteúdo dele.
 - Decision: 2026-12-26 (agente, D255) — só "Conhecimentos Específicos", numerado e depois de matéria, é título de seção sem dois-pontos. O usuário deve conferir.
 - Decision: 2026-12-26 (agente, D256) — subitem de assunto sem nome vira assunto, em vez de sumir.
@@ -181,6 +181,9 @@ Importar com um edital já cadastrado:
 - Decision: 2026-12-26 (agente, D259) — o que muda depois do clique em salvar fica na tela, como não salvo, e recebe só os ids da resposta. O usuário deve conferir.
 - Decision: 2026-12-26 (agente, D260) — um salvamento por vez; a resposta mexe só na seção enviada e não puxa o usuário de volta.
 - Decision: 2026-12-26 (agente, D261) — saem as condições da leitura sem texto que as exija; o resto das formas raras continua adiado.
+- Decision: 2026-12-26 (agente, D265) — "cargo A" no fim da linha de cima não pede o número da de baixo.
+- Decision: 2026-12-26 (agente, D266) — só "Título" pede o número da linha de baixo; sai a exceção para título de seção.
+- Decision: 2026-12-26 (agente, D267) — "Conhecimentos Específicos" numerado também é título abaixo de título de cargo, se alguma matéria já abriu no texto.
 - Decision: 2026-12-26 (agente) — rodada única de correção depois da retrospectiva: ordem 1, 3, 2, 4, 5. As histórias construídas não reabrem.
 - Decision: 2026-12-25 (agente) — a história 1 espera a 1.2, que fez a tela do edital, a 2.2, que refaz o ciclo ao salvar, e a 4.4, do lembrete; a 2 espera a 1 e a 4.1, que guarda os registros do que sai. O épico inteiro não espera ninguém.
 - Decision: 2026-12-25 (agente) — nada depende do épico 7, em construção ao mesmo tempo, e o esquema do banco e a API não mudam.
