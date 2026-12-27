@@ -41,6 +41,8 @@ function textoPassam({ revisoesPassam: n, haOutroDia }: Ciclo): string {
 interface Props {
   estado: EstadoCiclo;
   hoje: string;
+  /** O resultado do último salvamento, quando o ciclo não abre com ele. */
+  msg: string;
   aoVoltar(): void;
   aoTentar(): void;
   aoSalvar(): void;
@@ -51,7 +53,7 @@ interface Props {
 }
 
 /** "Meu ciclo": as revisões de hoje e os blocos pendentes em sequência, por dia. */
-export function MeuCiclo({ estado, hoje, aoVoltar, aoTentar, aoSalvar, limites, data }: Props) {
+export function MeuCiclo({ estado, hoje, msg, aoVoltar, aoTentar, aoSalvar, limites, data }: Props) {
   return (
     <main className="wrap">
       <button type="button" className="link" onClick={aoVoltar}>
@@ -77,6 +79,9 @@ export function MeuCiclo({ estado, hoje, aoVoltar, aoTentar, aoSalvar, limites, 
             <p>Para montar seu ciclo, falta dizer quanto você quer estudar em cada dia. O resto do cadastro continua como está.</p>
             {limites}
             <div className="foot">
+              <span className="small" role="status">
+                {msg}
+              </span>
               <span className="sp" />
               <button type="button" className="btn pri" onClick={aoSalvar}>
                 Salvar limites
@@ -88,6 +93,9 @@ export function MeuCiclo({ estado, hoje, aoVoltar, aoTentar, aoSalvar, limites, 
             <p>A data da sua prova já passou. Informe uma nova data para o ciclo continuar de onde parou.</p>
             {data}
             <div className="foot">
+              <span className="small" role="status">
+                {msg}
+              </span>
               <span className="sp" />
               <button type="button" className="btn pri" onClick={aoSalvar}>
                 Salvar data

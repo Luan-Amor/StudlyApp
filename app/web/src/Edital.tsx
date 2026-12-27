@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type FocusEvent } from 'react';
 import { participacoes, pesoErro, pesoNumero, plural } from '../../shared/cadastro.ts';
 import { novaChave, type MateriaT } from './api.ts';
 import { achar, contarTopicos, type Achado, type Ctx } from './ctx.ts';
+import { estaVazio, tirarVazio } from './itens.ts';
 
 interface NomeProps {
   id: string;
@@ -10,14 +11,13 @@ interface NomeProps {
   rotulo: string;
   /** Nome não vazio digitado (o model só guarda nome não vazio). */
   aoMudar(nome: string): void;
-  aoSair(): void;
   /** Enter: `vazio` = o item não tem nome nenhum (nem salvo). */
   aoEnter(vazio: boolean): void;
   aoFocar?(): void;
 }
 
 /** Nome editável no lugar. Apagar o nome inteiro devolve o nome anterior. */
-function Nome({ id, nome, placeholder, rotulo, aoMudar, aoSair, aoEnter, aoFocar }: NomeProps) {
+function Nome({ id, nome, placeholder, rotulo, aoMudar, aoEnter, aoFocar }: NomeProps) {
   const [texto, setTexto] = useState(nome);
   const focado = useRef(false);
   useEffect(() => {
@@ -42,7 +42,6 @@ function Nome({ id, nome, placeholder, rotulo, aoMudar, aoSair, aoEnter, aoFocar
       onBlur={() => {
         focado.current = false;
         if (!texto.trim()) setTexto(nome);
-        aoSair();
       }}
       onKeyDown={(e) => {
         if (e.key !== 'Enter') return;
@@ -54,21 +53,26 @@ function Nome({ id, nome, placeholder, rotulo, aoMudar, aoSair, aoEnter, aoFocar
   );
 }
 
-const itemDe = (r: Achado) => (r.tipo === 'm' ? r.m : r.tipo === 'a' ? r.a : r.t);
+/**
+ * A linha do item em que o elemento está: a da matéria tem nome, peso, Base e "×"; a do tópico, nome e "×"; a do assunto,
+ * também "Adicionar tópico", que fica fora dela na tela (D233).
+ */
+const linhaDe = (e: EventTarget | null): string | null => (e instanceof Element && e.closest('[data-linha]')?.getAttribute('data-linha')) || null;
 
-function tirar(r: Achado): void {
-  const item = itemDe(r);
-  (r.lista as unknown[]).splice((r.lista as unknown[]).indexOf(item), 1);
-}
+const itemDe = (r: Achado) => (r.tipo === 'm' ? r.m : r.tipo === 'a' ? r.a : r.t);
 
 interface Props {
   ctx: Ctx;
   sel: string | null;
   setSel(chave: string): void;
   excluir(chave: string): void;
+  /** Abre a importação. Sem ela, não há botão: é a própria conferência. */
+  aoColar?(): void;
+  /** Na conferência da importação, o título e a abertura são os dela. */
+  semAbertura?: boolean;
 }
 
-export function Edital({ ctx, sel, setSel, excluir }: Props) {
+export function Edital({ ctx, sel, setSel, excluir, aoColar, semAbertura }: Props) {
   const { dados, editar, gravar, focar } = ctx;
   const edital = dados.edital;
   const m: MateriaT | undefined = edital.find((x) => x.chave === sel) ?? edital[0];
@@ -80,25 +84,35 @@ export function Edital({ ctx, sel, setSel, excluir }: Props) {
       if (r) itemDe(r).nome = nome;
     });
 
-  /** Ao sair de um nome: item novo sem nome é descartado; com nome, grava. */
-  const sair = (chave: string) => {
-    let descartou = false;
-    editar((d) => {
-      const r = achar(d.edital, chave);
-      if (!r || itemDe(r).nome.trim()) return;
-      if (r.tipo === 'm' && (r.m.pesoTexto.trim() || r.m.assuntos.length)) return;
-      if (r.tipo === 'a' && r.a.topicos.length) return;
-      tirar(r);
-      descartou = true;
+  /**
+   * Ao sair de um campo ou botão de uma linha. Com nome ou conteúdo, sair do nome grava. O item novo ainda vazio é
+   * descartado se o foco saiu da linha, depois do clique (D224 e D233).
+   */
+  const aoSairDoCampo = (e: FocusEvent) => {
+    const chave = linhaDe(e.target);
+    if (!chave) return;
+    if (!estaVazio(edital, chave)) {
+      if (e.target.id === `n-${chave}`) gravar('edital');
+      return;
+    }
+    // Ao trocar de janela não há destino, e o campo continua a ser o ativo. Com Tab, só `relatedTarget` já diz o destino.
+    const destino = e.relatedTarget ?? document.activeElement;
+    let saindo = true;
+    ctx.aposClique(() => {
+      const foco = saindo ? destino : document.activeElement;
+      if (saindo && linhaDe(foco) === chave) return;
+      // Enquanto esperava, o item pode ter ganhado nome ou conteúdo, saído da lista ou voltado a ter o foco.
+      let preencheu = false;
+      editar((d) => {
+        const tirou = tirarVazio(d.edital, chave, (k) => linhaDe(foco) === k);
+        preencheu = !tirou && !estaVazio(d.edital, chave);
+      });
+      if (preencheu) gravar('edital');
     });
-    if (!descartou) gravar('edital');
+    saindo = false;
   };
 
-  const remover = (chave: string) =>
-    editar((d) => {
-      const r = achar(d.edital, chave);
-      if (r) tirar(r);
-    });
+  const remover = (chave: string) => editar((d) => void tirarVazio(d.edital, chave));
 
   const novaMateria = () => {
     const k = novaChave();
@@ -133,11 +147,25 @@ export function Edital({ ctx, sel, setSel, excluir }: Props) {
 
   return (
     <>
-      {ctx.modo === 'onboarding' && <h1>O que cai na sua prova?</h1>}
-      <p className="muted">
-        Copie as matérias do edital, com o peso de cada uma. Se o edital novo ainda não saiu, use o anterior e corrija depois.
-      </p>
-      <div className="edital">
+      {!semAbertura && (
+        <>
+          {ctx.modo === 'onboarding' && <h1>O que cai na sua prova?</h1>}
+          <p className="muted">
+            Copie as matérias do edital, com o peso de cada uma. Se o edital novo ainda não saiu, use o anterior e corrija depois.
+          </p>
+        </>
+      )}
+      {aoColar && (
+        <div className="colar">
+          <button type="button" className="btn" id="colar-edital" onClick={aoColar}>
+            Colar o texto do edital
+          </button>
+          <span className="muted small">
+            O app lê o conteúdo programático e monta as matérias, os assuntos e os tópicos para você conferir.
+          </span>
+        </div>
+      )}
+      <div className="edital" onBlur={aoSairDoCampo}>
         <section className="panel" aria-label="Matérias">
           <div className="mrow mhead" aria-hidden="true">
             <span style={{ paddingLeft: 10 }}>Matéria</span>
@@ -151,7 +179,7 @@ export function Edital({ ctx, sel, setSel, excluir }: Props) {
             const mostra = !!erro && (ctx.tocados.has(`peso-${x.chave}`) || ctx.mostrarErros);
             const nome = x.nome.trim() || 'nova matéria';
             return (
-              <div key={x.chave} className={`mrow ${x.chave === m?.chave ? 'sel' : ''}`}>
+              <div key={x.chave} data-linha={x.chave} className={`mrow ${x.chave === m?.chave ? 'sel' : ''}`}>
                 <Nome
                   id={`n-${x.chave}`}
                   nome={x.nome}
@@ -159,7 +187,6 @@ export function Edital({ ctx, sel, setSel, excluir }: Props) {
                   rotulo="Nome da matéria"
                   aoFocar={() => setSel(x.chave)}
                   aoMudar={(v) => mudarNome(x.chave, v)}
-                  aoSair={() => sair(x.chave)}
                   aoEnter={() => focar(`peso-${x.chave}`)}
                 />
                 <input
@@ -192,7 +219,9 @@ export function Edital({ ctx, sel, setSel, excluir }: Props) {
                   onKeyDown={(e) => {
                     if (e.key !== 'Enter') return;
                     e.preventDefault();
-                    focar('add-assunto');
+                    // Depois de importar, há vários pesos a preencher em seguida.
+                    const proxima = edital.slice(i + 1).find((y) => pesoErro(y.pesoTexto));
+                    focar(proxima ? `peso-${proxima.chave}` : 'add-assunto');
                   }}
                 />
                 <span className="share">{part[i] === null ? '' : `${part[i]}%`}</span>
@@ -249,14 +278,13 @@ export function Edital({ ctx, sel, setSel, excluir }: Props) {
               </p>
               {m.assuntos.map((a) => (
                 <div className="ass" key={a.chave}>
-                  <div className="item">
+                  <div className="item" data-linha={a.chave}>
                     <Nome
                       id={`n-${a.chave}`}
                       nome={a.nome}
                       placeholder="Nome do assunto"
                       rotulo="Nome do assunto"
                       aoMudar={(v) => mudarNome(a.chave, v)}
-                      aoSair={() => sair(a.chave)}
                       aoEnter={(vazio) => {
                         if (vazio) {
                           remover(a.chave);
@@ -276,18 +304,18 @@ export function Edital({ ctx, sel, setSel, excluir }: Props) {
                   </div>
                   <div className="tops">
                     {a.topicos.map((t) => (
-                      <div className="item" key={t.chave}>
+                      <div className="item" key={t.chave} data-linha={t.chave}>
                         <Nome
                           id={`n-${t.chave}`}
                           nome={t.nome}
                           placeholder="Nome do tópico"
                           rotulo={`Nome do tópico de ${a.nome.trim() || 'assunto sem nome'}`}
                           aoMudar={(v) => mudarNome(t.chave, v)}
-                          aoSair={() => sair(t.chave)}
                           aoEnter={(vazio) => {
                             if (vazio) {
-                              remover(t.chave);
+                              // Nesta ordem: o assunto novo mantém a matéria sem nome em que ele entra.
                               novoAssunto(m.chave, a.chave);
+                              remover(t.chave);
                             } else novoTopico(a.chave, t.chave);
                           }}
                         />
@@ -301,7 +329,13 @@ export function Edital({ ctx, sel, setSel, excluir }: Props) {
                         </button>
                       </div>
                     ))}
-                    <button type="button" className="link" id={`add-topico-${a.chave}`} onClick={() => novoTopico(a.chave)}>
+                    <button
+                      type="button"
+                      className="link"
+                      id={`add-topico-${a.chave}`}
+                      data-linha={a.chave}
+                      onClick={() => novoTopico(a.chave)}
+                    >
                       Adicionar tópico
                     </button>
                     {!a.topicos.length && a.nome.trim() && (

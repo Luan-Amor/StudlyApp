@@ -104,7 +104,7 @@ export function trocarSecao(para: Dados, de: Dados, aba: Aba): void {
   }
 }
 
-/** Cópia com chaves novas (para a edição trabalhar sobre o que está salvo). */
+/** Cópia com as mesmas chaves (para a edição trabalhar sobre o que está salvo). */
 export const copia = <T>(v: T): T => structuredClone(v);
 
 /** O que as regras de shared/cadastro.ts leem: peso, data e limites como estão na tela. */
@@ -193,15 +193,23 @@ export function mapaIds(chaves: ChavesEdital[], resposta: Materia[]): Map<string
   return mapa;
 }
 
+/** Aplica os ids num item solto (matéria, assunto ou tópico) e no que há dentro dele (modifica no lugar). */
+function idsNoItem(item: { chave: string; id?: number; assuntos?: AssuntoT[]; topicos?: TopicoT[] }, mapa: Map<string, number>): void {
+  item.id = mapa.get(item.chave) ?? item.id;
+  for (const x of item.assuntos ?? item.topicos ?? []) idsNoItem(x, mapa);
+}
+
 /** Aplica os ids no edital da tela (modifica no lugar). */
 export function aplicarIds(edital: MateriaT[], mapa: Map<string, number>): void {
-  for (const m of edital) {
-    m.id = mapa.get(m.chave) ?? m.id;
-    for (const a of m.assuntos) {
-      a.id = mapa.get(a.chave) ?? a.id;
-      for (const t of a.topicos) t.id = mapa.get(t.chave) ?? t.id;
-    }
-  }
+  for (const m of edital) idsNoItem(m, mapa);
+}
+
+/** A barra "Desfazer" com os ids recebidos: no item excluído ou, depois de importar, no edital de antes. Não modifica `barra`. */
+export function barraComIds<T extends { item: MateriaT | AssuntoT | TopicoT } | { antes: MateriaT[] }>(barra: T, mapa: Map<string, number>): T {
+  const n = copia(barra);
+  if ('antes' in n) aplicarIds(n.antes, mapa);
+  else idsNoItem(n.item, mapa);
+  return n;
 }
 
 export interface SemanaEnvio {
@@ -215,6 +223,49 @@ export function semanaParaEnvio(d: Dados, modo: Modo): SemanaEnvio {
     semana: d.semana.map(({ tipo, dia, inicio, fim }) => ({ tipo, dia, inicio, fim })),
     limites: d.limites.map((l) => (modo === 'rascunho' ? l.min : limiteMinutos(l.texto))),
   };
+}
+
+/** O que fica depois que o servidor aceita o salvamento de uma aba. */
+export interface Salvamento {
+  /** O cadastro devolvido, com as chaves do que foi enviado: a tela não troca de campo nem perde o foco. Só a seção da aba vale. */
+  salvo: Dados;
+  /** A tela com a resposta: na aba salva, o que foi salvo ou, se algo mudou depois do envio, o que estava, com os ids novos. */
+  tela: Dados;
+  /** chave → id do edital enviado. */
+  ids: Map<string, number>;
+  /** Algo da aba mudou depois do envio, e ainda não está salvo. */
+  mudou: boolean;
+}
+
+/** Aplica a resposta de um salvamento da edição (D259). Não modifica `tela` nem `enviado`. */
+export function aplicarResposta(tela: Dados, enviado: Dados, chaves: ChavesEdital[], c: Cadastro, aba: Aba): Salvamento {
+  const salvo = deCadastro(c);
+  if (aba === 'edital') {
+    salvo.edital.forEach((m, i) => {
+      m.chave = chaves[i].m;
+      m.assuntos.forEach((a, j) => {
+        a.chave = chaves[i].a[j].a;
+        a.topicos.forEach((t, k) => (t.chave = chaves[i].a[j].t[k]));
+      });
+    });
+  }
+  // As faixas voltam em outra ordem: casam pelo que são.
+  const forma = (f: Faixa) => `${f.tipo} ${f.dia} ${f.inicio} ${f.fim}`;
+  const faixas = new Map(enviado.semana.map((f) => [forma(f), f.chave]));
+  if (aba === 'semana') for (const f of salvo.semana) f.chave = faixas.get(forma(f)) ?? f.chave;
+
+  const ids = aba === 'edital' ? mapaIds(chaves, c.edital) : new Map<string, number>();
+  const comIds = (d: Dados): Dados => {
+    const n = copia(d);
+    aplicarIds(n.edital, ids);
+    return n;
+  };
+  const nova = comIds(tela);
+  // Igual ao que foi enviado ou ao que ficou salvo: assim, "mudou" e "(não salvo)" nunca se contradizem.
+  const agora = assinatura(nova, aba);
+  const mudou = agora !== assinatura(comIds(enviado), aba) && agora !== assinatura(salvo, aba);
+  if (!mudou) trocarSecao(nova, salvo, aba);
+  return { salvo, tela: nova, ids, mudou };
 }
 
 // HTTP --------------------------------------------------------------------
@@ -333,11 +384,11 @@ export const api = {
   },
 };
 
-// Fila de gravação do primeiro acesso ----------------------------------------
+// Fila de gravação -----------------------------------------------------------
 
 /**
  * Serializa as gravações (não chegam fora de ordem) e junta pedidos repetidos da mesma seção.
- * O conteúdo é montado na hora do envio, a partir do estado mais novo.
+ * O conteúdo é montado na hora do envio, a partir do estado mais novo. O primeiro acesso e a edição têm cada um a sua.
  */
 export class Fila {
   private pendentes = new Set<Aba>();
@@ -376,6 +427,11 @@ export class Fila {
     const l = [...this.pendentes];
     this.pendentes.clear();
     return l;
+  }
+
+  /** Desiste do que ainda não foi enviado desta seção. */
+  cancelar(aba: Aba): void {
+    this.pendentes.delete(aba);
   }
 
   /** Fechando a página: manda já, sem esperar a fila, o que ainda não foi enviado (keepalive). */

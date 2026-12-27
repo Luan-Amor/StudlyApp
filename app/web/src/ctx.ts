@@ -16,6 +16,8 @@ export interface Ctx {
   mostrarErros: boolean;
   tocados: ReadonlySet<string>;
   tocar(id: string): void;
+  /** Mudança que move a tela ao sair de um campo: espera o clique do mouse terminar. */
+  aposClique(fn: () => void): void;
 }
 
 export type Achado =
