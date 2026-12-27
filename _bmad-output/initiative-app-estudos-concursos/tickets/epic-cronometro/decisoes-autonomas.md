@@ -579,9 +579,9 @@ Conferido em 2026-12-25 com um script que simula as regras, sem banco nem telas.
 - Pergunta: O app é reaberto às 16:00, depois de uso até 14:20, e a leitura do uso falha. O que ele mostra, avisa e grava até saber? E se a detecção nunca voltar, cair no meio de uma pausa, ou falhar só a leitura de 4 min 59 s?
 - Decisão: Leitura que falha quer dizer "nenhum uso novo conhecido". Ela pode começar uma pausa por inatividade, mas nunca terminar uma. Altera a D69 e completa a D96.
   1. **Repetir:** a leitura que falha é repetida uma vez, na hora. As duas tentativas são uma leitura só, e só conta como falha se as duas falharem. Depois de três falhas seguidas, cada leitura volta a ter uma tentativa, até uma dar certo.
-  2. **Pausar já na primeira falha:** se, na hora da leitura que falhou, já há 5 min ou mais desde o último uso conhecido, o início ou o fim da última pausa (o que for mais tarde), o app pausa por inatividade desde ali, pelas regras de sempre. Com menos de 5 min, as duas primeiras falhas não mudam nada.
+  2. **Pausar já na primeira falha:** se, na hora da leitura que falhou, já há 5 min ou mais desde o último uso conhecido, o início ou o fim da última pausa (o que for mais tarde), o app pausa por inatividade desde ali, pelas regras de sempre. Com menos de 5 min, as duas primeiras falhas não mudam nada. **Alterado pela D105 (decisão do usuário, 2026-12-27):** se a detecção para com o app aberto e lendo, e havia menos de 5 min sem uso na última leitura certa, segue contando. **Precisado pela D108 (agente):** a condição exata para pausar na falha, também com o app fechado ou o computador suspenso.
   3. **Não terminar:** pausa por inatividade aberta só termina com uma leitura que mostre uso, ou por ação do usuário, como hoje. A terceira falha não a termina.
-  4. **Três falhas:** aparece o texto de falta de detecção e, sem pausa aberta, a hora de cada leitura vale como uso, a da primeira falha inclusive, como na D69. O cronômetro conta até o fim.
+  4. **Três falhas:** aparece o texto de falta de detecção e, sem pausa aberta, a hora de cada leitura vale como uso, a da primeira falha inclusive, como na D69. O cronômetro conta até o fim. **Confirmado pela D105 (decisão do usuário):** este item contradizia o 2 quando os 5 min se completavam durante as falhas; nesse caso vale este.
   - Nenhum texto, estado ou botão novo. Enquanto a leitura não responde, no máximo 4 s (duas tentativas de 2 s), a resposta do servidor espera, como hoje com 2 s: a tela que está abrindo mostra "Abrindo seu próximo bloco…", e o botão acionado fica desabilitado.
   - Bloco de 56 min começado às 14:05, em uso até 14:20:
 
@@ -597,12 +597,12 @@ Conferido em 2026-12-25 com um script que simula as regras, sem banco nem telas.
     | Sem uso de 14:20 a 14:24:45, e falha só a tentativa das 14:24:59 | a repetição dá certo: nenhuma pausa |
 
   - Testes que mudam: em `app/server/uso.test.ts`, "sem detecção do começo ao fim… app fechado por 20 min" passa a esperar a pausa aberta até "Continuar", e depois o fim com 56. Os outros casos de falha não mudam.
-- Motivo: Na dúvida, pausar aparece na tela e se devolve com um clique; contar grava em silêncio tempo que não houve. É o mesmo estado que uma leitura certa daria, então registro, avisos e fim ficam certos sem regra própria. E07-REQ-30 continua valendo: nada trava, "Continuar" está sempre ali.
+- Motivo: Na dúvida, pausar aparece na tela e se devolve com um clique; contar grava em silêncio tempo que não houve. É o mesmo estado que uma leitura certa daria, então registro, avisos e fim ficam certos sem regra própria. **Corrigido pela D109 e pela D110 (agente):** só depois da primeira leitura certa, que ajusta ou retira a pausa aberta pela falha. E07-REQ-30 continua valendo: nada trava, "Continuar" está sempre ali.
 - Custos aceitos:
   - Sem detecção nenhuma, app fechado ou computador suspenso por 5 min ou mais pede um clique para voltar.
-  - Se as duas tentativas das 14:24:59 falharem, quem voltou às 14:24:45 vê uma pausa de 5 min e pode devolvê-la. O mesmo no limite de 30 min: o app pede "Continuar".
+  - Se as duas tentativas das 14:24:59 falharem, quem voltou às 14:24:45 vê uma pausa de 5 min e pode devolvê-la. O mesmo no limite de 30 min: o app pede "Continuar". **Mantido pela D106 (agente)**, quando a detecção volta antes da terceira falha; se não volta, conta (D105).
   - Entre a primeira falha e a volta da detecção, a hora da volta é a do uso que a leitura mostrar: até uns 30 s a mais de pausa.
-  - Se a detecção cai com menos de 5 min sem uso, esse trecho conta, como na D69.
+  - Se a detecção cai com menos de 5 min sem uso, esse trecho conta, como na D69. **Confirmado pela D105 (decisão do usuário).**
 - Descartadas: esperar a detecção com um estado "conferindo" e o registro bloqueado — texto e estado novos, e trava quem não tem detecção; só repetir a leitura — com o `gdbus` quebrado, o tempo falso continua sendo gravado; fazer as três tentativas na hora — uma falha de 1 s viraria "sem detecção" e contaria como uso; terminar a pausa na terceira falha, como na D69 — conta tempo sem ninguém e contraria o E07-REQ-26.
 - Fontes: app/server/uso.ts:77 a 99; app/server/index.ts:176 a 201; app/shared/cronometro.ts (`aplicarLeitura`); E07-REQ-25, 26, 29 e 30; D69 a D72 e D96; retrospectiva, R1. Protótipo em cópia descartável, 2026-12-25: todos os casos da tabela, com os testes existentes do servidor passando, menos o citado
 - Para trocar: a regra fica em `fazerLeitura`; nada no formato gravado muda.
@@ -658,3 +658,98 @@ Conferido em 2026-12-25 com um script que simula as regras, sem banco nem telas.
 - Descartadas: manter o botão durante a pausa do Pomodoro — exige decidir o que ocorre com a pausa em curso; manter até o fim do bloco — o mesmo, com mais casos.
 - Fontes: D71, D84, D97 e D98; E07-REQ-28; app/shared/cronometro.ts:321 (`pausaADevolver`); app/server/cronometro.ts:125 (`devolverPausa`); retrospectiva, R6
 - Para trocar: nova história, com a regra de quais pausas se podem devolver e o efeito nas trocas. O banco já serve.
+
+## D105 — A detecção cai pouco antes dos 5 minutos sem uso (decisão do usuário)
+- Data: 2026-12-27 · Quem decidiu: o usuário · Ticket: 7.5 (R9 da segunda retrospectiva)
+- Pergunta feita ao usuário: "Se a leitura do uso para de funcionar pouco antes dos 5 min sem uso, o app deve pausar ou continuar contando?"
+- Decisão do usuário: "continue contando".
+- Custo apresentado a ele: conta uma ausência, se a pessoa não tiver voltado.
+- O que altera: a D101 se contradizia. O item 2 mandava pausar assim que os 5 min se completassem durante as falhas; o item 4 e o custo "esse trecho conta" mandavam contar. Vale contar. O resto da D101 fica: app fechado ou computador suspenso por 5 min ou mais, com a leitura falhando na volta, pausa desde o último uso, e leitura que falha não termina pausa.
+- Alcance: a resposta trata da detecção que para. O que ela não diz está nas decisões de agente seguintes.
+- Fontes: resposta do usuário em 2026-12-27, passada pelo orquestrador; retrospectiva, R9
+
+## D106 — A detecção volta antes da terceira falha e mostra uso
+- Data: 2026-12-27 · Marcação: revisar · Ticket: 7.5 (R9)
+- Pergunta: Sem uso de 14:20 a 14:24:45, falham as leituras de 14:24:59 e 14:25:00, ou só uma delas, e a seguinte dá certo e mostra uso naquele instante. Pausa ou conta?
+- Decisão: A leitura certa decide, pelas regras de sempre. Bloco de 56 min começado às 14:05:
+  - Duas falhas, certa às 14:25:30 com uso: pausa já fechada de 14:20 a 14:25:30, e o cronômetro contando, com 15 min. "Eu estava estudando" devolve, e o contado volta a 20.
+  - Só a de 14:24:59 falha, certa às 14:25:00 com uso: o mesmo, de 14:20 a 14:25:00.
+  - Certa às 14:25:30 com último uso às 14:20: pausa aberta desde 14:20.
+  - Até a leitura certa, as duas primeiras falhas não gravam nada, e a tela segue contando (D105).
+- Motivo: A D105 não resolve este caso: ela trata da detecção que para, e aqui ela voltou. O app não sabe se a pessoa voltou às 14:24:45 ou às 14:25:20, e a pausa aparece na tela e se devolve com um clique. É o custo já escrito na D101 (decisão de agente).
+- Custo aceito: quem voltou às 14:24:45 vê até 5 min 30 s descontados e precisa de um clique para tê-los de volta.
+- Descartadas: não pausar, por analogia com a D105 — estende a resposta do usuário a outra situação, conta em silêncio a ausência de quem voltou depois dos 5 min e pede uma regra a mais na leitura certa.
+- Fontes: D101 (custos aceitos), D105, D69 a D71; E07-REQ-25 e 28. Protótipo em cópia descartável, 2026-12-27: os três casos e a devolução
+- Para trocar: na leitura certa com uso, não gravar a pausa se a ausência estava abaixo de 5 min na leitura anterior às falhas. Nada no formato gravado muda.
+
+## D107 — A detecção volta depois da terceira falha e mostra ausência
+- Data: 2026-12-27 · Marcação: revisar · Ticket: 7.5 (R9)
+- Pergunta: Falhas às 14:24:59, 14:25:00 e 14:25:30; a leitura das 14:26 dá certo e mostra o último uso às 14:20. O trecho já contado fica?
+- Decisão: Fica. A ausência passa a ser medida desde a última falha tratada como uso.
+  - Segue contando às 14:26. Às 14:30:30 pausa desde 14:25:30, com 20 min contados, e não 15.
+  - Se a detecção só volta às 15:00:30, nada é descontado para trás: o bloco termina às 15:01 com 56.
+  - O painel deixa de mostrar o texto de falta de detecção na primeira leitura certa, como hoje.
+- Motivo: É a consequência direta de "continue contando" e do custo apresentado ao usuário: "conta uma ausência, se a pessoa não tiver voltado". É também a regra da D69 (a hora da falha vale como uso), sem dado novo.
+- Custo aceito: conta a mais todo o trecho sem detecção, sem outro limite além do fim do bloco. O usuário não foi perguntado sobre a volta da detecção; por isso "revisar".
+- Descartadas: corrigir para trás até 14:20 — tiraria tempo que a tela já mostrou, exigiria guardar o uso verdadeiro à parte (coluna nova, fora do esquema 8, ou memória, que se perde ao reabrir) e daria resultados diferentes conforme o app foi reaberto ou não.
+- Fontes: D105; D69 (plano B) e D101, item 4; E07-REQ-30. Protótipo em cópia descartável, 2026-12-27: volta às 14:26 e às 15:00:30
+- Para trocar: guardar o último uso lido de verdade ao lado de `sinal_em` e medir dele na primeira leitura certa.
+
+## D108 — Paradas de menos de 5 minutos com a leitura falhando na volta
+- Data: 2026-12-27 · Marcação: revisar · Ticket: 7.5 (R9)
+- Pergunta: App fechado ou computador suspenso por menos de 5 min, e as leituras falham na volta. Pausa ou conta?
+- Decisão: O limite é o tempo parado, 5 min. A leitura que falha só abre pausa se passaram 5 min ou mais desde o que for mais tarde entre (a) o ponto de medida (último uso conhecido, início ou fim da última pausa) e (b) a leitura anterior, certa ou não, feita desde que o app abriu. A pausa, quando há, começa no ponto de medida.
+
+    | Caso, com todas as leituras falhando na volta | O que ocorre |
+    | --- | --- |
+    | Uso até 14:20, app fechado de 14:20 a 14:24:30 | conta |
+    | Uso até 14:20, app fechado de 14:20 a 14:25:00 ou mais | pausa desde 14:20 |
+    | Uso até 14:17, lendo certo até 14:20, computador suspenso de 14:20 a 14:24 | conta |
+    | O mesmo, suspenso de 14:20 a 14:25 ou mais | pausa desde 14:17 |
+    | Uso até 14:17, lendo certo até 14:20, app **fechado** de 14:20 a 14:24 | pausa desde 14:17 |
+
+  - A última linha é exceção: o banco não guarda quando o app fechou, só o último uso. Ao reabrir, a parada é medida desde ele.
+- Motivo: E07-REQ-29 e a D70 dizem 5 min parado, e a D105 manda contar abaixo disso. Na última linha, reabrir às 14:24 com uso até 14:17 é igual, para o app, a ter ficado fechado os 7 min; contar ali faria falhar o caso principal da D101.
+- Descartadas: pausar em qualquer parada maior que o ritmo das leituras — cria um segundo limite e pausa quem parou 1 min; gravar a hora de cada leitura para tirar a exceção — coluna nova, fora do esquema 8.
+- Fontes: E07-REQ-29; D70, D101 e D105; app/server/uso.ts (`ultima` só em memória). Protótipo em cópia descartável, 2026-12-27: as cinco linhas
+- Para trocar: a condição fica em `aplicarFalha`.
+
+## D109 — A leitura certa corrige a pausa aberta por uma falha
+- Data: 2026-12-27 · Marcação: revisar · Ticket: 7.5 (R8)
+- Pergunta: A falha abriu a pausa às 14:20, e a leitura certa acha o último uso às 14:24:50. O que muda na pausa, e na notificação "Cronômetro pausado", que diz "desde 14:20"?
+- Decisão: A pausa aberta por uma falha é provisória até a primeira leitura certa, que deixa as mesmas pausas, com os mesmos horários, que daria sem a falha.
+  - App fechado às 14:20, uso até 14:24:50, sem uso até 14:40, reaberto às 14:35 com falha e depois certa: uma pausa só, a mesma (mesmo `id`), de 14:24:50 a 14:40. Às 14:41 faltam 35:10. "Eu estava estudando" a devolve inteira.
+  - Se a pausa só muda de começo, não sai outra notificação. A que está aberta fica com "desde 14:20"; painel e registro mostram 14:24.
+  - Se o uso achado é de 5 min ou mais depois do começo, são duas pausas de verdade, como sem a falha: uso às 14:26 dá 14:20 a 14:26 e outra desde 14:26. A segunda tem aviso próprio, que substitui o primeiro.
+- Motivo: Cumpre o E07-REQ-25 e o "uma notificação por acontecimento, sem repetir" da D77. A D95 fecha a notificação quando a pausa termina, e esta não terminou: "Cronômetro pausado" continua verdade.
+- Custo aceito: a notificação pode mostrar um começo até 5 min mais cedo que o do painel, até a pausa acabar.
+- Descartadas: trocar o texto em silêncio — possível, mas é mais um caminho em `lembrete.ts` por até 5 min num aviso que manda olhar a tela; avisar de novo — é o defeito relatado.
+- Fontes: retrospectiva, R8; E07-REQ-25 e 28; D77 e D95; app/web/src/lembrete.ts (`acontecimento`: a tag usa o `id` da pausa). Pausas e tempos no protótipo em cópia descartável, 2026-12-27; a notificação foi só lida no código
+- Para trocar: ao ver a mesma pausa com outro começo, reabrir a notificação com a mesma tag.
+
+## D110 — A leitura certa mostra que não havia pausa
+- Data: 2026-12-27 · Marcação: revisar · Ticket: 7.5 (R8)
+- Pergunta: Reaberto às 14:26 com falha, pausa provisória desde 14:20; às 14:26:30 a leitura certa acha uso às 14:24:50. O que a tela e os avisos fazem?
+- Decisão: A pausa sai do banco, e painel e título voltam a contar, com 21 min às 14:26:30, sem "Você ficou X min…" e sem "Eu estava estudando" para ela. "Cronômetro pausado" fecha, e não sai "Cronômetro de volta".
+  - Tirar a pausa não repete aviso antigo: se antes dela houve uma pausa já avisada, de 14:08 a 14:15, "Cronômetro de volta" não sai outra vez. Vale também para "Fim da pausa" do Pomodoro.
+  - Se a pessoa segue sem uso, às 14:29:50 abre uma pausa nova, desde 14:24:50, e ela avisa "Cronômetro pausado" normalmente.
+  - Um acontecimento ainda não avisado que passe a valer (pausa do Pomodoro em curso, fim) avisa pelas regras dele.
+- Motivo: Não houve volta, porque não houve pausa: o texto da D77 diria minutos descontados que não existem. O E07-REQ-10 é cumprido no painel e no título. Pela letra, "voltar sozinho" também pediria notificação; esta decisão lê o requisito como a volta de uma pausa que de fato houve.
+- Cuidado: hoje a página falha nos dois primeiros pontos. O `id` de `pausa` não é AUTOINCREMENT, e o da pausa apagada é reusado: a pausa das 14:29:50 teria a mesma tag e ficaria calada. E `visto` guarda só o último acontecimento: a pausa anterior pareceria novidade. A correção cabe em `lembrete.ts`, sem texto novo: guardar todas as tags vistas do bloco e esquecer as da pausa que sumiu do estado.
+- Descartadas: avisar "Cronômetro de volta" — texto falso ou novo, e o ticket não admite texto novo; manter a pausa com 0 s — mostraria "Você ficou 0 min".
+- Fontes: E07-REQ-10 e 25; D77 e D95 ("Fechar não gera outra notificação"); app/server/db/schema.sql:205; app/web/src/lembrete.ts (`verPausa`, `acontecimento`, `acertar`). O reúso do `id` foi visto no protótipo em cópia descartável, 2026-12-27; o efeito na notificação foi só lido no código
+- Para trocar: um texto próprio para a pausa desfeita, em `shared/cronometro.ts`.
+
+## D111 — O usuário age antes da leitura certa
+- Data: 2026-12-27 · Marcação: segura · Ticket: 7.5 (R8)
+- Pergunta: Com a pausa provisória de 14:20, o usuário aciona Continuar ou "Eu estava estudando", ou registra, às 14:35, antes de uma leitura certa. A leitura posterior ainda corrige a pausa?
+- Decisão: Não. O que ele fez fica: a pausa termina na hora do clique, e nenhuma leitura posterior a move ou apaga.
+  - Continuar: pausa de 14:20 a 14:35, e volta a contar com 15 min.
+  - "Eu estava estudando": a mesma pausa, devolvida; o contado vai a 30.
+  - Registrar: grava 15 com `ajustado` 0 e pausa de 14:20 a 14:35. "Corrigir registro" continua disponível.
+  - Como hoje, o clique espera a leitura que estiver na hora de fazer. Se ela dá certo, corrige a pausa primeiro, e o clique vale sobre a corrigida. O clique não força leitura fora de hora.
+- Motivo: Mudar o tempo depois do clique, ou depois do registro, desfaria uma resposta do usuário. A leitura já só mexe em pausa aberta.
+- Custo aceito: até 5 min de uso a menos se ele aciona Continuar ou registra nesse intervalo; "Eu estava estudando" ou a correção do registro devolvem.
+- Descartadas: corrigir depois — muda um registro já salvo e exige marcar no banco quais pausas eram provisórias.
+- Fontes: D101 (tabela: registrar com a leitura falhando grava 15, `ajustado` 0), D71, D72 e D83; app/server/index.ts:187 a 193. Protótipo em cópia descartável, 2026-12-27: Continuar, devolver e registrar
+- Para trocar: exigiria guardar que a pausa foi provisória, fora do esquema 8.

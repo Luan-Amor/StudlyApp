@@ -96,6 +96,7 @@ Pomodoro:
 | **2** | Pausar sozinho por inatividade e devolver o tempo | E07-REQ-10, 11, 17, 18, 24 a 30 | INV-10 | — |
 | **3** | Modo Pomodoro, com as pausas registradas | E07-REQ-01, 03, 05, 09, 10, 17 a 19, 31 a 36 | INV-10 | — |
 | **4** (bug) | Falha ao ler o uso ou ao salvar grava o tempo errado | E07-REQ-07, 10, 14 a 19, 25 a 30, 34 | INV-10 | — |
+| **5** (bug) | Falha ao ler o uso pausa quem voltou ou parte a pausa em duas | E07-REQ-07, 10, 11, 17, 25, 26, 28 a 30, 34, 36 | INV-10 | — |
 
 ## Done when
 
@@ -166,3 +167,8 @@ Pomodoro:
 - Decision: 2026-12-25 (agente) — o ticket 4 reúne R1, R2, R3, R5 e R7 da [retrospectiva](epic-cronometro-retrospective.md) e o teste instável do Pomodoro; vem depois da história 3, porque mexe no mesmo código. O R7 não é defeito: a contagem de falhas é do computador, e só uma leitura certa a zera (D101).
 - Decision: 2026-12-25 (agente) — sem PRD nem UX próprios do épico: projeto pessoal, com as decisões delegadas; os textos e estados das telas ficam nas histórias.
 - Decision: 2026-12-25 (agente) — os épicos 3 e 4 saem do `after` deste arquivo: as histórias deles que este usa já estão feitas, e esperar o aceite dos épicos travaria a execução. A dependência passa para a história 1 (3.1 e 4.4).
+- Decision: 2026-12-27 (usuário, D105) — se a leitura do uso para de funcionar pouco antes dos 5 min sem uso, "continue contando". Custo apresentado: conta uma ausência, se a pessoa não tiver voltado. Altera o item 2 da D101.
+- Decision: 2026-12-27 (usuário) — os achados R8 e R9 da segunda [retrospectiva](epic-cronometro-retrospective.md) são corrigidos no mesmo ticket, o 5.
+- Decision: 2026-12-27 (agente, D106 a D108) — se a detecção volta antes da terceira falha, a leitura certa decide; se volta depois, o trecho contado fica; o limite para pausar na falha é 5 min parado, medido da leitura anterior. O usuário deve conferir.
+- Decision: 2026-12-27 (agente, D109 a D111) — a pausa aberta por uma falha é provisória até a leitura certa, que a corrige sem outro aviso, ou a apaga sem "Cronômetro de volta"; o que o usuário fez antes disso fica. O usuário deve conferir a D109 e a D110.
+- Decision: 2026-12-27 (agente) — o ticket 5 vem depois do 4, porque corrige o código dele. R10 a R13 ficam de fora.
